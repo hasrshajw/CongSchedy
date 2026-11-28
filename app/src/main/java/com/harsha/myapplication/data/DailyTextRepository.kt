@@ -68,6 +68,21 @@ object DailyTextRepository {
                 ?.let { parse(date, it.scripture, it.scriptureText, it.commentary) }
         }
 
+    /**
+     * The most recent entry on or before [date] (looking back up to [maxDays]), for days the data
+     * file does not cover yet. Callers must tell the reader it is not that day's text.
+     */
+    fun latestEntryBefore(
+        date: LocalDate,
+        language: DailyTextLanguage = this.language,
+        maxDays: Int = 400,
+    ): DailyTextEntry? {
+        for (back in 0..maxDays) {
+            entryFor(date.minusDays(back.toLong()), language)?.let { return it }
+        }
+        return null
+    }
+
     // A raw commentary looks like:
     //   "<body> ( Ref ) <body>.​— Ref . w24.04 2 ¶1, 3 ^ (Ref) quoted text ^ (Ref) quoted text"
     private const val CITED_MARKER = " ^ ("

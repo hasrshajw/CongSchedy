@@ -52,6 +52,9 @@ import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val ScreenMargin = 16.dp
 private val RadiusLarge = 28.dp
@@ -81,9 +84,14 @@ fun DailyTextScreen(
         mutableIntStateOf(initialIndex.coerceIn(0, (daily.size - 1).coerceAtLeast(0)))
     }
     val item = daily.getOrNull(index)
-    val entry = remember(item?.date, language) {
+    val exact = remember(item?.date, language) {
         item?.date?.let { DailyTextRepository.entryFor(it, language) }
     }
+    // The data file may not cover this day yet: fall back to the latest day it does cover.
+    val fallback = remember(item?.date, language, exact) {
+        if (exact == null) item?.date?.let { DailyTextRepository.latestEntryBefore(it, language) } else null
+    }
+    val entry = exact ?: fallback
 
     val scrollState = rememberScrollState()
     LaunchedEffect(index, language) { scrollState.scrollTo(0) }
@@ -138,6 +146,7 @@ fun DailyTextScreen(
                 if (entry == null) {
                     UnavailableCard(language)
                 } else {
+                    if (fallback != null) FallbackNotice(language, fallback.date)
                     ThemeScriptureCard(entry)
                     CommentaryBlock(entry)
                     if (entry.cited.isNotEmpty()) CitedScriptures(entry, language)
@@ -251,6 +260,29 @@ private fun CitedScriptures(entry: DailyTextEntry, language: DailyTextLanguage) 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FallbackNotice(language: DailyTextLanguage, shownDate: LocalDate) {
+    val colors = MaterialTheme.colorScheme
+    val shown = remember(shownDate) {
+        DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH).format(shownDate)
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.tertiaryContainer,
+        contentColor = colors.onTertiaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            language.pick(
+                "This date isn\u2019t in the daily text data yet. Showing the latest available day: $shown.",
+                "ఈ తేదీ దినవచనం డేటాలో ఇంకా లేదు. అందుబాటులో ఉన్న తాజా రోజు చూపిస్తున్నాం: $shown.",
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 }
 

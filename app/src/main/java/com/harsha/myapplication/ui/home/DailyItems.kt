@@ -29,14 +29,21 @@ internal fun buildDailyItems(today: LocalDate, language: DailyTextLanguage): Lis
     val shortFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
     return DaysAround.map { offset ->
         val date = today.plusDays(offset.toLong())
-        val entry = DailyTextRepository.entryFor(date, language)
+        val exact = DailyTextRepository.entryFor(date, language)
+        // Not in the data file: show the latest day that is, with its date on the reference line.
+        val fallback = if (exact == null) DailyTextRepository.latestEntryBefore(date, language) else null
+        val entry = exact ?: fallback
         DailyItem(
             weekday = weekdayFormat.format(date),
             shortDate = shortFormat.format(date),
             title = entry?.scripture.orEmpty(),
-            // "verse"—reference: the card splits this at the last dash.
-            body = if (entry != null) "\u201C${entry.scriptureText}\u201D\u2014${entry.scripture}"
-            else unavailableText(language),
+            // "verse"\u2014reference: the card splits this at the last dash.
+            body = when {
+                exact != null -> "\u201C${exact.scriptureText}\u201D\u2014${exact.scripture}"
+                fallback != null ->
+                    "\u201C${fallback.scriptureText}\u201D\u2014${fallback.scripture} \u00B7 ${shortFormat.format(fallback.date)}"
+                else -> unavailableText(language)
+            },
             date = date,
         )
     }
