@@ -179,7 +179,8 @@ fun HomeScreen(
         daily.indexOfFirst { it.weekday.equals(today, ignoreCase = true) }
             .takeIf { it >= 0 } ?: (daily.size / 2)
     }
-    var dayIndex by remember { mutableIntStateOf(todayIndex) }
+    // Keyed on the list so the row snaps back to today after a language change or a date rollover.
+    var dayIndex by remember(daily) { mutableIntStateOf(todayIndex) }
     var showAddHoursSheet by remember { mutableStateOf(false) }
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
 

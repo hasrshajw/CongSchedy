@@ -1,7 +1,11 @@
 package com.harsha.myapplication.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.myapplication.DailyItem
 import com.harsha.myapplication.data.DailyTextLanguage
 import com.harsha.myapplication.data.DailyTextRepository
@@ -19,7 +23,13 @@ private val DaysAround = -1..6
 @Composable
 fun rememberDailyItems(): List<DailyItem> {
     val language = DailyTextRepository.language
-    val today = LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    // Re-read the date every time the app returns to the foreground, so the row rolls over at
+    // midnight even when the app was left open (previously it kept yesterday's "today").
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now()
+        onPauseOrDispose {}
+    }
     return remember(language, today) { buildDailyItems(today, language) }
 }
 
