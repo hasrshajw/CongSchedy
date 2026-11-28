@@ -115,7 +115,6 @@ import com.harsha.myapplication.ui.components.AppSharedTransitionHost
 import com.harsha.myapplication.ui.components.LocalSharedBoundsEnabled
 import com.harsha.myapplication.ui.components.ProvideAnimatedVisibilityScope
 import com.harsha.myapplication.ui.components.predictiveBackPeek
-import com.harsha.myapplication.ui.home.sampleDaily
 import com.harsha.myapplication.ui.theme.AppearanceRepository
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.MotionTransitions
@@ -179,6 +178,7 @@ data class DailyItem(
     val shortDate: String,
     val title: String,
     val body: String,
+    val isoDate: String = "",
 )
 
 data class Recommended(val title: String, val imageUrl: String? = null)
@@ -704,7 +704,6 @@ fun MainAppScaffold() {
                                     when (state) {
                                         1 -> ImportBibleScreen(onBack = { showBibles = false })
                                         2 -> DailyTextScreen(
-                                            daily = sampleDaily,
                                             initialIndex = selectedDayIndex,
                                             onBack = { showDailyText = false }
                                         )

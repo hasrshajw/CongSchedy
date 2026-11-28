@@ -32,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import com.harsha.myapplication.data.DailyTextRepository
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,7 +162,7 @@ private fun rememberHomeCardColors(): HomeCardColors {
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun HomeScreen(
-    daily: List<DailyItem> = sampleDaily,
+    daily: List<DailyItem> = rememberDailyItems(),
     onPersonalStudyClick: () -> Unit = {},
     onNotesTabClick: () -> Unit = {},
     onBibleTabClick: () -> Unit = {},
@@ -175,11 +176,10 @@ fun HomeScreen(
     onDailyTextClick: (Int) -> Unit = {},
 ) {
     val todayIndex = remember(daily) {
-        val today = SimpleDateFormat("EEEE, MMMM d", Locale.ENGLISH).format(Date())
-        daily.indexOfFirst { it.weekday.equals(today, ignoreCase = true) }
-            .takeIf { it >= 0 } ?: (daily.size / 2)
+        val anchor = DailyTextRepository.anchorDate()?.toString()
+        daily.indexOfFirst { it.isoDate == anchor }.takeIf { it >= 0 } ?: 0
     }
-    var dayIndex by remember { mutableIntStateOf(todayIndex) }
+    var dayIndex by remember(daily) { mutableIntStateOf(todayIndex) }
     var showAddHoursSheet by remember { mutableStateOf(false) }
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
 
@@ -1197,26 +1197,21 @@ internal fun DotIndicator(
     }
 }
 
-// ── Sample data ─────────────────────────────────────────────────────────────
-private val dailyTexts = listOf(
-    "“‘మీరే నా సాక్షులు’ అని యెహోవా అంటున్నాడు.”—యెష. 43:12.",
-    "“తన ఇంటివాళ్లకు ఎలా నాయకత్వం వహించాలో తెలియని వ్యక్తి దేవుని సంఘాన్ని ఎలా చూసుకుంటాడు?”—1 తిమో. 3:5.",
-    "“స్నేహితుల కోసం ప్రాణం పెట్టడం కన్నా గొప్ప ప్రేమ లేదు.”—యోహా. 15:13.",
-    "“రోజంతా నేను శ్రమ అనుభవించాను.”—కీర్త. 73:14.",
-    "“యెహోవా అనే పేరున్న నువ్వు మాత్రమే భూమంతటి పైన మహోన్నతుడివని ప్రజలు తెలుసుకోవాలి.”—కీర్త. 83:18.",
-    "“ఆయన . . . అనారోగ్యంతో ఉన్న వాళ్లందర్నీ బాగుచేశాడు.”—మత్త. 8:16.",
-    "“చివరి రోజుల్లో ప్రమాదకరమైన, కష్టమైన కాలాలు వస్తాయి.”—2 తిమో. 3:1.",
-    "‘ఆయన తన సొంత కుమారుణ్ణి మరణానికి అప్పగించాడు.’—రోమా. 8:32.",
-)
-
-val sampleDaily: List<DailyItem> = run {
-    val weekdayFormat = SimpleDateFormat("EEEE, MMMM d", Locale.ENGLISH)
-    val shortFormat = SimpleDateFormat("d MMM", Locale.ENGLISH)
-    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
-    dailyTexts.map { text ->
-        val date = cal.time
-        cal.add(Calendar.DAY_OF_YEAR, 1)
-        DailyItem(weekdayFormat.format(date), shortFormat.format(date), "", text)
+// ── Daily text data (from DailyTextData files) ──────────────────────────────
+@Composable
+internal fun rememberDailyItems(): List<DailyItem> {
+    DailyTextRepository.init(LocalContext.current)
+    val lang = DailyTextRepository.language
+    return remember(lang) {
+        DailyTextRepository.window(lang).map { e ->
+            DailyItem(
+                weekday = DailyTextRepository.weekdayLabel(e.date, lang),
+                shortDate = DailyTextRepository.shortLabel(e.date, lang),
+                title = "",
+                body = "“${e.scriptureText.trim()}”—${e.scripture.trim()}",
+                isoDate = e.date.toString(),
+            )
+        }
     }
 }
 

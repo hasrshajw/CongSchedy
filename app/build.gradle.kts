@@ -32,6 +32,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true   // java.time (LocalDate) on API 24-25, used by DailyTextData
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -41,6 +42,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Compose — BOM first; material3 and adaptive-navigation-suite pin stable/paired versions in the catalog
     implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.compose.runtime:runtime")
