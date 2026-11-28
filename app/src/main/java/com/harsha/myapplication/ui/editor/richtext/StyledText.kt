@@ -81,8 +81,36 @@ internal fun buildStyled(
     var firstLive = 0
     var firstInvalid = 0
 
+    // A paragraph boundary already starts a new line. If the paragraph's own closing "\n" is kept in
+    // the displayed text, Compose draws one extra EMPTY line there (as tall as that paragraph's line
+    // height), which showed up as a big gap after every heading / sub-heading and wherever the look
+    // changes. So that closing "\n" is shown as a zero-width space instead (same length, so every
+    // offset, the caret and copy / paste are unaffected; the real text is untouched).
+    // Left alone: the last paragraph (a trailing empty line is wanted) and image paragraphs.
+    val shownText = run {
+        if (paras.size < 2) return@run text
+        fun hasImageIn(a: Int, b: Int) =
+            fmt.any { it.type == FmtType.Image && it.start < b && it.end > a } ||
+                overrides.any { it.start < b && it.end > a }
+        var sb: StringBuilder? = null
+        for (k in 0 until paras.size - 1) {
+            val pa = paras[k]
+            val nx = paras[k + 1]
+            val ps = pa.start.coerceIn(0, n)
+            val pe = pa.end.coerceIn(0, n)
+            val ns = nx.start.coerceIn(0, n)
+            val ne = nx.end.coerceIn(0, n)
+            if (ps >= pe || ns >= ne || pe != ns || pe >= n) continue
+            if (text[pe - 1] != '\n') continue
+            if (hasImageIn(ps, pe) || hasImageIn(ns, ne)) continue
+            if (sb == null) sb = StringBuilder(text)
+            sb.setCharAt(pe - 1, ZWSP.first())
+        }
+        sb?.toString() ?: text
+    }
+
     return buildAnnotatedString {
-        append(text)
+        append(shownText)
         // Per-paragraph alignment + hanging indent for list items
         for (pa in paras) {
             val ps = pa.start.coerceIn(0, n)
