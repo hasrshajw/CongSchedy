@@ -44,7 +44,7 @@ object DailyTextRepository {
         language = DailyLang.entries.firstOrNull { it.code == sp.getString(KEY_LANG, null) } ?: DailyLang.Telugu
     }
 
-    fun setLanguage(lang: DailyLang) {
+    fun selectLanguage(lang: DailyLang) {
         language = lang
         store?.edit()?.putString(KEY_LANG, lang.code)?.apply()
     }

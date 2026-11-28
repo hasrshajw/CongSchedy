@@ -102,7 +102,7 @@ fun DailyTextScreen(
                 DailyLang.entries.forEach { l ->
                     FilterChip(
                         selected = l == lang,
-                        onClick = { DailyTextRepository.setLanguage(l) },
+                        onClick = { DailyTextRepository.selectLanguage(l) },
                         label = { Text(l.label) },
                     )
                 }
