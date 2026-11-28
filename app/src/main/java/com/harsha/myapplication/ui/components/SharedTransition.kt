@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -77,6 +78,12 @@ import com.harsha.myapplication.ui.theme.Motion
 /** 由 AppSharedTransitionHost 安装的 SharedTransitionScope。 */
 val LocalSharedTransitionScope =
     staticCompositionLocalOf<SharedTransitionScope?> { null }
+
+/**
+ * false while a screen is closing back to the tabs: the card <-> full-screen morph is then skipped,
+ * so Home does not shrink / slide back and settle. Opening still morphs.
+ */
+val LocalSharedBoundsEnabled = compositionLocalOf { true }
 
 /**
  * 当前 AnimatedContent / AnimatedVisibility / NavHost destination 的
@@ -279,6 +286,7 @@ fun Modifier.appSharedBoundsOrNone(
     cornerRadius: Dp = 28.dp,
     boundsTransform: BoundsTransform = ContainerBoundsTransform,
 ): Modifier {
+    if (!LocalSharedBoundsEnabled.current) return this
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalAnimatedVisibilityScope.current ?: return this
     return with(sharedScope) {

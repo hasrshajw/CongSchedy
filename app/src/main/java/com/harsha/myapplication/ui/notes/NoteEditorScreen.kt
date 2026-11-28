@@ -1503,6 +1503,7 @@ fun NoteEditorView(
                 // title ("New" / "Edit" removed) so Back + Undo / Redo + Done get all the room.
                 StudyTopBar(
                     title = if (editing) "" else "Note",
+                    showBackupStatus = false,
                     navigationIcon = {
                         StudyBarIconButton(
                             onClick = { requestExit() },

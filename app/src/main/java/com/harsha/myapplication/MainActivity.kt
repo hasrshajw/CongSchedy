@@ -112,6 +112,7 @@ import com.harsha.myapplication.data.SetupRepository
 import com.harsha.myapplication.ui.setup.SetupWizardScreen
 import com.harsha.myapplication.ui.legal.TermsScreen
 import com.harsha.myapplication.ui.components.AppSharedTransitionHost
+import com.harsha.myapplication.ui.components.LocalSharedBoundsEnabled
 import com.harsha.myapplication.ui.components.ProvideAnimatedVisibilityScope
 import com.harsha.myapplication.ui.components.predictiveBackPeek
 import com.harsha.myapplication.ui.home.sampleDaily
@@ -616,7 +617,8 @@ fun MainAppScaffold() {
                         val from = initialState
                         val to = targetState
                         val forward = to > from
-                        if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
+                        if (to == 0 && (from == 2 || from == 11)) MotionTransitions.returnFade() // Daily text / Monthly progress -> Home
+                        else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
                         else if (forward) MotionTransitions.push()
                         else MotionTransitions.pop()
                     },
@@ -687,6 +689,9 @@ fun MainAppScaffold() {
                             }
                         } else {
                             // ---- Sub-screens: carry the live predictive-back peek ----
+                            // Closing a sub-screen (subScreen == null): skip the card morph so Home does not
+                            // shrink back / move up and settle. Opening still morphs.
+                            CompositionLocalProvider(LocalSharedBoundsEnabled provides (subScreen != null)) {
                             Box(subScreenInsets) {
                                 Box(
                                     Modifier
@@ -729,6 +734,7 @@ fun MainAppScaffold() {
                                         15 -> PermissionsScreen(onBack = { showPermissions = false })
                                     }
                                 }
+                            }
                             }
                         }
                     }

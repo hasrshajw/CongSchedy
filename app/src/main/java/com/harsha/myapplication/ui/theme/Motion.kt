@@ -318,6 +318,11 @@ object MotionTransitions {
                 slideOutHorizontally(Motion.spatialDefault<IntOffset>()) { it })
             .apply { targetContentZIndex = -1f }
 
+    /** Coming back to the tabs: a plain quick cross-fade, no scale, no movement. */
+    fun returnFade(): ContentTransform =
+        (fadeIn(tween(160, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(120)))
+            .apply { targetContentZIndex = -1f }
+
     fun containerFade(forward: Boolean): ContentTransform =
         ((fadeIn(tween(220, delayMillis = 60, easing = LinearOutSlowInEasing)) +
                 scaleIn(Motion.spatialDefault<Float>(), initialScale = 0.96f)) togetherWith

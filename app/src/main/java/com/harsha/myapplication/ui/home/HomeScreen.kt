@@ -184,7 +184,8 @@ fun HomeScreen(
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
-    var people by remember { mutableStateOf<List<PersonRecord>>(emptyList()) }
+    // Loaded up front (not after first frame) so the list does not pop in and shift Home when you come back.
+    var people by remember { mutableStateOf<List<PersonRecord>>(PeopleRepository.load(context)) }
     var selectedPersonId by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(Unit) {
         people = PeopleRepository.load(context)

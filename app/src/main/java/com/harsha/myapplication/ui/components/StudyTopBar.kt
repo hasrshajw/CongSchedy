@@ -56,6 +56,8 @@ fun StudyTopBar(
     // true: the title stays exactly where it is without a subtitle; the subtitle hangs just below it
     // instead of pushing the title up (compact bar only).
     keepTitleInPlace: Boolean = false,
+    // false: no backup status button on this bar (e.g. the note editor).
+    showBackupStatus: Boolean = true,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
@@ -67,7 +69,7 @@ fun StudyTopBar(
     // Every screen's bar ends with the backup status button (animates on each automatic sync).
     val barActions: @Composable RowScope.() -> Unit = {
         actions()
-        BackupStatusAction()
+        if (showBackupStatus) BackupStatusAction()
     }
     val barColors = TopAppBarDefaults.topAppBarColors(
         containerColor = containerColor,
