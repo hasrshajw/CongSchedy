@@ -161,7 +161,7 @@ private fun rememberHomeCardColors(): HomeCardColors {
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun HomeScreen(
-    daily: List<DailyItem>,
+    daily: List<DailyItem> = sampleDaily,
     onPersonalStudyClick: () -> Unit = {},
     onNotesTabClick: () -> Unit = {},
     onBibleTabClick: () -> Unit = {},
@@ -179,8 +179,7 @@ fun HomeScreen(
         daily.indexOfFirst { it.weekday.equals(today, ignoreCase = true) }
             .takeIf { it >= 0 } ?: (daily.size / 2)
     }
-    // Keyed on the list so the row snaps back to today after a language change or a date rollover.
-    var dayIndex by remember(daily) { mutableIntStateOf(todayIndex) }
+    var dayIndex by remember { mutableIntStateOf(todayIndex) }
     var showAddHoursSheet by remember { mutableStateOf(false) }
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
 
@@ -1195,6 +1194,29 @@ internal fun DotIndicator(
                     )
             )
         }
+    }
+}
+
+// ── Sample data ─────────────────────────────────────────────────────────────
+private val dailyTexts = listOf(
+    "“‘మీరే నా సాక్షులు’ అని యెహోవా అంటున్నాడు.”—యెష. 43:12.",
+    "“తన ఇంటివాళ్లకు ఎలా నాయకత్వం వహించాలో తెలియని వ్యక్తి దేవుని సంఘాన్ని ఎలా చూసుకుంటాడు?”—1 తిమో. 3:5.",
+    "“స్నేహితుల కోసం ప్రాణం పెట్టడం కన్నా గొప్ప ప్రేమ లేదు.”—యోహా. 15:13.",
+    "“రోజంతా నేను శ్రమ అనుభవించాను.”—కీర్త. 73:14.",
+    "“యెహోవా అనే పేరున్న నువ్వు మాత్రమే భూమంతటి పైన మహోన్నతుడివని ప్రజలు తెలుసుకోవాలి.”—కీర్త. 83:18.",
+    "“ఆయన . . . అనారోగ్యంతో ఉన్న వాళ్లందర్నీ బాగుచేశాడు.”—మత్త. 8:16.",
+    "“చివరి రోజుల్లో ప్రమాదకరమైన, కష్టమైన కాలాలు వస్తాయి.”—2 తిమో. 3:1.",
+    "‘ఆయన తన సొంత కుమారుణ్ణి మరణానికి అప్పగించాడు.’—రోమా. 8:32.",
+)
+
+val sampleDaily: List<DailyItem> = run {
+    val weekdayFormat = SimpleDateFormat("EEEE, MMMM d", Locale.ENGLISH)
+    val shortFormat = SimpleDateFormat("d MMM", Locale.ENGLISH)
+    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    dailyTexts.map { text ->
+        val date = cal.time
+        cal.add(Calendar.DAY_OF_YEAR, 1)
+        DailyItem(weekdayFormat.format(date), shortFormat.format(date), "", text)
     }
 }
 

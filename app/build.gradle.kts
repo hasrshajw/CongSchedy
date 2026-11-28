@@ -34,8 +34,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-        // java.time (used by the daily text data) needs API 26; minSdk is 24.
-        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -43,8 +41,6 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-
     // Compose — BOM first; material3 and adaptive-navigation-suite pin stable/paired versions in the catalog
     implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.compose.runtime:runtime")

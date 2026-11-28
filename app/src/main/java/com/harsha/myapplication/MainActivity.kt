@@ -115,8 +115,7 @@ import com.harsha.myapplication.ui.components.AppSharedTransitionHost
 import com.harsha.myapplication.ui.components.LocalSharedBoundsEnabled
 import com.harsha.myapplication.ui.components.ProvideAnimatedVisibilityScope
 import com.harsha.myapplication.ui.components.predictiveBackPeek
-import com.harsha.myapplication.ui.home.rememberDailyItems
-import com.harsha.myapplication.data.DailyTextRepository
+import com.harsha.myapplication.ui.home.sampleDaily
 import com.harsha.myapplication.ui.theme.AppearanceRepository
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.MotionTransitions
@@ -180,8 +179,6 @@ data class DailyItem(
     val shortDate: String,
     val title: String,
     val body: String,
-    /** The day this item stands for; the Daily Text screen looks its full text up by this date. */
-    val date: java.time.LocalDate? = null,
 )
 
 data class Recommended(val title: String, val imageUrl: String? = null)
@@ -202,7 +199,6 @@ class MainActivity : FragmentActivity() {
         NotificationPrefsRepository.init(applicationContext)
         com.harsha.myapplication.data.GenZPrefsRepository.init(applicationContext)
         HomeLayoutRepository.init(applicationContext)
-        DailyTextRepository.init(applicationContext)
         AppNotifications.ensureChannel(applicationContext)
         // Wire preference changes → re-schedule all alarms
         NotificationPrefsRepository.onChanged = {
@@ -391,8 +387,6 @@ fun MainAppScaffold() {
     var showBibles by rememberSaveable { mutableStateOf(false) }
     var showDailyText by rememberSaveable { mutableStateOf(false) }
     var selectedDayIndex by rememberSaveable { mutableIntStateOf(0) }
-    // Daily text for Home and the Daily Text screen, read from the daily text data files.
-    val dailyItems = rememberDailyItems()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showNoteEditor by rememberSaveable { mutableStateOf(false) }
@@ -642,7 +636,6 @@ fun MainAppScaffold() {
                                     when (screen) {
                                         0 -> Box(screenInsets) {
                                             HomeScreen(
-                                                daily = dailyItems,
                                                 onNotesTabClick = { selectTab(1) },
                                                 onBibleTabClick = { selectTab(2) },
                                                 onMonthlyProgressClick = { showMonthlyProgress = true },
@@ -711,7 +704,7 @@ fun MainAppScaffold() {
                                     when (state) {
                                         1 -> ImportBibleScreen(onBack = { showBibles = false })
                                         2 -> DailyTextScreen(
-                                            daily = dailyItems,
+                                            daily = sampleDaily,
                                             initialIndex = selectedDayIndex,
                                             onBack = { showDailyText = false }
                                         )
