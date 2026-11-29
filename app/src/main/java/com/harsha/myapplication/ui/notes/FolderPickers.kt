@@ -110,8 +110,8 @@ internal fun FolderSheet(
     onDismiss: () -> Unit,
     /**
      * Set when the sheet opens because the user pressed Save on a note with no folder. Choosing a
-     * row then only selects it, "Uncategorized" is not offered, and the main button is **Save**
-     * (enabled once a real folder is selected); "New folder" shrinks to an icon button beside it.
+     * row then only selects it, and the main button is **Save** (always enabled: a note may be saved
+     * without a folder); "New folder" is an icon button to its left.
      */
     onSave: (() -> Unit)? = null
 ) {
@@ -120,11 +120,7 @@ internal fun FolderSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // "Uncategorized" always comes first, the rest keep their order.
-    val ordered = remember(folders, saveMode) {
-        folders.filterNot { saveMode && it.equals(DEFAULT_CATEGORY, ignoreCase = true) }
-            .sortedBy { if (it == DEFAULT_CATEGORY) 0 else 1 }
-    }
-    val hasFolder = !selected.equals(DEFAULT_CATEGORY, ignoreCase = true)
+    val ordered = remember(folders) { folders.sortedBy { if (it == DEFAULT_CATEGORY) 0 else 1 } }
 
     // Slide the sheet away first, then report back (so there is no abrupt disappearance).
     fun close(after: () -> Unit = {}) {
@@ -160,7 +156,7 @@ internal fun FolderSheet(
                         color = colors.onSurface
                     )
                     Text(
-                        if (saveMode) "Pick a folder to save this note in" else "Choose a folder for this note",
+                        if (saveMode) "Pick a folder, or save without one" else "Choose a folder for this note",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
@@ -198,14 +194,6 @@ internal fun FolderSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = { close { onSave?.invoke() } },
-                        enabled = hasFolder,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp)
-                    ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
                     FilledTonalIconButton(
                         onClick = { close { onNewFolder() } },
                         shapes = IconButtonDefaults.shapes(),
@@ -213,6 +201,13 @@ internal fun FolderSheet(
                     ) {
                         Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                     }
+                    Button(
+                        onClick = { close { onSave?.invoke() } },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
                 }
             } else {
                 // New folder: same button as "Detected scriptures" (48dp tonal button, icon + labelLarge text),
