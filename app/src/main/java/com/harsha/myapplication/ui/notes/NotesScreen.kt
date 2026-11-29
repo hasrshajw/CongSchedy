@@ -2,6 +2,7 @@
 
 package com.harsha.myapplication.ui.notes
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -93,6 +94,7 @@ import com.harsha.myapplication.ui.components.AppSearchField
 import com.harsha.myapplication.ui.components.SortMenuButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 
@@ -305,6 +307,19 @@ fun NotesScreen(
     val currentOnDrawerOpenChange by rememberUpdatedState(onDrawerOpenChange)
     LaunchedEffect(drawerOpen) { currentOnDrawerOpenChange(drawerOpen) }
     DisposableEffect(Unit) { onDispose { currentOnDrawerOpenChange(false) } }
+
+    // One-time peek: the first time Notes is shown, the screen slides right a little and springs back,
+    // so people see there is a menu underneath. Remembered on disk; any touch on the drawer cancels it.
+    LaunchedEffect(Unit) {
+        val prefs = appContext.getSharedPreferences("notes_hints", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("drawer_peek_shown", false)) return@LaunchedEffect
+        delay(700) // let the screen settle first
+        if (drawerOpen || isDragging || drawerProgress.value != 0f) return@LaunchedEffect
+        prefs.edit().putBoolean("drawer_peek_shown", true).apply()
+        drawerProgress.animateTo(0.3f, Motion.spatialDefault)
+        delay(450)
+        drawerProgress.animateTo(0f, Motion.spatialDefault)
+    }
 
     fun setDrawer(open: Boolean) {
         if (open) fabMenuOpen = false      // never leave the FAB menu hanging over the folder menu
@@ -660,6 +675,16 @@ fun NotesScreen(
                                             style = typography.bodyMedium,
                                             color = colors.onSurfaceVariant
                                         )
+                                        // Folders live in the side menu: say how to reach it.
+                                        if (searchQuery.isBlank()) {
+                                            Spacer(Modifier.height(12.dp))
+                                            Text(
+                                                text = if (drawerSelection != "all") "Swipe right to switch folders"
+                                                else "Swipe right to see your folders",
+                                                style = typography.labelLarge,
+                                                color = colors.primary
+                                            )
+                                        }
                                     }
                                 }
                             } else {
