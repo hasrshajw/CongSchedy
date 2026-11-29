@@ -616,7 +616,9 @@ fun MainAppScaffold() {
                         val from = initialState
                         val to = targetState
                         val forward = to > from
-                        if (to == 0 && (from == 2 || from == 11)) MotionTransitions.returnFade() // Daily text / Monthly progress -> Home
+                        // Any page without the bottom nav -> tabs: plain fade, no scale. containerFade scales the
+                        // tabs in with an overshooting spring, which made the content jump up and settle back down.
+                        if (to == 0 && from >= 2) MotionTransitions.returnFade()
                         else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
                         else if (forward) MotionTransitions.push()
                         else MotionTransitions.pop()
