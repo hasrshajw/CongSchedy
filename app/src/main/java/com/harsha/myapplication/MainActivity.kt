@@ -16,6 +16,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -618,15 +619,22 @@ fun MainAppScaffold() {
                         val forward = to > from
                         // Any page without the bottom nav -> tabs: plain fade, no scale. containerFade scales the
                         // tabs in with an overshooting spring, which made the content jump up and settle back down.
-                        if (to == 0 && from >= 2) MotionTransitions.returnFade()
+                        // (Import Bible, from == 1, used to slide back and the Settings page was visible, and
+                        // bouncing, from the first frame; it now returns the same way as every other page.)
+                        if (to == 0 && from >= 1) MotionTransitions.returnFade()
                         else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
                         else if (forward) MotionTransitions.push()
                         else MotionTransitions.pop()
                     },
                     label = "sub_screens"
                 ) { state ->
+                    // True only while the tabs are coming back in after a sub-screen closed. Home's cards
+                    // skip the card <-> full-screen morph then (the sub-screen side already does), otherwise
+                    // Home shrinks back / moves up and settles. Opening and idle are untouched.
+                    val tabsReturning = transition.currentState == EnterExitState.PreEnter
                     ProvideAnimatedVisibilityScope(this) {
                         if (state == 0) {
+                            CompositionLocalProvider(LocalSharedBoundsEnabled provides !tabsReturning) {
                             // ---- Tabs: siblings → Material fade-through (fade + 92% → 100% scale) ----
                             AnimatedContent(
                                 targetState = selectedScreen,
@@ -688,6 +696,7 @@ fun MainAppScaffold() {
                                     }
                                 }
                             }
+                            } // CompositionLocalProvider(LocalSharedBoundsEnabled)
                         } else {
                             // ---- Sub-screens: carry the live predictive-back peek ----
                             // Closing a sub-screen (subScreen == null): skip the card morph so Home does not
