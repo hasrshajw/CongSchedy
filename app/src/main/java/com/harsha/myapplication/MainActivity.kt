@@ -22,7 +22,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -552,9 +551,7 @@ fun MainAppScaffold() {
             val contentBottom = if (navVisible) 0.dp else navInset
             val bottomPadding by animateDpAsState(
                 targetValue = contentBottom,
-                // No spring here: the nav bar already animates its own space, and a springy padding on
-                // top of it overshoots, which pushed the screen content up and let it bounce back.
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                animationSpec = Motion.spatialDefaultDp,
                 label = "contentBottomPadding",
             )
             // Status bar + horizontal system insets. Bottom is handled by the animated value above
