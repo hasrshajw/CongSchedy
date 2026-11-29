@@ -341,23 +341,6 @@ fun HomeScreen(
                             .fillMaxSize()
                             .verticalScroll(pageScroll)
                     ) {
-                        // ── Notifications blocked by Android (hidden once allowed) ──
-                        NotificationBlockedBanner(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
-                                // Same reveal as the first hero item, so the card and the content appear together.
-                                .revealOnEnter(index = 0, playOnceKey = "home-notif-banner")
-                        )
-
-                        // ── Alarms & reminders is off (shown only while reminders can't be exact) ──
-                        NotificationAlarmsBanner(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
-                                .revealOnEnter(index = 0, playOnceKey = "home-notif-alarms")
-                        )
-
                         // ── Hero ────────────────────────────────────────────────
                         Column(
                             Modifier
@@ -510,6 +493,18 @@ fun HomeScreen(
                                     )
                                 }
 
+                                // Notification problems (hidden unless Android is blocking reminders).
+                                NotificationBlockedBanner(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
+                                )
+                                NotificationAlarmsBanner(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
+                                )
+
                                 if (hasToday) {
                                     SheetSectionTitle("Today", topGap = SheetFirstGap)
                                     DueCards(
@@ -530,27 +525,6 @@ fun HomeScreen(
                                         onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                     )
                                 }
-
-                                SheetSectionTitle(
-                                    "This week",
-                                    topGap = if (hasToday || hasUpcoming) SheetSectionGap else SheetFirstGap,
-                                )
-                                WeekPlanStrip(
-                                    people = people,
-                                    onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
-                                )
-
-                                val followUps = remember(people) { followUpCandidates(people) }
-                                if (followUps.isNotEmpty()) {
-                                    SheetSectionTitle("Needs a follow-up", topGap = SheetSectionGap)
-                                    FollowUpList(
-                                        items = followUps,
-                                        onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
-                                    )
-                                }
-
-                                SheetSectionTitle("Your pace", topGap = SheetSectionGap)
-                                GoalPaceCard()
 
                                 Spacer(Modifier.height(24.dp))
                             }
