@@ -107,13 +107,24 @@ internal fun FolderSheet(
     colorOf: (String) -> Color,
     onSelect: (String) -> Unit,
     onNewFolder: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /**
+     * Set when the sheet opens because the user pressed Save on a note with no folder. Choosing a
+     * row then only selects it, "Uncategorized" is not offered, and the main button is **Save**
+     * (enabled once a real folder is selected); "New folder" shrinks to an icon button beside it.
+     */
+    onSave: (() -> Unit)? = null
 ) {
+    val saveMode = onSave != null
     val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // "Uncategorized" always comes first, the rest keep their order.
-    val ordered = remember(folders) { folders.sortedBy { if (it == DEFAULT_CATEGORY) 0 else 1 } }
+    val ordered = remember(folders, saveMode) {
+        folders.filterNot { saveMode && it.equals(DEFAULT_CATEGORY, ignoreCase = true) }
+            .sortedBy { if (it == DEFAULT_CATEGORY) 0 else 1 }
+    }
+    val hasFolder = !selected.equals(DEFAULT_CATEGORY, ignoreCase = true)
 
     // Slide the sheet away first, then report back (so there is no abrupt disappearance).
     fun close(after: () -> Unit = {}) {
@@ -144,12 +155,12 @@ internal fun FolderSheet(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "Move note to",
+                        if (saveMode) "Save note to" else "Move note to",
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.onSurface
                     )
                     Text(
-                        "Choose a folder for this note",
+                        if (saveMode) "Pick a folder to save this note in" else "Choose a folder for this note",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
@@ -173,29 +184,54 @@ internal fun FolderSheet(
                         isDefault = name == DEFAULT_CATEGORY,
                         color = colorOf(name),
                         selected = name == selected,
-                        onClick = { close { onSelect(name) } }
+                        onClick = { if (saveMode) onSelect(name) else close { onSelect(name) } }
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // New folder: same button as "Detected scriptures" (48dp tonal button, icon + labelLarge text),
-            // coloured from the theme so it follows the sheet's green.
-            FilledTonalButton(
-                onClick = { close { onNewFolder() } },
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.CreateNewFolder,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize)
-                )
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("New folder", style = MaterialTheme.typography.labelLarge)
+            if (saveMode) {
+                // Save is the main action; creating a folder is a secondary icon button.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { close { onSave?.invoke() } },
+                        enabled = hasFolder,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
+                    FilledTonalIconButton(
+                        onClick = { close { onNewFolder() } },
+                        shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                    }
+                }
+            } else {
+                // New folder: same button as "Detected scriptures" (48dp tonal button, icon + labelLarge text),
+                // coloured from the theme so it follows the sheet's green.
+                FilledTonalButton(
+                    onClick = { close { onNewFolder() } },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.CreateNewFolder,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize)
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("New folder", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

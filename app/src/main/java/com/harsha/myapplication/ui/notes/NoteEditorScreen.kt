@@ -395,6 +395,8 @@ fun NoteEditorView(
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showNewCategory by remember { mutableStateOf(false) }
     var showFolderSheet by remember { mutableStateOf(false) }
+    // Set while the folder sheet is open because Save was pressed with no folder chosen.
+    var pendingSave by remember { mutableStateOf<SaveThen?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var findOpen by rememberSaveable { mutableStateOf(false) }
@@ -493,6 +495,14 @@ fun NoteEditorView(
 
     // ---- save / exit / view <-> edit ----
 
+    // A note cannot be saved without a folder: Save opens the folder sheet until one is chosen.
+    fun needsFolder() = category.equals(DEFAULT_CATEGORY, ignoreCase = true)
+    fun askFolderThen(then: SaveThen) {
+        keyboard?.hide()
+        pendingSave = then
+        showFolderSheet = true
+    }
+
     /** Stores the note. The editor stays open and its state now mirrors exactly what was stored. */
     fun persistNote() {
         keyboard?.hide()
@@ -542,12 +552,14 @@ fun NoteEditorView(
 
     /** Tick: save and show the note in view mode. */
     fun saveAndView() {
+        if (needsFolder()) { askFolderThen(SaveThen.View); return }
         persistNote()
         enterViewMode()
     }
 
     /** "Save" in the unsaved-changes dialog: save and leave the screen. */
     fun saveAndExit() {
+        if (needsFolder()) { askFolderThen(SaveThen.Exit); return }
         persistNote()
         onBack()
     }
@@ -1713,7 +1725,7 @@ fun NoteEditorView(
                             selected = category,
                             folderColor = folderColorOf(category),
                             enabled = editing,
-                            onClick = { showFolderSheet = true }
+                            onClick = { pendingSave = null; showFolderSheet = true }
                         )
                     }
 
@@ -2298,20 +2310,31 @@ fun NoteEditorView(
             colorOf = folderColorOf,
             onSelect = { if (category != it) pushUndo(); category = it },
             onNewFolder = { showNewCategory = true },
-            onDismiss = { showFolderSheet = false }
+            onDismiss = { showFolderSheet = false },
+            onSave = pendingSave?.let { then ->
+                {
+                    pendingSave = null
+                    persistNote()
+                    if (then == SaveThen.Exit) onBack() else enterViewMode()
+                }
+            }
         )
     }
 
     if (showNewCategory) {
         NewFolderDialog(
             existing = categoryOptions,
-            onDismiss = { showNewCategory = false },
+            onDismiss = {
+                showNewCategory = false
+                if (pendingSave != null) showFolderSheet = true   // back to the Save sheet
+            },
             onCreate = { name, color ->
                 pushUndo()
                 customCategories = customCategories + name
                 customFolderColors = customFolderColors + "$name\u001F${color.toArgb()}"
                 category = name
                 showNewCategory = false
+                if (pendingSave != null) showFolderSheet = true   // back to the Save sheet with the new folder selected
                 FolderRepository.add(name, color.toArgb())      // saved to disk
                 onCreateFolder(name, color.toArgb())
             }
@@ -2511,3 +2534,6 @@ private fun MetaDivider() {
             .background(MaterialTheme.colorScheme.outline)
     )
 }
+
+/** What happens after the folder sheet's Save button stores the note. */
+private enum class SaveThen { View, Exit }
