@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -55,11 +56,13 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.data.DailyEntry
 import com.harsha.myapplication.data.DailyTextRepository
+import com.harsha.myapplication.data.NotesRepository
 import com.harsha.myapplication.scripture.BibleData
 import com.harsha.myapplication.scripture.ScriptureDetector
 import com.harsha.myapplication.scripture.ScriptureReference
@@ -67,6 +70,7 @@ import com.harsha.myapplication.ui.bible.ScriptureBottomSheet
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
+import com.harsha.myapplication.ui.notes.NoteEditorView
 import com.harsha.myapplication.ui.editor.ScriptureBlue
 import com.harsha.myapplication.ui.editor.ScriptureBlueDark
 import com.harsha.myapplication.ui.editor.ScriptureRed
@@ -79,7 +83,7 @@ import kotlinx.coroutines.withContext
 private val RadiusLarge = 28.dp
 
 /**
- * Daily text screen. Swipe left / right to switch between Reading and Notes; the arrows beside the
+ * Daily text screen. Swipe left / right to switch between Reading and your own note for the day; the arrows beside the
  * date move to the previous / next day.
  */
 @Composable
@@ -169,7 +173,7 @@ fun DailyTextScreen(
                             onScriptureClick = { selectedReference = it },
                         )
                     } else {
-                        NotesPage(e = current, onScriptureClick = { selectedReference = it })
+                        NotesPage(e = current, onBack = onBack)
                     }
                 }
             }
@@ -249,44 +253,40 @@ private fun ReadingPage(
     }
 }
 
-@Composable
-private fun NotesPage(e: DailyEntry, onScriptureClick: (ScriptureReference) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val body = MaterialTheme.typography.bodyLarge
-    val (_, notes) = splitCommentary(e.commentary)
+/** Folder the per-day notes are filed under in the Notes list. */
+private const val DAILY_NOTE_FOLDER = "Daily Text"
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-    ) {
-        if (notes.isEmpty()) {
-            Text(
-                "No notes for this day",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 24.dp),
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                notes.forEach { n ->
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            rememberScriptureText(n, onScriptureClick),
-                            style = body,
-                            color = colors.onSurface,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(32.dp))
+/** One note per day; the title is never shown in the editor, it only identifies the day. */
+private fun dailyNoteTitle(date: LocalDate) = "Daily Text \u00B7 $date"
+
+/**
+ * Notes tab: the full note editor (formatting, lists, images, find, undo / redo, scripture
+ * detection ...) without a title field. Every day has its own note, saved in the Notes list.
+ */
+@Composable
+private fun NotesPage(e: DailyEntry, onBack: () -> Unit) {
+    val context = LocalContext.current
+    remember(context) { NotesRepository.init(context); true }
+    val title = remember(e.date) { dailyNoteTitle(e.date) }
+    // Bumped after a delete so the editor restarts empty for the same day.
+    var resetTick by rememberSaveable { mutableIntStateOf(0) }
+    val existing = remember(e.date, resetTick) {
+        NotesRepository.notes.firstOrNull { it.title == title }
+    }
+    key(e.date, resetTick) {
+        NoteEditorView(
+            initialNote = existing,
+            fixedTitle = title,
+            embedded = true,
+            categories = NotesRepository.categories,
+            initialFolder = DAILY_NOTE_FOLDER,
+            onSave = { draft, existingId -> NotesRepository.save(draft, existingId) },
+            onBack = onBack,
+            onDelete = { id ->
+                NotesRepository.delete(id)
+                resetTick++
+            },
+        )
     }
 }
 

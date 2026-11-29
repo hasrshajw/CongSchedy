@@ -289,7 +289,18 @@ fun NoteEditorView(
      * saved, the "Delete note" menu item is hidden. The host removes the note and closes the screen,
      * e.g. `onDelete = { id -> NotesRepository.delete(id); navController.popBackStack() }`.
      */
-    onDelete: ((noteId: Int) -> Unit)? = null
+    onDelete: ((noteId: Int) -> Unit)? = null,
+    /**
+     * When non-null the title field is hidden and this text is stored as the note's title (e.g. the
+     * Daily Text screen keeps one note per day without asking for a title).
+     */
+    fixedTitle: String? = null,
+    /**
+     * true: the editor lives inside another screen (e.g. a tab). It then draws its own compact action
+     * row (undo / redo / Done / more) instead of a full top bar, and does not pop the keyboard open
+     * by itself when it appears.
+     */
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -301,7 +312,7 @@ fun NoteEditorView(
     // A note saved without a title is stored as "Untitled Note". Show that as a hint, never as
     // real text in the field, so the user can simply start typing a title.
     val initialTitle = remember {
-        initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
+        fixedTitle ?: initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
     }
     val rawContent = remember { initialNote?.content ?: "" }
     // Old notes (images but no placeholders) are upgraded in memory so they are not "dirty".
@@ -375,7 +386,7 @@ fun NoteEditorView(
         alignKey != baseAlignKey ||
         formattingJson != baseFormatting ||
         usedNames != baseUsedNames
-    val canSave = title.isNotBlank() || content.isNotBlank() || usedNames.isNotEmpty()
+    val canSave = (fixedTitle == null && title.isNotBlank()) || content.isNotBlank() || usedNames.isNotEmpty()
 
     var selectedReference by remember { mutableStateOf<ScriptureReference?>(null) }
     var showAddScripture by remember { mutableStateOf(false) }
@@ -573,7 +584,7 @@ fun NoteEditorView(
 
     // New notes open ready to type
     LaunchedEffect(Unit) {
-        if (noteId == null && editing && title.isEmpty() && bodyValue.text.isEmpty()) {
+        if (!embedded && noteId == null && editing && title.isEmpty() && bodyValue.text.isEmpty()) {
             delay(250) // let the screen transition finish before opening the keyboard
             CrashReporter.attempt("NoteEditorScreen") { bodyFocus.requestFocus() }
             keyboard?.show()
@@ -974,14 +985,14 @@ fun NoteEditorView(
 
     /** Title + text of the note without the invisible image placeholders. */
     fun noteAsText(): String = buildString {
-        if (title.isNotBlank()) append(title.trim()).append("\n\n")
+        if (fixedTitle == null && title.isNotBlank()) append(title.trim()).append("\n\n")
         append(bodyValue.text.filter { it != OBJ }.trim())
     }
 
     fun shareNote() {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, title.trim())
+            if (fixedTitle == null) putExtra(Intent.EXTRA_SUBJECT, title.trim())
             putExtra(Intent.EXTRA_TEXT, noteAsText())
         }
         CrashReporter.attempt("NoteEditorScreen") {
@@ -1501,17 +1512,7 @@ fun NoteEditorView(
             topBar = {
                 // Same shared bar as Home / People / Notes / Settings. While editing there is no
                 // title ("New" / "Edit" removed) so Back + Undo / Redo + Done get all the room.
-                StudyTopBar(
-                    title = if (editing) "" else "Note",
-                    showBackupStatus = false,
-                    navigationIcon = {
-                        StudyBarIconButton(
-                            onClick = { requestExit() },
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                        )
-                    },
-                    actions = {
+                val barActions: @Composable RowScope.() -> Unit = {
                         if (editing) {
                             StudyBarIconButton(
                                 onClick = { undo() },
@@ -1581,7 +1582,25 @@ fun NoteEditorView(
                             moreMenu()
                         }
                         Spacer(Modifier.width(8.dp))
+                }
+                if (embedded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = barActions
+                    )
+                } else StudyTopBar(
+                    title = if (editing) "" else "Note",
+                    showBackupStatus = false,
+                    navigationIcon = {
+                        StudyBarIconButton(
+                            onClick = { requestExit() },
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                        )
                     },
+                    actions = barActions,
                 )
             },
             containerColor = colors.surface,
@@ -1648,31 +1667,33 @@ fun NoteEditorView(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Title - Enter / Next jumps into the body
-                    TextField(
-                        value = title,
-                        onValueChange = {
-                            if (it != title) pushUndo(coalesce = true)
-                            title = it
-                        },
-                        placeholder = {
-                            Text(
-                                "Untitled Note",
-                                style = titleStyle,
-                                color = colors.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        },
-                        textStyle = titleStyle.copy(color = colors.onSurface),
-                        singleLine = true,
-                        readOnly = !editing,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(onNext = { focusBodyAtEnd() }),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth().revealOnEnter(index = 0)
-                    )
+                    if (fixedTitle == null) {
+                        // Title - Enter / Next jumps into the body
+                        TextField(
+                            value = title,
+                            onValueChange = {
+                                if (it != title) pushUndo(coalesce = true)
+                                title = it
+                            },
+                            placeholder = {
+                                Text(
+                                    "Untitled Note",
+                                    style = titleStyle,
+                                    color = colors.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            },
+                            textStyle = titleStyle.copy(color = colors.onSurface),
+                            singleLine = true,
+                            readOnly = !editing,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(onNext = { focusBodyAtEnd() }),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth().revealOnEnter(index = 0)
+                        )
+                    }
 
                     // Date | category
                     Row(
