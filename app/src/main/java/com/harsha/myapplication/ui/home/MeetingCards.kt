@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import com.harsha.myapplication.ui.meetings.formatTime
 private val CardMargin = 16.dp
 
 private val CardCorner = 20.dp
+private val CardHeight = 72.dp
 private val TileSize = 44.dp
 private val TileIcon = 22.dp
 
@@ -50,7 +52,6 @@ private fun MeetingRowCard(
     tileShape: Shape,
     title: String,
     subtitle: String,
-    caption: String?,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     action: @Composable () -> Unit,
@@ -58,7 +59,7 @@ private fun MeetingRowCard(
     val colors = MaterialTheme.colorScheme
     val body: @Composable () -> Unit = {
         Row(
-            Modifier.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.height(CardHeight).padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -70,9 +71,6 @@ private fun MeetingRowCard(
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmallEmphasized)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.85f), maxLines = 1)
-                if (caption != null) {
-                    Text(caption, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.7f), maxLines = 1)
-                }
             }
             action()
         }
@@ -93,21 +91,20 @@ internal fun MeetingSetupCard(
 ) {
     val colors = MaterialTheme.colorScheme
     MeetingRowCard(
-        container = colors.tertiaryContainer,
-        content = colors.onTertiaryContainer,
-        tile = colors.tertiary,
-        onTile = colors.onTertiary,
-        tileShape = MaterialShapes.Cookie6Sided.toShape(),
+        container = colors.primaryContainer,
+        content = colors.onPrimaryContainer,
+        tile = colors.primary,
+        onTile = colors.onPrimary,
+        tileShape = MaterialShapes.Cookie9Sided.toShape(),
         title = "Set up meetings",
         subtitle = "Get a reminder before each meeting",
-        caption = null,
         modifier = modifier,
     ) {
         Button(
             onClick = onSetup,
             shapes = ButtonDefaults.shapes(),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) { Text("Setup", style = MaterialTheme.typography.labelLargeEmphasized) }
     }
 }
@@ -128,7 +125,6 @@ internal fun MeetingDayCard(
         tileShape = MaterialShapes.Cookie9Sided.toShape(),
         title = "Meeting today",
         subtitle = meetings.joinToString("  ·  ") { "${it.slot.label} ${formatTime(it.minutes)}" },
-        caption = "Tap to open your meeting notes",
         modifier = modifier,
         onClick = onClick,
     ) {
