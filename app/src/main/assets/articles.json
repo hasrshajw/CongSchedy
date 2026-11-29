@@ -1,16 +1,28 @@
 [
-  {"id":"fw-1","title":"Family Worship Ideas That Actually Work","summary":"Simple, fresh ways to make your family worship evening something everyone looks forward to.","tags":["family-worship","family"],"published":"2026-11-20"},
-  {"id":"fw-2","title":"Teaching Children to Love Daily Bible Reading","summary":"Practical steps for building a reading habit with young ones.","tags":["family-worship","bible-reading","children"],"published":"2026-11-10"},
-  {"id":"ms-1","title":"Ministry & Public Speaking: Starting With Confidence","summary":"How to calm nerves and open a conversation naturally.","tags":["public-speaking","ministry"],"published":"2026-11-25"},
-  {"id":"ms-2","title":"Making Return Visits Meaningful","summary":"Ideas for following up in a way that shows genuine interest.","tags":["ministry","return-visits"],"published":"2026-11-15"},
-  {"id":"ms-3","title":"Using Questions to Start Spiritual Conversations","summary":"Open-ended questions that invite people to share what they think.","tags":["ministry","public-speaking"],"published":"2026-10-28"},
-  {"id":"cr-1","title":"Deep Dive: Genesis Creation","summary":"What the opening chapters of Genesis teach and how to explain them clearly.","tags":["creation","bible-study"],"published":"2026-10-05"},
-  {"id":"cr-2","title":"Seeing Design in Everyday Nature","summary":"Simple observations that make the Creator's wisdom easy to talk about.","tags":["creation","ministry"],"published":"2026-11-02"},
-  {"id":"pr-1","title":"Understanding Prophecy Without Confusion","summary":"A clear approach to reading prophecy in context.","tags":["prophecy","bible-study"],"published":"2026-09-20"},
-  {"id":"pr-2","title":"How Fulfilled Prophecy Builds Trust in the Bible","summary":"Examples that strengthen your own confidence and help others.","tags":["prophecy","faith"],"published":"2026-11-18"},
-  {"id":"fa-1","title":"Building Strong Faith in Difficult Times","summary":"Encouragement and practical habits for keeping your faith steady.","tags":["faith","encouragement"],"published":"2026-11-22"},
-  {"id":"fa-2","title":"Prayer That Feels Real, Not Routine","summary":"Ways to make personal prayer more heartfelt and specific.","tags":["faith","prayer"],"published":"2026-10-12"},
-  {"id":"bs-1","title":"Getting More From Your Personal Study","summary":"Research tips: how to dig into a verse and apply it.","tags":["bible-study","bible-reading"],"published":"2026-11-08"},
-  {"id":"bs-2","title":"A 10-Minute Morning Routine With the Daily Text","summary":"A short routine to turn the daily text into a lasting habit.","tags":["bible-reading","encouragement"],"published":"2026-11-27"},
-  {"id":"en-1","title":"Staying Joyful When Ministry Feels Slow","summary":"Keeping a balanced view when results don't come quickly.","tags":["encouragement","ministry"],"published":"2026-11-12"}
+  {
+    "docid": "502015150",
+    "title": "మతాలన్నీ ఒకటేనా? అన్నీ దేవుని దగ్గరికే నడిపిస్తాయా?",
+    "tags": ["true-religion", "faith", "bible-questions"]
+  },
+  {
+    "docid": "102021047",
+    "title": "టెక్నాలజీ మీ వివాహజీవితాన్ని ఎలా పాడుచేయగలదు?",
+    "tags": ["marriage", "family", "technology"]
+  },
+  {
+    "docid": "502019227",
+    "title": "ఈజిప్టులోని ఓ ప్రాచీన గోడ బైబిల్లోని ఒక వృత్తాంతం నిజమని రుజువుచేస్తోంది",
+    "tags": ["bible-history", "archaeology", "faith"]
+  },
+  {
+    "docid": "504000024",
+    "title": "కోరలు చాస్తున్న ఎబోలా—బైబిలు ఏం చెప్తుంది?",
+    "tags": ["prophecy", "health", "hope"],
+    "published": "2026-11-16"
+  },
+  {
+    "docid": "501100133",
+    "title": "సైబర్‌ నేరాలు—ఎప్పుడు ఆగుతాయి?",
+    "tags": ["technology", "safety", "bible-advice"]
+  }
 ]

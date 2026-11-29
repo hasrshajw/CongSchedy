@@ -24,6 +24,8 @@ data class Article(
     val summary: String,
     val tags: List<String>,
     val url: String = "",
+    /** Hero image shown on the card. */
+    val image: String = "",
     /** Days since 1970-01-01 (UTC). Used for freshness. */
     val publishedDay: Long = 0L,
 )
@@ -277,12 +279,20 @@ object RecommendationRepository {
             runCatching {
                 val o = arr.getJSONObject(i)
                 val tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()
+                // A jw.org article only needs its "docid": the share link and the hero image
+                // are derived from it. "url" / "image" can still be set to override either one.
+                val docid = o.optString("docid")
                 Article(
-                    id = o.getString("id"),
+                    id = o.optString("id").ifBlank { "d$docid" },
                     title = o.getString("title"),
                     summary = o.optString("summary"),
                     tags = tags,
-                    url = o.optString("url"),
+                    url = o.optString("url").ifBlank {
+                        if (docid.isNotBlank()) "https://www.jw.org/finder?wtlocale=TU&docid=$docid&srcid=share" else ""
+                    },
+                    image = o.optString("image").ifBlank {
+                        if (docid.isNotBlank()) "https://cms-imgp.jw-cdn.org/img/p/$docid/univ/art/${docid}_univ_lsr_lg.jpg" else ""
+                    },
                     publishedDay = o.optString("published").takeIf { it.isNotBlank() }
                         ?.let { fmt.parse(it)?.time?.div(DAY_MS) } ?: 0L,
                 )

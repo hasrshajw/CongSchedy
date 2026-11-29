@@ -1359,7 +1359,6 @@ private fun rememberRecommendedGradients(): List<Pair<Color, Color>> {
 private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
     if (items.isEmpty()) return
     val repo = com.harsha.myapplication.data.RecommendationRepository
-    val context = LocalContext.current
     val gradients = rememberRecommendedGradients()
     val pageCount = 1_000_000
     val pagerState = rememberPagerState(
@@ -1389,12 +1388,6 @@ private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
         items.getOrNull(pagerState.settledPage % items.size)?.let { repo.recordImpression(it.article.id) }
     }
 
-    // Back from reading an article: measure how long the user stayed (the "dwell time" signal).
-    LifecycleResumeEffect(Unit) {
-        repo.recordReturn()
-        onPauseOrDispose { }
-    }
-
     Column(Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
@@ -1410,18 +1403,7 @@ private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
             Card(
                 onClick = {
                     repo.recordOpen(pick.article.id)
-                    if (pick.article.url.isNotBlank()) {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(pick.article.url),
-                                )
-                            )
-                        }.onFailure { repo.recordReturn() }
-                    } else {
-                        openedPick = pick
-                    }
+                    if (pick.article.url.isNotBlank()) openedPick = pick else repo.recordReturn()
                 },
                 interactionSource = src,
                 shape = RoundedCornerShape(RadiusLarge),
@@ -1443,6 +1425,12 @@ private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
                         .fillMaxSize()
                         .background(Brush.linearGradient(listOf(start, end)))
                 ) {
+                    // Hero image; the gradient above shows while it loads (or offline).
+                    com.harsha.myapplication.ui.components.RemoteImage(
+                        url = pick.article.image,
+                        contentDescription = pick.article.title,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -1511,14 +1499,14 @@ private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
         )
     }
 
-    // Articles without a link are read right here.
+    // Articles open inside the app. Closing it ends the "reading time" measurement.
     openedPick?.let { pick ->
-        AlertDialog(
-            onDismissRequest = { openedPick = null; repo.recordReturn() },
-            title = { Text(pick.article.title) },
-            text = { Text(pick.article.summary) },
-            confirmButton = {
-                TextButton(onClick = { openedPick = null; repo.recordReturn() }) { Text("Close") }
+        com.harsha.myapplication.ui.components.InAppBrowser(
+            url = pick.article.url,
+            title = pick.article.title,
+            onClose = {
+                openedPick = null
+                repo.recordReturn()
             },
         )
     }
