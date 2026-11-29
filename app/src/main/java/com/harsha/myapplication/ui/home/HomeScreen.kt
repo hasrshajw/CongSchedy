@@ -350,9 +350,10 @@ fun HomeScreen(
                                 .revealOnEnter(index = 0, playOnceKey = "home-notif-banner")
                         )
 
-                        // ── Alarms & reminders permission (PREVIEW, always visible until approved) ──
+                        // ── Alarms & reminders is off (shown only while reminders can't be exact) ──
                         NotificationAlarmsBanner(
                             Modifier
+                                .fillMaxWidth()
                                 .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
                                 .revealOnEnter(index = 0, playOnceKey = "home-notif-alarms")
                         )

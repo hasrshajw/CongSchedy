@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.harsha.myapplication.data.NotificationPrefs
 import com.harsha.myapplication.data.NotificationPrefsRepository
 import com.harsha.myapplication.notifications.AppNotifications
+import com.harsha.myapplication.notifications.ReminderScheduler
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
@@ -552,22 +553,46 @@ private fun SystemBlockedCard(onAllow: () -> Unit) {
 }
 
 /**
- * PREVIEW (always visible for now, so the design can be approved): the card for the "Alarms & reminders"
- * permission (Android 12+), which lets Android deliver each reminder at the exact minute. Same look as the
- * other problem cards. Once approved it will only appear while the permission is really off, and
- * disappear by itself once it is allowed.
+ * The red "Alarms & reminders is off" card for Home. It is shown only while the problem is real: Android 12+
+ * is not letting the app set exact alarms (so reminders are only scheduled loosely and arrive late or not
+ * at all) AND at least one reminder is switched on in the app. It re-checks every time the app resumes,
+ * so it disappears by itself once the permission is allowed, and the alarms already made are then
+ * rescheduled as exact ones straight away.
  */
 @Composable
 fun NotificationAlarmsBanner(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    NotificationProblemCard(
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var exactAllowed by remember { mutableStateOf(AppNotifications.canScheduleExactAlarms(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowAllowed = AppNotifications.canScheduleExactAlarms(context)
+                // Alarms made while it was off are inexact: upgrade them as soon as it is on.
+                if (nowAllowed && !exactAllowed) Thread { ReminderScheduler.rescheduleAll(context) }.start()
+                exactAllowed = nowAllowed
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val p = NotificationPrefsRepository.prefs
+    val anyReminderOn = p.dailySummaryActive || p.dailyTextActive || p.visitBeforeActive ||
+        p.visitAfterActive || p.weeklySummaryActive
+    AnimatedVisibility(
+        visible = !exactAllowed && anyReminderOn,
         modifier = modifier,
-        icon = Icons.Outlined.Alarm,
-        title = "Alarms & reminders is off",
-        message = "Reminders can't arrive at the exact minute until you allow it.",
-        actionLabel = "Allow",
-        onAction = { AppNotifications.openExactAlarmSettings(context) },
-    )
+        enter = fadeIn(Motion.effectsDefault) + expandVertically(Motion.spatialDefault<IntSize>()),
+        exit = fadeOut(Motion.effectsFast) + shrinkVertically(Motion.spatialFast<IntSize>())
+    ) {
+        NotificationProblemCard(
+            icon = Icons.Outlined.Alarm,
+            title = "Alarms & reminders is off",
+            message = "Reminders can't arrive at the exact minute until you allow it.",
+            actionLabel = "Allow",
+            onAction = { AppNotifications.openExactAlarmSettings(context) },
+        )
+    }
 }
 
 /** The red problem card shared by "Blocked by Android" and "Alarms & reminders is off". */
