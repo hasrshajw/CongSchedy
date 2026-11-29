@@ -552,24 +552,6 @@ private fun SystemBlockedCard(onAllow: () -> Unit) {
 }
 
 /**
- * PREVIEW (always visible for now, so the design can be approved): the card for "reminders could not be
- * sent because the app has not been opened". Same look as the "Blocked by Android" card, different text.
- * Once approved it will only appear while that problem is real.
- */
-@Composable
-fun NotificationNotOpenedBanner(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    NotificationProblemCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Schedule,
-        title = "Reminders may not arrive",
-        message = "Android stops apps that haven't been opened for a while, so reminders can be missed.",
-        actionLabel = "Fix",
-        onAction = { AppPermissions.openAppDetails(context) },
-    )
-}
-
-/**
  * PREVIEW (always visible for now, so the design can be approved): the card for the "Alarms & reminders"
  * permission (Android 12+), which lets Android deliver each reminder at the exact minute. Same look as the
  * other problem cards. Once approved it will only appear while the permission is really off, and

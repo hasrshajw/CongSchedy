@@ -84,7 +84,6 @@ import com.harsha.myapplication.ui.theme.pressScaleClickable
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.settings.NotificationBlockedBanner
 import com.harsha.myapplication.ui.settings.NotificationAlarmsBanner
-import com.harsha.myapplication.ui.settings.NotificationNotOpenedBanner
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.data.HomeCard
 import com.harsha.myapplication.data.HomeLayoutRepository
@@ -351,17 +350,10 @@ fun HomeScreen(
                                 .revealOnEnter(index = 0, playOnceKey = "home-notif-banner")
                         )
 
-                        // ── Reminders may not arrive: app not opened (PREVIEW, always visible until approved) ──
-                        NotificationNotOpenedBanner(
-                            Modifier
-                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
-                                .revealOnEnter(index = 0, playOnceKey = "home-notif-not-opened")
-                        )
-
                         // ── Alarms & reminders permission (PREVIEW, always visible until approved) ──
                         NotificationAlarmsBanner(
                             Modifier
-                                .padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp)
+                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
                                 .revealOnEnter(index = 0, playOnceKey = "home-notif-alarms")
                         )
 
