@@ -7,6 +7,7 @@
 package com.harsha.myapplication.ui.settings
 
 import com.harsha.myapplication.ui.components.openAppNotificationSettings
+import com.harsha.myapplication.notifications.AppPermissions
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -541,13 +542,50 @@ fun NotificationBlockedBanner(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SystemBlockedCard(onAllow: () -> Unit) {
+    NotificationProblemCard(
+        icon = Icons.Outlined.NotificationsOff,
+        title = "Blocked by Android",
+        message = "Reminders can't be delivered until you allow notifications.",
+        actionLabel = "Allow",
+        onAction = onAllow,
+    )
+}
+
+/**
+ * PREVIEW (always visible for now, so the design can be approved): the card for "reminders could not be
+ * sent because the app has not been opened". Same look as the "Blocked by Android" card, different text.
+ * Once approved it will only appear while that problem is real.
+ */
+@Composable
+fun NotificationNotOpenedBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    NotificationProblemCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Schedule,
+        title = "Reminders may not arrive",
+        message = "Android stops apps that haven't been opened for a while, so reminders can be missed.",
+        actionLabel = "Fix",
+        onAction = { AppPermissions.openAppDetails(context) },
+    )
+}
+
+/** The red problem card shared by "Blocked by Android" and "Reminders may not arrive". */
+@Composable
+private fun NotificationProblemCard(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Surface(
         shape = RoundedCornerShape(NsGroupOuter),
         color = colors.errorContainer,
         contentColor = colors.onErrorContainer,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             Modifier
@@ -563,7 +601,7 @@ private fun SystemBlockedCard(onAllow: () -> Unit) {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Outlined.NotificationsOff,
+                        icon,
                         contentDescription = null,
                         tint = colors.onError,
                         modifier = Modifier.size(22.dp)
@@ -571,22 +609,22 @@ private fun SystemBlockedCard(onAllow: () -> Unit) {
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text("Blocked by Android", style = typography.titleSmallEmphasized)
+                Text(title, style = typography.titleSmallEmphasized)
                 Text(
-                    "Reminders can't be delivered until you allow notifications.",
+                    message,
                     style = typography.bodySmall,
                     color = colors.onErrorContainer.copy(alpha = 0.8f)
                 )
             }
             FilledTonalButton(
-                onClick = onAllow,
+                onClick = onAction,
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = colors.error,
                     contentColor = colors.onError
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp)
-            ) { Text("Allow", style = typography.labelLargeEmphasized) }
+            ) { Text(actionLabel, style = typography.labelLargeEmphasized) }
         }
     }
 }
