@@ -5,7 +5,6 @@ package com.harsha.myapplication.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,19 +12,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +35,10 @@ import com.harsha.myapplication.ui.meetings.formatTime
 private val CardMargin = 16.dp
 private val CardRadius = 28.dp
 
-/** Compact one-time prompt on Home until the user has set up (or dismissed) meetings. */
+/**
+ * Compact one-time prompt on Home (Android banner layout): message on top, actions underneath with
+ * Close on the left and Setup on the right.
+ */
 @Composable
 internal fun MeetingSetupCard(
     onSetup: () -> Unit,
@@ -53,36 +54,37 @@ internal fun MeetingSetupCard(
             .fillMaxWidth()
             .padding(horizontal = CardMargin),
     ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Surface(
-                shape = MaterialShapes.Cookie6Sided.toShape(),
-                color = colors.tertiary,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Groups, contentDescription = null, tint = colors.onTertiary, modifier = Modifier.size(19.dp))
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    shape = MaterialShapes.Cookie6Sided.toShape(),
+                    color = colors.tertiary,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Groups, contentDescription = null, tint = colors.onTertiary, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Set up meetings", style = MaterialTheme.typography.titleSmallEmphasized)
+                    Text(
+                        "Get a reminder before each meeting",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onTertiaryContainer.copy(alpha = 0.85f),
+                    )
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Text("Set up meetings", style = MaterialTheme.typography.titleSmallEmphasized)
-                Text(
-                    "Get a reminder before each meeting",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onTertiaryContainer.copy(alpha = 0.85f),
-                )
-            }
-            Button(
-                onClick = onSetup,
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary),
-            ) { Text("Setup", style = MaterialTheme.typography.labelLargeEmphasized) }
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Not now", modifier = Modifier.size(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                    Text("Close", color = colors.onTertiaryContainer)
+                }
+                TextButton(onClick = onSetup, shapes = ButtonDefaults.shapes()) {
+                    Text("Setup", color = colors.onTertiaryContainer, style = MaterialTheme.typography.labelLargeEmphasized)
+                }
             }
         }
     }

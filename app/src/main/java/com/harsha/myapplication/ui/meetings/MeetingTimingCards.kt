@@ -8,7 +8,20 @@ package com.harsha.myapplication.ui.meetings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.pressScale
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -16,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Groups
@@ -29,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,14 +62,9 @@ import com.harsha.myapplication.data.MeetingPrefs
 import com.harsha.myapplication.data.MeetingRepository
 import com.harsha.myapplication.data.MeetingSlot
 import com.harsha.myapplication.data.timeFormat
-import com.harsha.myapplication.ui.people.DatePickerSheet
 import com.harsha.myapplication.ui.people.SharedPickerCard
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import java.text.DateFormatSymbols
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Calendar
 import java.util.Locale
 
@@ -72,10 +78,13 @@ fun MeetingTimingCards(modifier: Modifier = Modifier) {
     val feedback = rememberAppFeedback()
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }   // MeetingSlot.id
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MeetingSlot.values().forEach { slot ->
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val slots = MeetingSlot.values()
+        slots.forEachIndexed { index, slot ->
             TimingCard(
                 slot = slot,
+                index = index,
+                count = slots.size,
                 summary = summaryFor(prefs, slot),
                 configured = prefs.meetingFor(slot) != null,
                 onClick = { feedback.click(); editing = slot.id },
@@ -90,43 +99,62 @@ fun MeetingTimingCards(modifier: Modifier = Modifier) {
 
 // ───────────────────────────── Small card ─────────────────────────────
 
+/** Same look as the Instagram / Telegram rows in About: grouped rows whose joined corners open while pressed. */
 @Composable
-private fun TimingCard(slot: MeetingSlot, summary: String, configured: Boolean, onClick: () -> Unit) {
+private fun TimingCard(slot: MeetingSlot, index: Int, count: Int, summary: String, configured: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val inner by animateDpAsState(if (pressed) 20.dp else 4.dp, Motion.spatialFastDp, label = "groupInner")
+    val outer = 28.dp
+    val top = if (index == 0) outer else inner.coerceAtLeast(0.dp)
+    val bottom = if (index == count - 1) outer else inner.coerceAtLeast(0.dp)
+    val icon: ImageVector = if (slot == MeetingSlot.Sunday) Icons.Outlined.WbSunny else Icons.Outlined.Groups
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        interactionSource = source,
+        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
         color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(source, pressedScale = 0.97f),
     ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SlotIcon(slot, size = 38)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    slot.label,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        ListItem(
+            headlineContent = {
+                Text(slot.label, style = typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            supportingContent = {
                 Text(
                     summary,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = typography.bodyMedium,
                     color = if (configured) colors.primary else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Customize ${slot.label}",
-                tint = colors.onSurfaceVariant,
-            )
-        }
+            },
+            leadingContent = {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(colors.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                }
+            },
+            trailingContent = {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Customize ${slot.label}",
+                    tint = colors.onSurfaceVariant,
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -162,7 +190,6 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
     var minutes by rememberSaveable(slot.id) {
         mutableIntStateOf(if (isSunday) prefs.sundayMinutes else prefs.midweekMinutes)
     }
-    var showDate by rememberSaveable { mutableStateOf(false) }
     var showTime by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -182,16 +209,22 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
                 SlotIcon(slot, size = 44)
                 Column(Modifier.weight(1f)) {
                     Text(slot.label, style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurface)
-                    Text("Set the date and time", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text("Set the day and time", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!isSunday) {
-                    SharedPickerCard(Icons.Default.CalendarToday, dayName(day), { showDate = true }, Modifier.weight(1f))
+            if (!isSunday) {
+                Text("Day", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MidweekDays.forEach { d ->
+                        DayChip(shortDayName(d), selected = day == d, modifier = Modifier.weight(1f)) {
+                            feedback.select()
+                            day = d
+                        }
+                    }
                 }
-                SharedPickerCard(Icons.Default.Schedule, formatTime(minutes), { showTime = true }, Modifier.weight(1f))
             }
+            SharedPickerCard(Icons.Default.Schedule, formatTime(minutes), { showTime = true }, Modifier.fillMaxWidth())
 
             Text(
                 "Repeats every ${dayName(day)}",
@@ -200,49 +233,44 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
             )
             ReminderPreview(minutes)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (configured) {
-                    TextButton(
-                        onClick = {
-                            feedback.click()
-                            MeetingRepository.update {
-                                if (isSunday) it.copy(sundayEnabled = false) else it.copy(midweekEnabled = false)
-                            }
-                            onDismiss()
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                    ) { Text("Remove") }
-                }
-                Button(
+            val height = ButtonDefaults.MediumContainerHeight
+            Button(
+                onClick = {
+                    feedback.confirm()
+                    MeetingRepository.update {
+                        if (isSunday) it.copy(sundayEnabled = true, sundayMinutes = minutes)
+                        else it.copy(midweekEnabled = true, midweekDay = day, midweekMinutes = minutes)
+                    }
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = height),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(height),
+            ) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
+                )
+                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+                Text(if (configured) "Save meeting" else "Add meeting", style = ButtonDefaults.textStyleFor(height), maxLines = 1)
+            }
+            if (configured) {
+                TextButton(
                     onClick = {
-                        feedback.confirm()
+                        feedback.click()
                         MeetingRepository.update {
-                            if (isSunday) it.copy(sundayEnabled = true, sundayMinutes = minutes)
-                            else it.copy(midweekEnabled = true, midweekDay = day, midweekMinutes = minutes)
+                            if (isSunday) it.copy(sundayEnabled = false) else it.copy(midweekEnabled = false)
                         }
                         onDismiss()
                     },
                     shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(if (configured) "Save" else "Add meeting", modifier = Modifier.padding(start = 8.dp))
-                }
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text("Remove meeting") }
             }
         }
     }
 
-    if (showDate) {
-        DatePickerSheet(
-            initial = nextDateFor(day).toString(),
-            selectableDates = NotSunday,
-            onConfirm = { picked ->
-                runCatching { LocalDate.parse(picked) }.getOrNull()?.let { day = toCalendarDay(it.dayOfWeek) }
-                showDate = false
-            },
-            onDismiss = { showDate = false },
-        )
-    }
     if (showTime) {
         com.harsha.myapplication.ui.people.SharedTimePickerSheet(
             initial = formatTime(minutes),
@@ -257,11 +285,29 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
 
 // ───────────────────────────── Helpers ─────────────────────────────
 
-/** The midweek meeting can be any day except Sunday (Sunday has its own card). */
-private val NotSunday = object : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-        Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).dayOfWeek != DayOfWeek.SUNDAY
+/** Midweek meeting can be any day except Sunday (Sunday has its own card). */
+private val MidweekDays = listOf(
+    Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY,
+)
+
+@Composable
+private fun DayChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) colors.primary else colors.surfaceContainerHighest,
+        contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        modifier = modifier,
+    ) {
+        Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1)
+        }
+    }
 }
+
+private fun shortDayName(calendarDay: Int): String =
+    DateFormatSymbols.getInstance(Locale.getDefault()).shortWeekdays.getOrNull(calendarDay).orEmpty()
 
 private fun summaryFor(prefs: MeetingPrefs, slot: MeetingSlot): String {
     val m = prefs.meetingFor(slot) ?: return "Not set · tap to add"
@@ -270,15 +316,6 @@ private fun summaryFor(prefs: MeetingPrefs, slot: MeetingSlot): String {
 
 private fun dayName(calendarDay: Int): String =
     DateFormatSymbols.getInstance(Locale.getDefault()).weekdays.getOrNull(calendarDay).orEmpty()
-
-private fun toCalendarDay(d: DayOfWeek): Int = (d.value % 7) + 1   // Mon=2 … Sat=7, Sun=1
-
-/** The next calendar date (today included) that falls on [calendarDay], used to open the date picker on it. */
-private fun nextDateFor(calendarDay: Int): LocalDate {
-    var date = LocalDate.now()
-    repeat(7) { if (toCalendarDay(date.dayOfWeek) == calendarDay) return date else date = date.plusDays(1) }
-    return LocalDate.now()
-}
 
 private fun parseMinutes(text: String, fallback: Int): Int = runCatching {
     val cal = Calendar.getInstance().apply { time = timeFormat().parse(text)!! }
