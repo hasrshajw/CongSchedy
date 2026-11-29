@@ -83,7 +83,6 @@ import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.pressScaleClickable
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.settings.NotificationBlockedBanner
-import com.harsha.myapplication.ui.settings.NotificationNotOpenedBanner
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.data.HomeCard
 import com.harsha.myapplication.data.HomeLayoutRepository
@@ -348,13 +347,6 @@ fun HomeScreen(
                                 .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
                                 // Same reveal as the first hero item, so the card and the content appear together.
                                 .revealOnEnter(index = 0, playOnceKey = "home-notif-banner")
-                        )
-
-                        // ── Reminders may not arrive: app not opened (PREVIEW, always visible until approved) ──
-                        NotificationNotOpenedBanner(
-                            Modifier
-                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
-                                .revealOnEnter(index = 0, playOnceKey = "home-notif-not-opened")
                         )
 
                         // ── Hero ────────────────────────────────────────────────
