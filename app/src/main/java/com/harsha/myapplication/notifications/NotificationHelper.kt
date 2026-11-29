@@ -243,6 +243,34 @@ object NotificationHelper {
         )
     }
 
+    /** [phase]: [MeetingLogic.PHASE_BEFORE] (30 min before) or [MeetingLogic.PHASE_AFTER] (5 min after the start). */
+    @SuppressLint("MissingPermission")
+    fun showMeeting(ctx: Context, slot: com.harsha.myapplication.data.MeetingSlot, phase: Int, startMs: Long, folder: String) {
+        if (!AppNotifications.areEnabled(ctx)) return
+        AppNotifications.ensureChannel(ctx)
+        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(startMs))
+        val name = slot.label.lowercase()
+        val (title, body) = if (phase == MeetingLogic.PHASE_BEFORE) {
+            "Meeting in ${MeetingLogic.BEFORE_MINUTES} minutes" to
+                "Your $name starts at $time. Tap to open your meeting notes."
+        } else {
+            "Your meeting has started" to
+                "Your $name began at $time. Tap to jot down notes."
+        }
+        post(
+            ctx,
+            AppNotifications.REMINDER_CHANNEL_ID,
+            MEETING_NOTIFICATION_BASE + slot.id * 2 + phase,
+            title,
+            body,
+            route = "meeting",
+            folder = folder,
+            maxPriority = true,
+        )
+    }
+
+    private const val MEETING_NOTIFICATION_BASE = 2000
+
     fun cancelPerson(ctx: Context, recordId: String) {
         if (recordId.isEmpty()) return
         val nm = NotificationManagerCompat.from(ctx)
@@ -262,10 +290,12 @@ object NotificationHelper {
         route: String,
         recordId: String = "",
         maxPriority: Boolean = false,
+        folder: String = "",
     ) {
         val intent = Intent(ctx, MainActivity::class.java).apply {
             action = "NOTIFICATION_CLICK"
             putExtra("route", route)
+            if (folder.isNotEmpty()) putExtra("folder", folder)
             if (recordId.isNotEmpty()) putExtra("recordId", recordId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }

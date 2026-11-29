@@ -210,6 +210,8 @@ fun NotesScreen(
     // remember must not return Unit, so this returns a flag (the init calls are no-ops after the first).
     remember(appContext) { NotesRepository.init(appContext); FolderRepository.init(appContext); true }
     val savedFolders = FolderRepository.folders
+    // A meeting notification / the meeting-day card on Home asks for the meeting folder to be selected.
+    val meetingRequest = com.harsha.myapplication.notifications.MeetingNav.requestCount
 
     // Derived data is rebuilt only when the notes change, not on every keystroke / recomposition.
     val rows = remember(notes) { notes.map { NoteRow(it) } }
@@ -251,6 +253,14 @@ fun NotesScreen(
         drawerSelection == "uncategorized" -> DEFAULT_CATEGORY
         drawerSelection.startsWith("folder:") -> drawerSelection.removePrefix("folder:")
         else -> "Notes"
+    }
+    LaunchedEffect(meetingRequest) {
+        val wanted = com.harsha.myapplication.notifications.MeetingNav.consumeFolder() ?: return@LaunchedEffect
+        // Fall back to "All" when the folder was deleted, instead of showing an empty list.
+        drawerSelection = if (allFolders.any { it.name.equals(wanted, ignoreCase = true) }) {
+            "folder:" + allFolders.first { it.name.equals(wanted, ignoreCase = true) }.name
+        } else "all"
+        onSearchQueryChange("")
     }
     // Folder to preselect when a new note is started from here.
     val selectedFolderName: String? =

@@ -9,6 +9,8 @@ import android.net.Uri
 import com.harsha.myapplication.MainActivity
 import com.harsha.myapplication.data.DAY_MS
 import com.harsha.myapplication.data.HoursRepository
+import com.harsha.myapplication.data.MeetingRepository
+import com.harsha.myapplication.data.MeetingSlot
 import com.harsha.myapplication.data.NotificationPrefsRepository
 import com.harsha.myapplication.data.PeopleRepository
 import com.harsha.myapplication.data.PersonRecord
@@ -41,6 +43,9 @@ object ReminderScheduler {
     const val TYPE_DAILY_TEXT = "daily_text"
     const val TYPE_WEEKLY = "weekly"
     const val TYPE_HEARTBEAT = "heartbeat"
+    const val TYPE_MEETING = "meeting"
+    const val EXTRA_MEETING_SLOT = "meeting_slot"
+    const val EXTRA_MEETING_PHASE = "meeting_phase"
 
     private const val DEFAULT_TIME = "9:00 AM"
     private const val CATCH_UP_WINDOW_MS = DAY_MS
@@ -68,6 +73,7 @@ object ReminderScheduler {
 
         if (!NotificationPrefsRepository.prefs.masterEnabled) {
             cancelSystemAlarms(app)
+            cancelMeetings(app)
             people.forEach { cancelAllForPerson(app, it.id) }
             return
         }
@@ -77,6 +83,7 @@ object ReminderScheduler {
         CrashReporter.attempt("ReminderScheduler") { scheduleDailyText(app) }
         CrashReporter.attempt("ReminderScheduler") { scheduleWeekly(app) }
         CrashReporter.attempt("ReminderScheduler") { scheduleHeartbeat(app) }
+        CrashReporter.attempt("ReminderScheduler") { scheduleMeetings(app) }
         people.forEach { p ->
             CrashReporter.attempt("ReminderScheduler") { schedule(app, p, markPastAsHandled = false) }
         }
@@ -98,6 +105,7 @@ object ReminderScheduler {
             TYPE_DAILY_TEXT -> scheduleDailyText(app, lead)
             TYPE_WEEKLY -> scheduleWeekly(app, lead)
             TYPE_HEARTBEAT -> scheduleHeartbeat(app)
+            TYPE_MEETING -> scheduleMeetings(app, lead)
         }
     }
 
@@ -217,6 +225,53 @@ object ReminderScheduler {
     private fun scheduleHeartbeat(ctx: Context) {
         val at = System.currentTimeMillis() + ReminderLogic.HEARTBEAT_INTERVAL_MS
         setInexactAlarm(ctx, at, systemPi(ctx, TYPE_HEARTBEAT, RC_HEARTBEAT))
+    }
+
+    // ── meetings: 30 min before + 5 min after the start, for the midweek and the Sunday meeting ──
+
+    private const val RC_MEETING_BASE = 120   // 120..123 = slot * 2 + phase
+
+    private fun meetingCode(slot: MeetingSlot, phase: Int) = RC_MEETING_BASE + slot.id * 2 + phase
+
+    /** Same action + data on schedule and cancel, otherwise the system cannot match the PendingIntent. */
+    private fun meetingIntent(ctx: Context, slot: MeetingSlot, phase: Int): Intent =
+        Intent(ctx, ReminderReceiver::class.java).apply {
+            action = ACTION_REMINDER
+            data = Uri.parse("reminder://meeting/${slot.id}/$phase")
+        }
+
+    /** (Re)registers the four meeting alarms; a meeting that is switched off gets its alarms cancelled. */
+    @Synchronized
+    fun scheduleMeetings(ctx: Context, minLeadMs: Long = 0L) {
+        val app = ctx.applicationContext
+        MeetingRepository.init(app)
+        val now = System.currentTimeMillis()
+        for (slot in MeetingSlot.values()) {
+            val meeting = MeetingRepository.prefs.meetingFor(slot)
+            for (phase in intArrayOf(MeetingLogic.PHASE_BEFORE, MeetingLogic.PHASE_AFTER)) {
+                val code = meetingCode(slot, phase)
+                if (meeting == null) { cancelPi(app, code, meetingIntent(app, slot, phase)); continue }
+                val at = MeetingLogic.nextNotification(
+                    now, meeting.dayOfWeek, meeting.minutes, MeetingLogic.offsetMinutes(phase), minLeadMs,
+                )
+                val intent = meetingIntent(app, slot, phase).apply {
+                    putExtra(EXTRA_TYPE, TYPE_MEETING)
+                    putExtra(EXTRA_MEETING_SLOT, slot.id)
+                    putExtra(EXTRA_MEETING_PHASE, phase)
+                    putExtra(EXTRA_VISIT_TIME, MeetingLogic.startFor(at, phase))
+                }
+                val pi = PendingIntent.getBroadcast(
+                    app, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                setAlarm(app, at, pi)
+            }
+        }
+    }
+
+    private fun cancelMeetings(ctx: Context) {
+        for (slot in MeetingSlot.values()) for (phase in 0..1) {
+            cancelPi(ctx, meetingCode(slot, phase), meetingIntent(ctx, slot, phase))
+        }
     }
 
     private fun cancelSystemAlarms(ctx: Context) {

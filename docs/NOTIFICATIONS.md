@@ -15,6 +15,14 @@ fire with the app closed for weeks, in Doze and in battery saver.
 | Permissions screen | Settings → Permissions (`PermissionsScreen`, `AppPermissions`) | One place that shows the live status of notifications, "Alarms & reminders" and unrestricted battery, with a button to grant each |
 | Exact permission (Android 12+) | `ExactAlarmPrompt` | Asks (at most weekly) for "Alarms & reminders" and upgrades saved reminders as soon as it is granted |
 
+## Meeting reminders
+
+`MeetingRepository` stores the midweek day/time, the Sunday time and the notes folder. `ReminderScheduler.scheduleMeetings`
+registers four alarms (midweek/Sunday x before/after) whose timing is the pure `MeetingLogic`: **30 min before** the start
+and **5 min after** it (6:00 -> 5:30 and 6:05). Both notifications carry `route=meeting` + the folder; `MainActivity` hands that
+to `MeetingNav`, which switches to the Notes tab and `NotesScreen` selects the folder. The Home "Meeting today" card uses the
+same path. An alarm for a meeting that was moved or removed since is ignored (`MeetingLogic.matchesStart`).
+
 ## Rules that keep it correct
 
 - **Scheduling and cancelling build the same `Intent` (action + data URI)** (`personIntent` / `systemIntent`). If they differ,

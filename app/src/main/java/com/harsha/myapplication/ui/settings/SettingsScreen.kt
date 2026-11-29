@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
@@ -100,6 +101,7 @@ fun SettingsScreen(
     onOpenCustomizeApp: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenPermissions: () -> Unit = {},
+    onOpenMeetings: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenSecurity: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
@@ -192,6 +194,14 @@ fun SettingsScreen(
                 items = listOf(
                     RowItem(Icons.Outlined.Palette, "Appearance", onClick = go(onOpenAppearance)),
                     RowItem(Icons.Outlined.Notifications, "Notifications", onClick = go(onOpenNotifications)),
+                    RowItem(
+                        Icons.Outlined.Groups,
+                        "Meetings",
+                        com.harsha.myapplication.data.MeetingRepository.prefs.let {
+                            if (it.isConfigured) "Reminders on" else "Set days and get reminders"
+                        },
+                        go(onOpenMeetings),
+                    ),
                     RowItem(Icons.Outlined.Tune, "Customize App", onClick = go(onOpenCustomizeApp)),
                     RowItem(
                         Icons.Outlined.VerifiedUser,

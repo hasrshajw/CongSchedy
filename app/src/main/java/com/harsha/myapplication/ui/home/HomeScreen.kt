@@ -201,6 +201,8 @@ fun HomeScreen(
     onAddHoursClick: () -> Unit = {},
     onLogHours: (hours: Double, date: Date) -> Unit = { _, _ -> },
     onMonthlyProgressClick: () -> Unit = {},
+    onSetupMeetingsClick: () -> Unit = {},
+    onMeetingCardClick: () -> Unit = {},
     onAddPersonClick: () -> Unit = {},
     onEditLogClick: () -> Unit = {},
     onViewMoreClick: () -> Unit = {},
@@ -504,6 +506,28 @@ fun HomeScreen(
                                         .fillMaxWidth()
                                         .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
                                 )
+
+                                // Meetings: a setup prompt until configured, a "Meeting today" card on meeting days.
+                                val meetingPrefs = com.harsha.myapplication.data.MeetingRepository.prefs
+                                val meetingsToday = com.harsha.myapplication.notifications.MeetingLogic
+                                    .meetingsToday(meetingPrefs.meetings)
+                                if (!meetingPrefs.isConfigured && !meetingPrefs.promptDismissed) {
+                                    MeetingSetupCard(
+                                        onSetup = { feedback.click(); onSetupMeetingsClick() },
+                                        onDismiss = {
+                                            feedback.click()
+                                            com.harsha.myapplication.data.MeetingRepository.update { it.copy(promptDismissed = true) }
+                                        },
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                }
+                                if (meetingsToday.isNotEmpty()) {
+                                    MeetingDayCard(
+                                        meetings = meetingsToday,
+                                        onClick = { feedback.click(); onMeetingCardClick() },
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                }
 
                                 if (hasToday) {
                                     SheetSectionTitle("Today", topGap = SheetFirstGap)

@@ -14,6 +14,7 @@ publications.
 | **Bible** | Book browser / reader, `.jwpub` importer |
 | **People** | Directory of return visits, studies and inactive contacts; visit logs; edit & detail screens |
 | **Home** | Daily text, hours entry, upcoming visits |
+| **Meetings** | Set the midweek day/time and Sunday time; reminders 30 min before and 5 min after the start, a "Meeting today" card on Home, both open the meeting notes folder |
 | **Setup & settings** | First-run wizard (notifications, monthly goal), appearance/theme customisation, profile |
 
 ## Tech stack

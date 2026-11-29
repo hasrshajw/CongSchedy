@@ -197,6 +197,10 @@ class MainActivity : FragmentActivity() {
         SetupRepository.init(applicationContext)
         HoursRepository.init(applicationContext)
         NotificationPrefsRepository.init(applicationContext)
+        com.harsha.myapplication.data.MeetingRepository.init(applicationContext)
+        com.harsha.myapplication.data.MeetingRepository.onChanged = {
+            Thread { ReminderScheduler.rescheduleAll(applicationContext) }.start()
+        }
         com.harsha.myapplication.data.GenZPrefsRepository.init(applicationContext)
         HomeLayoutRepository.init(applicationContext)
         AppNotifications.ensureChannel(applicationContext)
@@ -317,6 +321,11 @@ class MainActivity : FragmentActivity() {
     private fun handleNotificationIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.action != "NOTIFICATION_CLICK") return
+        // Meeting reminders (30 min before / 5 min after the start) open the Notes tab on the meeting folder.
+        if (intent.getStringExtra("route") == "meeting") {
+            com.harsha.myapplication.notifications.MeetingNav.open(intent.getStringExtra("folder"))
+            return
+        }
         val recordId = intent.getStringExtra("recordId").orEmpty()
         if (recordId.isNotBlank()) {
             NotificationNav.openPerson(recordId)
@@ -367,7 +376,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -381,6 +390,10 @@ fun MainAppScaffold() {
             selectedScreen = 2
             NotificationNav.peopleTabHandled()
         }
+    }
+    // Meeting notification / meeting-day card tapped → Notes tab (NotesScreen then selects the meeting folder).
+    LaunchedEffect(com.harsha.myapplication.notifications.MeetingNav.requestCount) {
+        if (com.harsha.myapplication.notifications.MeetingNav.requestCount > 0) selectedScreen = 1
     }
     var showBibles by rememberSaveable { mutableStateOf(false) }
     var showDailyText by rememberSaveable { mutableStateOf(false) }
@@ -403,6 +416,7 @@ fun MainAppScaffold() {
     var showBackup by rememberSaveable { mutableStateOf(false) }
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
+    var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
 
     // True while the Notes side menu (push drawer) is open: the bottom bar hides and the notes
     // screen grows into the space it leaves.
@@ -430,6 +444,7 @@ fun MainAppScaffold() {
         showBackup -> SubScreen.Backup
         showSecurity -> SubScreen.Security
         showPermissions -> SubScreen.Permissions
+        showMeetingSetup -> SubScreen.MeetingSetup
         else -> null
     }
 
@@ -465,6 +480,7 @@ fun MainAppScaffold() {
             SubScreen.Backup -> showBackup = false
             SubScreen.Security -> showSecurity = false
             SubScreen.Permissions -> showPermissions = false
+            SubScreen.MeetingSetup -> showMeetingSetup = false
             null -> {}
         }
     }
@@ -609,6 +625,7 @@ fun MainAppScaffold() {
                         showBackup -> 13
                         showSecurity -> 14
                         showPermissions -> 15
+                        showMeetingSetup -> 16
                         else -> 0
                     },
                     transitionSpec = {
@@ -646,6 +663,12 @@ fun MainAppScaffold() {
                                                 onNotesTabClick = { selectTab(1) },
                                                 onBibleTabClick = { selectTab(2) },
                                                 onMonthlyProgressClick = { showMonthlyProgress = true },
+                                                onSetupMeetingsClick = { showMeetingSetup = true },
+                                                onMeetingCardClick = {
+                                                    com.harsha.myapplication.notifications.MeetingNav.open(
+                                                        com.harsha.myapplication.data.MeetingRepository.prefs.folder,
+                                                    )
+                                                },
                                                 onDailyTextClick = { index ->
                                                     selectedDayIndex = index
                                                     showDailyText = true
@@ -686,6 +709,7 @@ fun MainAppScaffold() {
                                                 onOpenPrivacy = { showPrivacy = true },
                                                 onOpenNotifications = { showNotifications = true },
                                                 onOpenPermissions = { showPermissions = true },
+                                                onOpenMeetings = { showMeetingSetup = true },
                                                 onOpenBackup = { showBackup = true },
                                                 onOpenSecurity = { showSecurity = true },
                                                 onOpenAbout = { showAbout = true }
@@ -743,6 +767,7 @@ fun MainAppScaffold() {
                                         13 -> BackupScreen(onBack = { showBackup = false })
                                         14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
                                         15 -> PermissionsScreen(onBack = { showPermissions = false })
+                                        16 -> com.harsha.myapplication.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
                                     }
                                 }
                             }

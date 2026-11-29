@@ -33,3 +33,27 @@ object NotificationNav {
         requestPeopleTab = false
     }
 }
+
+/**
+ * Holds "open the meeting notes" until the UI can act on it: a tap on a meeting notification or on the
+ * meeting-day card on Home. MainActivity switches to the Notes tab; NotesScreen selects [pendingFolder].
+ */
+object MeetingNav {
+    var pendingFolder by mutableStateOf<String?>(null)
+        private set
+
+    /** Bumped on every request, so tapping twice in a row still re-selects the folder. */
+    var requestCount by mutableStateOf(0)
+        private set
+
+    fun open(folder: String?) {
+        pendingFolder = folder?.takeIf { it.isNotBlank() } ?: com.harsha.myapplication.data.MeetingRepository.DEFAULT_FOLDER
+        requestCount++
+    }
+
+    fun consumeFolder(): String? {
+        val f = pendingFolder
+        pendingFolder = null
+        return f
+    }
+}

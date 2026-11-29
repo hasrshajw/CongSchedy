@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import com.harsha.myapplication.data.HoursRepository
+import com.harsha.myapplication.data.MeetingRepository
+import com.harsha.myapplication.data.MeetingSlot
 import com.harsha.myapplication.data.NotificationPrefsRepository
 import com.harsha.myapplication.data.PeopleRepository
 import com.harsha.myapplication.data.dateFormat
@@ -65,10 +67,35 @@ class ReminderReceiver : BroadcastReceiver() {
                 ReminderScheduler.TYPE_DAILY -> if (prefs.dailySummaryActive) handleDaily(context)
                 ReminderScheduler.TYPE_DAILY_TEXT -> if (prefs.dailyTextActive) handleDailyText(context)
                 ReminderScheduler.TYPE_WEEKLY -> if (prefs.weeklySummaryActive) handleWeekly(context)
+                ReminderScheduler.TYPE_MEETING -> handleMeeting(context, intent)
                 "after_visit" -> handleAfterVisit(context, intent)
                 "overdue_visit" -> handleOverdueVisit(context, intent)
                 else -> handleReminder(context, intent) // "reminder"
             }
+        }
+
+        /** "Meeting in 30 minutes" / "Meeting started" (5 min after the start). Both open the meeting notes. */
+        private fun handleMeeting(context: Context, intent: Intent?) {
+            if (intent == null) return
+            val slot = MeetingSlot.values().firstOrNull {
+                it.id == intent.getIntExtra(ReminderScheduler.EXTRA_MEETING_SLOT, -1)
+            } ?: return
+            val phase = intent.getIntExtra(ReminderScheduler.EXTRA_MEETING_PHASE, -1)
+            if (phase != MeetingLogic.PHASE_BEFORE && phase != MeetingLogic.PHASE_AFTER) return
+            val start = intent.getLongExtra(ReminderScheduler.EXTRA_VISIT_TIME, 0L)
+            if (start <= 0L) return
+
+            MeetingRepository.init(context)
+            val meeting = MeetingRepository.prefs.meetingFor(slot) ?: return        // switched off since
+            if (!MeetingLogic.matchesStart(start, meeting.dayOfWeek, meeting.minutes)) return   // moved since
+            if (!MeetingLogic.isDeliverable(phase, System.currentTimeMillis(), start)) return   // too late to matter
+
+            val state = context.getSharedPreferences("reminder_state", Context.MODE_PRIVATE)
+            val key = "meeting:${slot.id}:$phase"
+            if (state.getLong(key, -1L) == start) return                               // already shown
+            state.edit().putLong(key, start).commit()
+
+            NotificationHelper.showMeeting(context, slot, phase, start, MeetingRepository.prefs.folder)
         }
 
         private fun handleReminder(context: Context, intent: Intent?) {
