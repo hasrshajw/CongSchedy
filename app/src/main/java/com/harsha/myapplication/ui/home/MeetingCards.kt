@@ -5,6 +5,7 @@ package com.harsha.myapplication.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,18 +13,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,7 +37,7 @@ import com.harsha.myapplication.ui.meetings.formatTime
 private val CardMargin = 16.dp
 private val CardRadius = 28.dp
 
-/** Shown in the Home bottom sheet until the user has set up (or dismissed) meetings. */
+/** Compact one-time prompt on Home until the user has set up (or dismissed) meetings. */
 @Composable
 internal fun MeetingSetupCard(
     onSetup: () -> Unit,
@@ -44,42 +46,43 @@ internal fun MeetingSetupCard(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(CardRadius),
+        shape = RoundedCornerShape(20.dp),
         color = colors.tertiaryContainer,
         contentColor = colors.onTertiaryContainer,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = CardMargin),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Surface(
-                    shape = MaterialShapes.Cookie6Sided.toShape(),
-                    color = colors.tertiary,
-                    modifier = Modifier.size(52.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Groups, contentDescription = null, tint = colors.onTertiary, modifier = Modifier.size(26.dp))
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Set up meetings", style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text(
-                        "Choose your meeting days and get a reminder before each one, plus a nudge to open your notes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onTertiaryContainer.copy(alpha = 0.85f),
-                    )
+        Row(
+            Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = MaterialShapes.Cookie6Sided.toShape(),
+                color = colors.tertiary,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Groups, contentDescription = null, tint = colors.onTertiary, modifier = Modifier.size(19.dp))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = onSetup,
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary),
-                ) { Text("Setup", style = MaterialTheme.typography.labelLargeEmphasized) }
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                    Text("Not now", color = colors.onTertiaryContainer)
-                }
+            Column(Modifier.weight(1f)) {
+                Text("Set up meetings", style = MaterialTheme.typography.titleSmallEmphasized)
+                Text(
+                    "Get a reminder before each meeting",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onTertiaryContainer.copy(alpha = 0.85f),
+                )
+            }
+            Button(
+                onClick = onSetup,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary),
+            ) { Text("Setup", style = MaterialTheme.typography.labelLargeEmphasized) }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "Not now", modifier = Modifier.size(18.dp))
             }
         }
     }

@@ -725,7 +725,6 @@ fun MainAppScaffold() {
                                                 onOpenPrivacy = { showPrivacy = true },
                                                 onOpenNotifications = { showNotifications = true },
                                                 onOpenPermissions = { showPermissions = true },
-                                                onOpenMeetings = { showMeetingSetup = true },
                                                 onOpenBackup = { showBackup = true },
                                                 onOpenSecurity = { showSecurity = true },
                                                 onOpenAbout = { showAbout = true }

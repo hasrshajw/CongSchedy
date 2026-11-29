@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -54,7 +56,7 @@ private val ScreenMargin = 16.dp
 private val CardRadius = 28.dp
 
 /**
- * Meeting setup: tap a small card to set the midweek day + time and the Sunday time, pick the notes folder.
+ * One-time meeting setup (opened from the Home prompt): tap a small card to set the midweek day + time and the Sunday time, pick the notes folder.
  * Every change is saved straight away and re-registers the alarms (30 min before, 5 min after the start).
  */
 @Composable
@@ -107,6 +109,24 @@ fun MeetingSetupScreen(onBack: () -> Unit) {
                     },
                 )
             }
+
+            // One-time screen: finishing it hides the Home prompt for good.
+            // Afterwards, timings are changed in Settings > Customize App > Meetings.
+            Button(
+                onClick = {
+                    feedback.confirm()
+                    MeetingRepository.update { it.copy(promptDismissed = true) }
+                    onBack()
+                },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (prefs.isConfigured) "Done" else "Skip for now") }
+            Text(
+                "You can change these any time in Settings > Customize App.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }
