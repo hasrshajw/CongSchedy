@@ -311,6 +311,8 @@ fun NoteEditorView(
     // ---- initial values (used for dirty detection) ----
     // A note saved without a title is stored as "Untitled Note". Show that as a hint, never as
     // real text in the field, so the user can simply start typing a title.
+    // A Daily Text note's title is what links it to its day, so it can never be edited (here or there).
+    val titleLocked = remember { NotesRepository.isDailyNoteTitle(initialNote?.title) }
     val initialTitle = remember {
         fixedTitle ?: initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
     }
@@ -1672,8 +1674,10 @@ fun NoteEditorView(
                         TextField(
                             value = title,
                             onValueChange = {
-                                if (it != title) pushUndo(coalesce = true)
-                                title = it
+                                if (!titleLocked) {
+                                    if (it != title) pushUndo(coalesce = true)
+                                    title = it
+                                }
                             },
                             placeholder = {
                                 Text(
@@ -1684,7 +1688,7 @@ fun NoteEditorView(
                             },
                             textStyle = titleStyle.copy(color = colors.onSurface),
                             singleLine = true,
-                            readOnly = !editing,
+                            readOnly = !editing || titleLocked,
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.Sentences,
                                 imeAction = ImeAction.Next

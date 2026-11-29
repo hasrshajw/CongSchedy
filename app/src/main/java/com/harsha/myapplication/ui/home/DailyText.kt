@@ -257,7 +257,7 @@ private fun ReadingPage(
 private const val DAILY_NOTE_FOLDER = "Daily Text"
 
 /** One note per day; the title is never shown in the editor, it only identifies the day. */
-private fun dailyNoteTitle(date: LocalDate) = "Daily Text \u00B7 $date"
+private fun dailyNoteTitle(date: LocalDate) = NotesRepository.DAILY_TITLE_PREFIX + date
 
 /**
  * Notes tab: the full note editor (formatting, lists, images, find, undo / redo, scripture

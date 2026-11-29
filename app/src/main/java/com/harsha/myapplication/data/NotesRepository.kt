@@ -40,6 +40,11 @@ object NotesRepository {
     private const val SCHEMA_VERSION = 1
     const val UNTITLED = "Untitled Note"
 
+    /** Notes made from the Daily Text screen are titled "Daily Text · <date>"; the title links them to their day. */
+    const val DAILY_TITLE_PREFIX = "Daily Text \u00B7 "
+
+    fun isDailyNoteTitle(title: String?): Boolean = title?.startsWith(DAILY_TITLE_PREFIX) == true
+
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
     private var atomicFile: AtomicFile? = null
