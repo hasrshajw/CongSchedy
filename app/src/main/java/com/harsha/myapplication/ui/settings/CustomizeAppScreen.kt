@@ -2,43 +2,22 @@
 
 package com.harsha.myapplication.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import com.harsha.myapplication.ui.meetings.MeetingTimingCards
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import com.harsha.myapplication.data.AppIconOption
-import com.harsha.myapplication.data.AppIconOptions
-import com.harsha.myapplication.data.AppIconRepository
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Check
@@ -47,25 +26,17 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Vibration
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,8 +50,6 @@ import com.harsha.myapplication.data.HomeStart
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
-import com.harsha.myapplication.ui.theme.StudyDeepGreen
-import com.harsha.myapplication.ui.theme.StudyEmerald
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
@@ -116,14 +85,12 @@ fun CustomizeAppScreen(onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val feedback = rememberAppFeedback()
-    val context = LocalContext.current
 
     // Live prefs from the repository (Compose state → recomposes on change).
     val prefs = FeedbackRepository.prefs
     val soundEffectsEnabled = prefs.soundEffectsEnabled
     val hapticLevel = prefs.hapticLevel
 
-    val currentAlias = AppIconRepository.currentAlias
     val layout = HomeLayoutRepository.layout
 
     Scaffold(
@@ -153,19 +120,12 @@ fun CustomizeAppScreen(onBack: () -> Unit) {
                 .padding(horizontal = CsScreenMargin)
                 .padding(top = 8.dp, bottom = 32.dp)
         ) {
-            // ── App icon ──
-            Column(Modifier.revealOnEnter(index = 0, playOnceKey = "custom-icon")) {
-                CsSectionHeader("App icon")
-                CsSectionCaption("Choose how Study looks on your launcher")
+            // ── Meetings ──
+            Column(Modifier.revealOnEnter(index = 0, playOnceKey = "custom-meetings")) {
+                CsSectionHeader("Meetings")
+                CsSectionCaption("Tap a meeting to set its date and time")
                 Spacer(Modifier.height(8.dp))
-                AppIconCard(
-                    options = AppIconOptions,
-                    selectedAlias = currentAlias,
-                    onSelectOption = { option ->
-                        feedback.select()
-                        AppIconRepository.setIcon(context, option)
-                    }
-                )
+                MeetingTimingCards()
             }
 
             Spacer(Modifier.height(CsSectionGap))
@@ -230,33 +190,6 @@ private fun CsSectionCaption(text: String) {
     )
 }
 
-/** "Swipe →" cue for horizontally scrolling rows. Hides itself when there is nothing more to reveal. */
-@Composable
-private fun CsSwipeHint(visible: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "swipeHint")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "swipeArrow"
-    )
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Swipe", style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer { translationX = shift.dp.toPx() }
-            )
-        }
-    }
-}
-
 /** Connected Material 3 toggle-button group (same control as Theme mode in Appearance). */
 @Composable
 private fun CsChoiceGroup(
@@ -294,161 +227,6 @@ private fun CsSectionHeader(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp)
     )
-}
-
-// ───────────────────────────── App icon picker ─────────────────────────────
-
-@Composable
-private fun AppIconCard(
-    options: List<AppIconOption>,
-    selectedAlias: String,
-    onSelectOption: (AppIconOption) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val scroll = rememberScrollState()
-    val canScrollForward by remember { derivedStateOf { scroll.canScrollForward } }
-    val selectedName = options.firstOrNull { it.aliasName == selectedAlias }?.name
-
-    Surface(
-        shape = RoundedCornerShape(CsGroupOuter),
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Header: current choice on the left, scroll cue on the right
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Launcher icon", style = typography.bodyLargeEmphasized, color = colors.onSurface)
-                    if (selectedName != null) {
-                        Text("Using $selectedName", style = typography.bodyMedium, color = colors.onSurfaceVariant)
-                    }
-                }
-                CsSwipeHint(visible = canScrollForward)
-            }
-
-            Box {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(scroll)
-                        .padding(start = 16.dp, end = 40.dp),   // end padding keeps the last icon peeking
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    options.forEach { option ->
-                        AppIconItem(
-                            option = option,
-                            selected = option.aliasName == selectedAlias,
-                            onClick = { onSelectOption(option) }
-                        )
-                    }
-                }
-                val fadeAlpha by animateFloatAsState(
-                    if (canScrollForward) 1f else 0f, Motion.effectsDefault, label = "iconFade"
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(44.dp)
-                        .fillMaxHeight()
-                        .graphicsLayer { alpha = fadeAlpha }
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    colors.surfaceContainerLow.copy(alpha = 0f),
-                                    colors.surfaceContainerLow
-                                )
-                            )
-                        )
-                )
-            }
-
-            Text(
-                "Tap any icon to update your launcher icon instantly.",
-                style = typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AppIconItem(option: AppIconOption, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val ring by animateColorAsState(
-        if (selected) colors.primary else Color.Transparent,
-        Motion.effectsDefault(), label = "iconRing"
-    )
-    val src = remember { MutableInteractionSource() }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .themePressScale(src, pressedScale = 0.94f)
-            .clickable(
-                interactionSource = src,
-                indication = null,
-                role = Role.RadioButton,
-                onClickLabel = "Use ${option.name} icon",
-                onClick = onClick
-            )
-            .semantics { this.selected = selected }
-    ) {
-        Box {
-            Box(
-                Modifier
-                    .border(3.dp, ring, ShapeLargeIncreased)
-                    .padding(5.dp)
-            ) {
-                Box(
-                    Modifier
-                        .size(68.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                ) {
-                    Image(
-                        painter = painterResource(option.drawableRes),
-                        contentDescription = option.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-            if (selected) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(24.dp)
-                        .background(colors.primary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.Check,
-                        contentDescription = "Selected",
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-        }
-        Text(
-            option.name,
-            style = if (selected) typography.labelLargeEmphasized else typography.labelLarge,
-            color = if (selected) colors.primary else colors.onSurfaceVariant
-        )
-    }
 }
 
 // ───────────────────────────── Reorderable Home cards ─────────────────────────────

@@ -7,7 +7,6 @@ import android.os.Bundle
 import com.harsha.myapplication.ui.security.SecuritySettingsScreen
 import com.harsha.myapplication.ui.security.LockScreen
 import com.harsha.myapplication.data.SecurityRepository
-import com.harsha.myapplication.data.AppIconRepository
 import androidx.compose.animation.scaleOut
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.BackEventCompat
@@ -193,7 +192,6 @@ class MainActivity : FragmentActivity() {
         // Load the saved theme BEFORE the first frame so there is no flash of the wrong theme.
         AppearanceRepository.init(applicationContext)
         FeedbackRepository.init(applicationContext)
-        AppIconRepository.init(applicationContext)
         SetupRepository.init(applicationContext)
         HoursRepository.init(applicationContext)
         NotificationPrefsRepository.init(applicationContext)
@@ -404,6 +402,8 @@ fun MainAppScaffold() {
     var editingNoteId by rememberSaveable { mutableStateOf<Int?>(null) }
     // Folder that a NEW note should start in (the folder selected in the Notes list, if any).
     var newNoteFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    // Auto, read-only title for a NEW note opened from the Meeting-day card (null for every other note).
+    var lockedNoteTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
@@ -665,9 +665,22 @@ fun MainAppScaffold() {
                                                 onMonthlyProgressClick = { showMonthlyProgress = true },
                                                 onSetupMeetingsClick = { showMeetingSetup = true },
                                                 onMeetingCardClick = {
-                                                    com.harsha.myapplication.notifications.MeetingNav.open(
-                                                        com.harsha.myapplication.data.MeetingRepository.prefs.folder,
-                                                    )
+                                                    // Opens today's meeting note: titled automatically and not editable,
+                                                    // like the Daily Text note. Tapping again re-opens the same note.
+                                                    val meetingPrefs = com.harsha.myapplication.data.MeetingRepository.prefs
+                                                    val meeting = com.harsha.myapplication.notifications.MeetingLogic
+                                                        .meetingsToday(meetingPrefs.meetings).firstOrNull()
+                                                    if (meeting != null) {
+                                                        val title = NotesRepository.meetingNoteTitle(
+                                                            meeting.slot.label.substringBefore(' '),
+                                                            java.time.LocalDate.now(),
+                                                        )
+                                                        val existing = NotesRepository.notes.firstOrNull { it.title == title }
+                                                        editingNoteId = existing?.id
+                                                        newNoteFolder = meetingPrefs.folder
+                                                        lockedNoteTitle = if (existing == null) title else null
+                                                        showNoteEditor = true
+                                                    }
                                                 },
                                                 onDailyTextClick = { index ->
                                                     selectedDayIndex = index
@@ -676,6 +689,7 @@ fun MainAppScaffold() {
                                                 onAddNotesClick = {
                                                     editingNoteId = null
                                                     newNoteFolder = null
+                                                    lockedNoteTitle = null
                                                     showNoteEditor = true
                                                 }
                                             )
@@ -687,10 +701,12 @@ fun MainAppScaffold() {
                                             onAddNoteClick = { folder ->
                                                 editingNoteId = null
                                                 newNoteFolder = folder
+                                                lockedNoteTitle = null
                                                 showNoteEditor = true
                                             },
                                             onNoteClick = { note ->
                                                 editingNoteId = note.id
+                                                lockedNoteTitle = null
                                                 showNoteEditor = true
                                             },
                                             onDrawerOpenChange = { notesDrawerOpen = it },
@@ -745,6 +761,7 @@ fun MainAppScaffold() {
                                             },
                                             categories = NotesRepository.categories,
                                             initialFolder = newNoteFolder,
+                                            lockedTitle = lockedNoteTitle,
                                             // The editor keeps its own note id after the first save, so saving a
                                             // new note twice updates the same note. Do NOT close the screen here:
                                             // after saving, the editor switches to view mode and closes through onBack.

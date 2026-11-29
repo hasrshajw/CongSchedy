@@ -45,6 +45,17 @@ object NotesRepository {
 
     fun isDailyNoteTitle(title: String?): Boolean = title?.startsWith(DAILY_TITLE_PREFIX) == true
 
+    /** Notes made from the Meeting-day card on Home are titled "Meeting \u00B7 <Midweek|Sunday> \u00B7 <date>". */
+    const val MEETING_TITLE_PREFIX = "Meeting \u00B7 "
+
+    fun meetingNoteTitle(slotName: String, date: java.time.LocalDate): String =
+        "$MEETING_TITLE_PREFIX$slotName \u00B7 $date"
+
+    fun isMeetingNoteTitle(title: String?): Boolean = title?.startsWith(MEETING_TITLE_PREFIX) == true
+
+    /** Auto-generated titles (Daily Text, meeting day) link a note to its day, so they can never be edited. */
+    fun isAutoTitle(title: String?): Boolean = isDailyNoteTitle(title) || isMeetingNoteTitle(title)
+
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
     private var atomicFile: AtomicFile? = null

@@ -85,7 +85,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -1131,7 +1133,7 @@ private fun InterestTile(
  * Compact date / time tile: just an icon and the value. The value rolls vertically when it changes.
  */
 @Composable
-private fun PickerCard(
+internal fun PickerCard(
     icon: ImageVector,
     value: String,
     onClick: () -> Unit,
@@ -1238,11 +1240,17 @@ private fun SaveBar(label: String, enabled: Boolean, onClick: () -> Unit) {
 //  PICKER DIALOGS
 // ─────────────────────────────────────────────────────────────────────────
 @Composable
-private fun DatePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun DatePickerSheet(
+    initial: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    selectableDates: SelectableDates = DatePickerDefaults.AllDates,
+) {
     // DatePicker works in UTC midnight millis; parse/format in UTC to avoid off-by-one days.
     val utc = remember { dateFormat(utc = true) }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = remember { if (initial.isBlank()) null else CrashReporter.attempt("PersonEditScreen") { utc.parse(initial)?.time }.getOrNull() },
+        selectableDates = selectableDates,
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -1261,7 +1269,7 @@ private fun DatePickerSheet(initial: String, onConfirm: (String) -> Unit, onDism
 }
 
 @Composable
-private fun TimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun TimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     val fmt = remember { timeFormat() }
     val start = remember {
         Calendar.getInstance().apply {

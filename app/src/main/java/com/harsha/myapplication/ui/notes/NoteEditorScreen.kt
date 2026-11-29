@@ -295,6 +295,11 @@ fun NoteEditorView(
      */
     fixedTitle: String? = null,
     /**
+     * Auto title for a NEW note (e.g. the meeting-day note). Unlike [fixedTitle] it is shown, but it is
+     * read-only: the user cannot change it, same as the title of an existing Daily Text note.
+     */
+    lockedTitle: String? = null,
+    /**
      * true: the editor lives inside another screen (e.g. a tab). It then draws its own compact action
      * row (undo / redo / Done / more) instead of a full top bar, and does not pop the keyboard open
      * by itself when it appears.
@@ -311,9 +316,9 @@ fun NoteEditorView(
     // A note saved without a title is stored as "Untitled Note". Show that as a hint, never as
     // real text in the field, so the user can simply start typing a title.
     // A Daily Text note's title is what links it to its day, so it can never be edited (here or there).
-    val titleLocked = remember { NotesRepository.isDailyNoteTitle(initialNote?.title) }
+    val titleLocked = remember { lockedTitle != null || NotesRepository.isAutoTitle(initialNote?.title) }
     val initialTitle = remember {
-        fixedTitle ?: initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
+        fixedTitle ?: lockedTitle ?: initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
     }
     val rawContent = remember { initialNote?.content ?: "" }
     // Old notes (images but no placeholders) are upgraded in memory so they are not "dirty".
@@ -387,7 +392,7 @@ fun NoteEditorView(
         alignKey != baseAlignKey ||
         formattingJson != baseFormatting ||
         usedNames != baseUsedNames
-    val canSave = (fixedTitle == null && title.isNotBlank()) || content.isNotBlank() || usedNames.isNotEmpty()
+    val canSave = (fixedTitle == null && lockedTitle == null && !titleLocked && title.isNotBlank()) || content.isNotBlank() || usedNames.isNotEmpty()
 
     var selectedReference by remember { mutableStateOf<ScriptureReference?>(null) }
     var showAddScripture by remember { mutableStateOf(false) }
@@ -597,7 +602,7 @@ fun NoteEditorView(
 
     // New notes open ready to type
     LaunchedEffect(Unit) {
-        if (!embedded && noteId == null && editing && title.isEmpty() && bodyValue.text.isEmpty()) {
+        if (!embedded && noteId == null && editing && (title.isEmpty() || titleLocked) && bodyValue.text.isEmpty()) {
             delay(250) // let the screen transition finish before opening the keyboard
             CrashReporter.attempt("NoteEditorScreen") { bodyFocus.requestFocus() }
             keyboard?.show()
