@@ -169,6 +169,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.theme.AppearanceRepository
+import com.harsha.myapplication.ui.theme.isAdaptiveSupported
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.MotionTransitions
 import com.harsha.myapplication.ui.theme.PaletteColors
@@ -1408,7 +1409,7 @@ private fun PaletteStep(
 
     // Featured: the app's own look + the system (wallpaper) look. Dynamic needs Android 12+.
     val featured = remember {
-        PaletteColors.filter { it.isBrand || (it.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) }
+        PaletteColors.filter { it.isBrand || (it.isDynamic && isAdaptiveSupported) }
             .sortedBy { if (it.isBrand) 0 else 1 }
     }
     val colors = remember { PaletteColors.filter { !it.isBrand && !it.isDynamic } }
@@ -1544,16 +1545,8 @@ private fun Modifier.fullBleed(padding: Dp): Modifier = layout { measurable, con
 }
 
 @Composable
-private fun rememberSwatchScheme(palette: ThemePalette, dark: Boolean): androidx.compose.material3.ColorScheme {
-    val context = LocalContext.current
-    return remember(palette, dark) {
-        if (palette.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            paletteColorScheme(palette, dark)
-        }
-    }
-}
+private fun rememberSwatchScheme(palette: ThemePalette, dark: Boolean): androidx.compose.material3.ColorScheme =
+    com.harsha.myapplication.ui.theme.rememberAppColorScheme(palette, dark, pureBlack = false, dynamicColor = true)
 
 /**
  * Big tile for the two "system level" choices.

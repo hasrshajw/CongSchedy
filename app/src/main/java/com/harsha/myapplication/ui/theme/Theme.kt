@@ -1,6 +1,19 @@
 package com.harsha.myapplication.ui.theme
 
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.annotation.SuppressLint
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -119,17 +132,66 @@ internal val DarkColorScheme = darkColorScheme(
 
 /** The scheme a palette produces for light/dark, without dynamic color or pure black applied. */
 internal fun paletteColorScheme(palette: ThemePalette, dark: Boolean): ColorScheme = when {
-    palette.isBrand -> if (dark) DarkColorScheme else LightColorScheme
+    // "Adaptive" with no wallpaper colors available falls back to the brand look (not a random red seed).
+    palette.isBrand || palette.isDynamic -> if (dark) DarkColorScheme else LightColorScheme
     else -> seedColorScheme(
-        seed = if (palette.isDynamic) DefaultSeedColor else palette.seedColor,
+        seed = palette.seedColor,
         dark = dark,
         monochrome = palette.isMonochrome,
     )
 }
 
 /**
+ * Adaptive (wallpaper) colors are available on Android 12+ through the system Material You scheme,
+ * and on Android 8.1–11 by reading the wallpaper's primary color and generating a scheme from it.
+ */
+val isAdaptiveSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+
+/**
+ * Live primary color of the current wallpaper for Android 8.1–11 (null elsewhere, or if the
+ * wallpaper can't be read). Re-reads when the wallpaper changes and when the app resumes.
+ */
+@SuppressLint("NewApi")   // guarded by `supported` (API 27..30) above
+@Composable
+private fun rememberWallpaperSeed(enabled: Boolean): Color? {
+    val context = LocalContext.current
+    var seed by remember { mutableStateOf<Color?>(null) }
+    val supported = enabled &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+    if (!supported) return null
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(context, lifecycleOwner) {
+        val wm = context.getSystemService(WallpaperManager::class.java)
+        fun read(colors: WallpaperColors?) {
+            seed = colors?.primaryColor?.let { Color(it.toArgb()) }
+        }
+        fun current() = runCatching { wm?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+
+        read(current())
+        val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
+            if (which and WallpaperManager.FLAG_SYSTEM != 0) read(colors ?: current())
+        }
+        runCatching { wm?.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) read(current())
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            runCatching { wm?.removeOnColorsChangedListener(listener) }
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    return seed
+}
+
+/**
  * Resolves the final ColorScheme from the user's appearance choices.
- * Used by the app theme AND by the preview card in Appearance settings, so they always match.
+ * Used by the app theme AND by the preview cards in Appearance / Setup, so they always match.
+ *
+ * The Adaptive palette always follows the wallpaper when it can; [dynamicColor] is only the
+ * extra on/off switch under it.
  */
 @Composable
 fun rememberAppColorScheme(
@@ -139,10 +201,18 @@ fun rememberAppColorScheme(
     dynamicColor: Boolean,
 ): ColorScheme {
     val context = LocalContext.current
+    val adaptive = palette.isDynamic && dynamicColor
+    val wallpaperSeed = rememberWallpaperSeed(adaptive)
     val generated = remember(palette, dark) { paletteColorScheme(palette, dark) }
-    val base = if (palette.isDynamic && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else generated
+    val wallpaperScheme = remember(wallpaperSeed, dark) {
+        wallpaperSeed?.let { seedColorScheme(it, dark, monochrome = false) }
+    }
+    val base = when {
+        adaptive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        adaptive && wallpaperScheme != null -> wallpaperScheme
+        else -> generated
+    }
 
     return if (pureBlack && dark) {
         base.copy(

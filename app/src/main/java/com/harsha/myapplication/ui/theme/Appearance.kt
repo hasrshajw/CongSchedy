@@ -174,19 +174,27 @@ object AppearanceRepository {
         if (store != null) return
         val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         store = sp
+        val savedPalette = PaletteColors.firstOrNull { it.name == sp.getString(K_PALETTE, null) }
+            ?.takeUnless { it.isDynamic && !isAdaptiveSupported }   // no wallpaper colors on Android 8.0-
+            ?: DefaultPalette
+        val savedDynamic = sp.getBoolean(K_DYNAMIC, true)
         prefs = AppearancePrefs(
             themeMode = sp.getString(K_MODE, null)
                 ?.let { CrashReporter.attempt("Appearance") { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
-            palette = PaletteColors.firstOrNull { it.name == sp.getString(K_PALETTE, null) }
-                ?: DefaultPalette,
-            dynamicColor = sp.getBoolean(K_DYNAMIC, true),
+            palette = savedPalette,
+            // Heal old installs where Adaptive was picked while the switch was off.
+            dynamicColor = savedDynamic || savedPalette.isDynamic,
             pureBlack = sp.getBoolean(K_PURE_BLACK, false),
         )
     }
 
     fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
-    fun setPalette(palette: ThemePalette) = update { it.copy(palette = palette) }
+    // Choosing Adaptive must also switch dynamic color on, otherwise the saved "off" state from the
+    // separate switch silently keeps the app on fallback colors.
+    fun setPalette(palette: ThemePalette) = update {
+        it.copy(palette = palette, dynamicColor = if (palette.isDynamic) true else it.dynamicColor)
+    }
     fun setDynamicColor(enabled: Boolean) = update { it.copy(dynamicColor = enabled) }
     fun setPureBlack(enabled: Boolean) = update { it.copy(pureBlack = enabled) }
 

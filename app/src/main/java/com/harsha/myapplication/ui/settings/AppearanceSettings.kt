@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.theme.AppearanceRepository
+import com.harsha.myapplication.ui.theme.isAdaptiveSupported
 import com.harsha.myapplication.ui.theme.PaletteColors
 import com.harsha.myapplication.ui.theme.ThemeMode
 import com.harsha.myapplication.ui.theme.ThemePalette
@@ -209,7 +210,7 @@ private fun AppearanceControls(
 
     // "Default" (brand) and "Adaptive" (dynamic) are featured; every other palette scrolls.
     val defaultPalette = remember { PaletteColors.firstOrNull { it.isBrand } ?: PaletteColors.first() }
-    val adaptivePalette = remember { PaletteColors.firstOrNull { it.isDynamic } }
+    val adaptivePalette = remember { if (isAdaptiveSupported) PaletteColors.firstOrNull { it.isDynamic } else null }
     val morePalettes = remember { PaletteColors.filter { !it.isBrand && !it.isDynamic } }
 
     Column {
@@ -306,7 +307,7 @@ private fun AppearanceControls(
                         pos = pos,
                         leadingIcon = Icons.Outlined.AutoAwesome,
                         title = "Dynamic colors",
-                        subtitle = "Use system wallpaper colors (Android 12+)",
+                        subtitle = "Follow your wallpaper colors (Android 8.1+)",
                         onClick = { onDynamicChange(!dynamicEnabled) },
                         trailing = { AppearanceSwitch(dynamicEnabled, onDynamicChange) }
                     )
