@@ -535,7 +535,11 @@ fun HomeScreen(
                                     "Recommended for today",
                                     topGap = if (hasToday || hasUpcoming) SheetSectionGap else SheetFirstGap,
                                 )
-                                RecommendedPager(sampleRecommended)
+                                val picks = remember(
+                                    com.harsha.myapplication.data.RecommendationRepository.version,
+                                    System.currentTimeMillis() / 86_400_000L,
+                                ) { com.harsha.myapplication.data.RecommendationRepository.feed() }
+                                RecommendedPager(picks)
 
                                 Spacer(Modifier.height(24.dp))
                             }
@@ -1352,7 +1356,10 @@ private fun rememberRecommendedGradients(): List<Pair<Color, Color>> {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecommendedPager(items: List<Recommended>) {
+private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
+    if (items.isEmpty()) return
+    val repo = com.harsha.myapplication.data.RecommendationRepository
+    val context = LocalContext.current
     val gradients = rememberRecommendedGradients()
     val pageCount = 1_000_000
     val pagerState = rememberPagerState(
@@ -1364,15 +1371,28 @@ private fun RecommendedPager(items: List<Recommended>) {
         state = pagerState,
         snapAnimationSpec = Motion.spatialDefault,
     )
+    var openedPick by remember { mutableStateOf<com.harsha.myapplication.data.Pick?>(null) }
 
     val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(pagerState.settledPage, isDragged) {
-        if (isDragged) return@LaunchedEffect
+    LaunchedEffect(pagerState.settledPage, isDragged, openedPick) {
+        if (isDragged || openedPick != null) return@LaunchedEffect
         delay(4000)
         pagerState.animateScrollToPage(
             pagerState.settledPage + 1,
             animationSpec = Motion.spatialDefault,
         )
+    }
+
+    // Impression: the card stayed on screen for a moment (a quick swipe past doesn't count).
+    LaunchedEffect(pagerState.settledPage, items) {
+        delay(1200)
+        items.getOrNull(pagerState.settledPage % items.size)?.let { repo.recordImpression(it.article.id) }
+    }
+
+    // Back from reading an article: measure how long the user stayed (the "dwell time" signal).
+    LifecycleResumeEffect(Unit) {
+        repo.recordReturn()
+        onPauseOrDispose { }
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -1383,10 +1403,26 @@ private fun RecommendedPager(items: List<Recommended>) {
             flingBehavior = flingBehavior,
         ) { page ->
             val actualPage = page % items.size
+            val pick = items[actualPage]
             val (start, end) = gradients[actualPage % gradients.size]
             val src = remember { MutableInteractionSource() }
+            var liked by remember(pick.article.id) { mutableStateOf(pick.liked) }
             Card(
-                onClick = { /* open recommended */ },
+                onClick = {
+                    repo.recordOpen(pick.article.id)
+                    if (pick.article.url.isNotBlank()) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(pick.article.url),
+                                )
+                            )
+                        }.onFailure { repo.recordReturn() }
+                    } else {
+                        openedPick = pick
+                    }
+                },
                 interactionSource = src,
                 shape = RoundedCornerShape(RadiusLarge),
                 modifier = Modifier
@@ -1417,6 +1453,45 @@ private fun RecommendedPager(items: List<Recommended>) {
                                 )
                             )
                     )
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                    ) {
+                        Text(
+                            pick.reason,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            pick.article.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                        IconButton(onClick = {
+                            repo.toggleLike(pick.article.id)
+                            liked = !liked
+                        }) {
+                            Icon(
+                                if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = if (liked) "Unlike" else "Like",
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = { repo.dismiss(pick.article.id) }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Not interested",
+                                tint = Color.White.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1435,15 +1510,19 @@ private fun RecommendedPager(items: List<Recommended>) {
             },
         )
     }
-}
 
-val sampleRecommended = listOf(
-    Recommended("Family Worship Ideas"),
-    Recommended("Ministry & Public Speaking"),
-    Recommended("Deep Dive: Genesis Creation"),
-    Recommended("Understanding Prophecy"),
-    Recommended("Building Strong Faith"),
-)
+    // Articles without a link are read right here.
+    openedPick?.let { pick ->
+        AlertDialog(
+            onDismissRequest = { openedPick = null; repo.recordReturn() },
+            title = { Text(pick.article.title) },
+            text = { Text(pick.article.summary) },
+            confirmButton = {
+                TextButton(onClick = { openedPick = null; repo.recordReturn() }) { Text("Close") }
+            },
+        )
+    }
+}
 
 // Helper used by DayShape
 private fun splitVerse(body: String): Pair<String, String> {
