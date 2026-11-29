@@ -458,6 +458,8 @@ object BibleData {
             if (active?.name == name) active = bibles.lastOrNull()
             version++
         }
+        // The daily text is downloaded with the Bible, so it is removed with it.
+        appContext?.let { com.harsha.myapplication.data.DailyTextRepository.removeForBible(it, name) }
         ioScope.launch {
             val dir = biblesDir()
             if (dir != null) {

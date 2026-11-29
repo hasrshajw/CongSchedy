@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package com.harsha.myapplication.ui.home
 
 import androidx.compose.animation.animateColorAsState
@@ -32,6 +34,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import com.harsha.myapplication.data.DailyLang
 import com.harsha.myapplication.data.DailyTextRepository
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -92,6 +95,32 @@ import com.harsha.myapplication.ui.people.PersonDetailScreen
 import com.harsha.myapplication.ui.people.PersonEditScreen
 import com.harsha.myapplication.ui.people.daysFromToday
 import com.harsha.myapplication.ui.people.visitTimeMinutes
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.ui.unit.IntSize
+import androidx.core.content.ContextCompat
+import com.harsha.myapplication.scripture.BibleData
+import com.harsha.myapplication.scripture.BibleDownloads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -175,13 +204,22 @@ fun HomeScreen(
     onViewMoreClick: () -> Unit = {},
     onDailyTextClick: (Int) -> Unit = {},
 ) {
-    val todayIndex = remember(daily) {
-        val anchor = DailyTextRepository.anchorDate()?.toString()
+    // The daily text always follows the selected Bible language.
+    val dailyLang = rememberBibleDailyLang()
+    LaunchedEffect(dailyLang) {
+        // Keep the Daily Text screen (and the day index Home passes to it) on the same language.
+        if (DailyTextRepository.language != dailyLang && DailyTextRepository.hasData(dailyLang)) {
+            DailyTextRepository.selectLanguage(dailyLang)
+        }
+    }
+    val todayIndex = remember(daily, dailyLang) {
+        val anchor = DailyTextRepository.anchorDate(lang = dailyLang)?.toString()
         daily.indexOfFirst { it.isoDate == anchor }.takeIf { it >= 0 } ?: 0
     }
     var dayIndex by remember(daily) { mutableIntStateOf(todayIndex) }
     var showAddHoursSheet by remember { mutableStateOf(false) }
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
+    var showDailyDownloadSheet by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     // Loaded up front (not after first frame) so the list does not pop in and shift Home when you come back.
@@ -351,14 +389,26 @@ fun HomeScreen(
                                         }
                                         HomeCard.DailyText -> Column(Modifier.fillMaxWidth()) {
                                             SectionTitle("Daily text")
-                                            DailyTextRow(
-                                                items = daily,
-                                                index = dayIndex,
-                                                todayIndex = todayIndex,
-                                                height = DailyCardHeight,
-                                                onIndexChange = { dayIndex = it },
-                                                onDailyTextClick = onDailyTextClick,
-                                            )
+                                            if (daily.isEmpty()) {
+                                                // No daily text on this device yet: it downloads with the Bible.
+                                                DailyTextPremiumDownloadCard(
+                                                    height = DailyCardHeight,
+                                                    onDownloadClick = {
+                                                        feedback.click()
+                                                        showDailyDownloadSheet = true
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = ScreenMargin),
+                                                )
+                                            } else {
+                                                DailyTextRow(
+                                                    items = daily,
+                                                    index = dayIndex,
+                                                    todayIndex = todayIndex,
+                                                    height = DailyCardHeight,
+                                                    onIndexChange = { dayIndex = it },
+                                                    onDailyTextClick = onDailyTextClick,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -485,6 +535,10 @@ fun HomeScreen(
                     showAddHoursSheet = false
                 },
             )
+        }
+
+        if (showDailyDownloadSheet) {
+            DailyTextDownloadSheet(onDismiss = { showDailyDownloadSheet = false })
         }
 
         if (showAddPerson) {
@@ -1197,16 +1251,37 @@ internal fun DotIndicator(
     }
 }
 
-// ── Daily text data (from DailyTextData files) ──────────────────────────────
+// ── Daily text data (downloaded with the Bible) ──────────────────────────────
+/**
+ * Language of the daily text shown on Home: always the selected (active) Bible's language.
+ * Only if that language has no daily text on the device does it fall back to what is available.
+ */
+@Composable
+internal fun rememberBibleDailyLang(): DailyLang {
+    DailyTextRepository.init(LocalContext.current)
+    val activeBible = BibleData.currentTranslationName
+    val bibleVersion = BibleData.version
+    val repoLang = DailyTextRepository.language
+    val dataVersion = DailyTextRepository.version
+    return remember(activeBible, bibleVersion, repoLang, dataVersion) {
+        DailyLang.entries.firstOrNull {
+            it.name.equals(activeBible, ignoreCase = true) && DailyTextRepository.hasData(it)
+        } ?: repoLang
+    }
+}
+
 @Composable
 internal fun rememberDailyItems(): List<DailyItem> {
     DailyTextRepository.init(LocalContext.current)
-    val lang = DailyTextRepository.language
-    return remember(lang) {
+    val lang = rememberBibleDailyLang()
+    // Reading `version` makes Home swap the download card for the daily text as soon as it arrives.
+    val dataVersion = DailyTextRepository.version
+    return remember(lang, dataVersion) {
         DailyTextRepository.window(lang).map { e ->
             DailyItem(
-                weekday = DailyTextRepository.weekdayLabel(e.date, lang),
-                shortDate = DailyTextRepository.shortLabel(e.date, lang),
+                // Dates stay in English even when the Telugu text is active.
+                weekday = e.date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)),
+                shortDate = e.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)),
                 title = "",
                 body = "“${e.scriptureText.trim()}”—${e.scripture.trim()}",
                 isoDate = e.date.toString(),
@@ -1358,5 +1433,568 @@ private fun splitVerse(body: String): Pair<String, String> {
         body.substring(0, idx).trim() to body.substring(idx + 1).trim()
     } else {
         body to ""
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Daily text: premium download card + download bottom sheet
+// ═══════════════════════════════════════════════════════════════════════════
+
+private val DownloadSheetCardRadius = 28.dp   // same as ImportBibleScreen CardRadius
+private val DownloadSheetGroupInner = 4.dp
+private val DownloadSheetGroupGap = 2.dp
+
+private enum class DailyDownloadPhase { Idle, Downloading, Importing, Failed, Done }
+
+/**
+ * Shown on Home while no daily text is on the device. Uses the same look as the real daily text
+ * card (deep palette-aware container, weekday label, verse-style headline, accent line) plus a
+ * Download button that opens [DailyTextDownloadSheet]. While a download runs it shows live progress.
+ */
+@Composable
+private fun DailyTextPremiumDownloadCard(
+    height: Dp,
+    onDownloadClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val card = rememberHomeCardColors()
+    val typography = MaterialTheme.typography
+    val pressSrc = remember { MutableInteractionSource() }
+    val weekday = remember {
+        SimpleDateFormat("EEEE, MMMM d", Locale.ENGLISH).format(Date())
+    }
+
+    // Live status of the catalog downloads (state lives in BibleDownloads, so it survives screens).
+    val states = BibleDownloads.catalog.map { BibleDownloads.states[it.id] }
+    val downloading = states.firstOrNull { it is BibleDownloads.State.Downloading } as? BibleDownloads.State.Downloading
+    val importing = states.any { it is BibleDownloads.State.Importing }
+    val busy = downloading != null || importing
+    val rawProgress = downloading?.progress ?: -1f
+    val determinate = downloading != null && rawProgress >= 0f
+    val progress by animateFloatAsState(
+        targetValue = rawProgress.coerceIn(0f, 1f),
+        animationSpec = tween(250, easing = LinearEasing),
+        label = "dailyDlProgress",
+    )
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .pressScale(pressSrc, pressedScale = 0.97f),
+        shape = RoundedCornerShape(RadiusLarge),
+        color = card.container,
+        contentColor = card.onContainer,
+        onClick = onDownloadClick,
+        interactionSource = pressSrc,
+    ) {
+        Box(Modifier.fillMaxSize()
+        ) {
+            // Top-right badge (same position as the arrow badge on the Monthly card)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 12.dp)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Book,
+                    contentDescription = null,
+                    tint = card.onContainer.copy(alpha = 0.90f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    weekday,
+                    style = typography.labelLarge,
+                    color = card.onContainer.copy(alpha = 0.75f),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (busy) "Downloading daily text" else "Get your daily text",
+                    style = typography.titleMediumEmphasized,
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center,
+                    color = card.onContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (busy) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        when {
+                            importing -> "Importing… this may take a moment"
+                            determinate -> "${(progress * 100).toInt()}%"
+                            else -> "Starting…"
+                        },
+                        style = typography.labelLarge,
+                        color = card.accent,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+
+                if (busy) {
+                    val barModifier = Modifier
+                        .fillMaxWidth(0.7f)
+                        .height(10.dp)
+                    if (determinate) {
+                        LinearWavyProgressIndicator(
+                            progress = { progress },
+                            modifier = barModifier,
+                            color = card.accent,
+                            trackColor = card.track,
+                        )
+                    } else {
+                        LinearWavyProgressIndicator(
+                            modifier = barModifier,
+                            color = card.accent,
+                            trackColor = card.track,
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onDownloadClick,
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = card.accent,
+                            contentColor = card.container,
+                        ),
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Download", style = typography.labelLargeEmphasized)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Bottom sheet listing the downloadable Bibles (English, Telugu). The daily text comes with them. */
+@Composable
+private fun DailyTextDownloadSheet(onDismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    var refreshKey by remember { mutableIntStateOf(0) }
+    val dataVersion = BibleData.version
+    val importedBibles = remember(refreshKey, dataVersion) { BibleData.importedBibles }
+    val activeName = remember(refreshKey, dataVersion) { BibleData.currentTranslationName }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
+
+    // Android 13+: ask once so the progress notification can be shown. The download does not depend on it.
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val startDownload: (BibleDownloads.Source) -> Unit = { source ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        BibleDownloads.start(context, source)
+    }
+
+    // Keep the rows in sync when a background download finishes.
+    LaunchedEffect(Unit) {
+        BibleDownloads.events.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            refreshKey++
+        }
+    }
+
+    pendingDelete?.let { name ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = colors.error) },
+            title = { Text("Remove $name?", style = typography.headlineSmallEmphasized) },
+            text = {
+                Text(
+                    "It will be deleted from this device.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        BibleData.removeBible(name)
+                        refreshKey++
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text("Remove", style = typography.labelLargeEmphasized) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }, shapes = ButtonDefaults.shapes()) {
+                    Text("Cancel", style = typography.labelLarge)
+                }
+            },
+            shape = MaterialTheme.shapes.extraLargeIncreased,
+            containerColor = colors.surfaceContainerHigh,
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ScreenMargin)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                "Download daily text",
+                style = typography.titleLargeEmphasized,
+                color = colors.onSurface,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "The daily text comes with the Bible. Pick a language to download it.",
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+
+            Text(
+                "Available to download",
+                style = typography.labelLargeEmphasized,
+                color = colors.primary,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DownloadSheetGroupGap)) {
+                BibleDownloads.catalog.forEachIndexed { index, source ->
+                    DailyDownloadBibleRow(
+                        source = source,
+                        imported = importedBibles.any { it.name == source.language },
+                        isActive = activeName == source.language,
+                        state = BibleDownloads.states[source.id],
+                        index = index,
+                        count = BibleDownloads.catalog.size,
+                        onStart = {
+                            startDownload(source)
+                            onDismiss()   // progress is shown on the Daily text card instead
+                        },
+                        onSelect = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            BibleData.setActiveBible(source.language)
+                            refreshKey++
+                        },
+                        onDelete = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            pendingDelete = source.language
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ── Same card design as ImportBibleScreen → "Available to download" ─────────
+
+private fun downloadGroupShape(index: Int, count: Int, inner: Dp = DownloadSheetGroupInner): Shape {
+    val safe = inner.coerceAtLeast(0.dp)
+    val top = if (index == 0) DownloadSheetCardRadius else safe
+    val bottom = if (index == count - 1) DownloadSheetCardRadius else safe
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+}
+
+@Composable
+private fun DownloadShapeTile(
+    shape: Shape,
+    container: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    rotation: Float = 0f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .rotate(rotation)
+                .clip(shape)
+                .background(container)
+        )
+        content()
+    }
+}
+
+@Composable
+private fun DailyDownloadBibleRow(
+    source: BibleDownloads.Source,
+    imported: Boolean,
+    isActive: Boolean,
+    state: BibleDownloads.State?,
+    index: Int,
+    count: Int,
+    onStart: () -> Unit,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
+    val phase = when {
+        imported -> DailyDownloadPhase.Done
+        state is BibleDownloads.State.Downloading -> DailyDownloadPhase.Downloading
+        state is BibleDownloads.State.Importing -> DailyDownloadPhase.Importing
+        state is BibleDownloads.State.Failed -> DailyDownloadPhase.Failed
+        else -> DailyDownloadPhase.Idle
+    }
+    val busy = phase == DailyDownloadPhase.Downloading || phase == DailyDownloadPhase.Importing
+    val rawProgress = (state as? BibleDownloads.State.Downloading)?.progress ?: -1f
+    val determinate = phase == DailyDownloadPhase.Downloading && rawProgress >= 0f
+    val progress by animateFloatAsState(
+        targetValue = rawProgress.coerceIn(0f, 1f),
+        animationSpec = tween(250, easing = LinearEasing),
+        label = "dlProgress",
+    )
+    val percent = (progress * 100).toInt()
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val inner by animateDpAsState(
+        if (pressed) 20.dp else DownloadSheetGroupInner,
+        Motion.spatialFastDp,
+        label = "groupInner",
+    )
+    val shape = downloadGroupShape(index, count, inner)
+
+    val tileShape = MaterialShapes.Cookie9Sided.toShape()
+    val spin by rememberInfiniteTransition(label = "dlSpin").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart),
+        label = "dlSpinAngle",
+    )
+    val highlighted = phase == DailyDownloadPhase.Done && isActive
+    val tileColor by animateColorAsState(
+        if (highlighted) colors.primary else colors.secondaryContainer,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 1600f),
+        label = "dlTile",
+    )
+    val tileContent by animateColorAsState(
+        if (highlighted) colors.onPrimary else colors.onSecondaryContainer,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 1600f),
+        label = "dlTileContent",
+    )
+
+    Surface(
+        onClick = if (phase == DailyDownloadPhase.Done) onSelect else onStart,
+        enabled = !busy,
+        interactionSource = interaction,
+        shape = shape,
+        color = colors.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction, pressedScale = 0.97f),
+    ) {
+        Column {
+            ListItem(
+                headlineContent = {
+                    Text(
+                        source.nativeName ?: source.language,
+                        style = typography.titleMediumEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                supportingContent = {
+                    Text(
+                        when (phase) {
+                            DailyDownloadPhase.Idle -> "${source.language} · ${source.subtitle}"
+                            DailyDownloadPhase.Downloading ->
+                                if (determinate) "Downloading… $percent%" else "Downloading…"
+                            DailyDownloadPhase.Importing -> "Importing… this may take a moment"
+                            DailyDownloadPhase.Failed -> "Failed · tap to retry"
+                            DailyDownloadPhase.Done ->
+                                if (isActive) "${source.language} · Active" else "${source.language} · Downloaded"
+                        },
+                        style = typography.bodyMedium,
+                        color = when (phase) {
+                            DailyDownloadPhase.Done -> if (isActive) colors.primary else colors.onSurfaceVariant
+                            DailyDownloadPhase.Failed -> colors.error
+                            else -> colors.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingContent = {
+                    DownloadShapeTile(
+                        shape = tileShape,
+                        container = tileColor,
+                        size = 44.dp,
+                        rotation = if (busy) spin else 0f,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Book,
+                            contentDescription = null,
+                            tint = tileContent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                },
+                trailingContent = {
+                    AnimatedContent(
+                        targetState = phase,
+                        transitionSpec = {
+                            (fadeIn(Motion.effectsDefault) + scaleIn(Motion.spatialFast, initialScale = 0.4f)) togetherWith
+                                (fadeOut(Motion.effectsFast) + scaleOut(targetScale = 0.4f))
+                        },
+                        label = "dlTrailing",
+                    ) { p ->
+                        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentAlignment = Alignment.Center) {
+                            when (p) {
+                                DailyDownloadPhase.Idle -> FilledTonalButton(
+                                    onClick = onStart,
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    shapes = ButtonDefaults.shapes(),
+                                ) {
+                                    Icon(
+                                        Icons.Default.Download,
+                                        contentDescription = "Download ${source.language} Bible",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Get")
+                                }
+
+                                DailyDownloadPhase.Downloading -> {
+                                    if (determinate) {
+                                        CircularWavyProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier.size(44.dp),
+                                            trackColor = colors.secondaryContainer,
+                                        )
+                                        Text(
+                                            "$percent",
+                                            style = typography.labelSmallEmphasized,
+                                            color = colors.onSurface,
+                                        )
+                                    } else {
+                                        LoadingIndicator(modifier = Modifier.size(44.dp))
+                                    }
+                                }
+
+                                DailyDownloadPhase.Importing -> LoadingIndicator(modifier = Modifier.size(44.dp))
+
+                                DailyDownloadPhase.Failed -> FilledTonalButton(
+                                    onClick = onStart,
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    shapes = ButtonDefaults.shapes(),
+                                ) { Text("Retry") }
+
+                                DailyDownloadPhase.Done -> DailyDownloadRowActions(
+                                    name = source.language,
+                                    isActive = isActive,
+                                    onSelect = onSelect,
+                                    onDelete = onDelete,
+                                )
+                            }
+                        }
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AnimatedVisibility(
+                visible = busy,
+                enter = fadeIn(Motion.effectsFast) + expandVertically(Motion.spatialDefault<IntSize>()),
+                exit = fadeOut(Motion.effectsFast) + shrinkVertically(Motion.spatialFast<IntSize>()),
+            ) {
+                val barModifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 14.dp)
+                if (determinate) {
+                    LinearWavyProgressIndicator(progress = { progress }, modifier = barModifier)
+                } else {
+                    LinearWavyProgressIndicator(modifier = barModifier)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyDownloadRowActions(
+    name: String,
+    isActive: Boolean,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledIconToggleButton(
+            checked = isActive,
+            onCheckedChange = { if (!isActive) onSelect() },
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = colors.surfaceContainerHighest,
+                contentColor = colors.onSurfaceVariant,
+                checkedContainerColor = colors.primary,
+                checkedContentColor = colors.onPrimary,
+            ),
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = if (isActive) "$name is active" else "Select $name",
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        FilledTonalIconButton(
+            onClick = onDelete,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.errorContainer,
+                contentColor = colors.onErrorContainer,
+            ),
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = "Remove $name",
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }

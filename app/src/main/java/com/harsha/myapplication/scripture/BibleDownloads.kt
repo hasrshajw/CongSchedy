@@ -1,5 +1,7 @@
 package com.harsha.myapplication.scripture
 
+import com.harsha.myapplication.data.DailyLang
+import com.harsha.myapplication.data.DailyTextRepository
 import com.harsha.myapplication.telemetry.CrashReporter
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -33,7 +35,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads a Bible (.jwpub) from the online catalogue and imports it automatically.
+ * Downloads a Bible (.jwpub) from the online catalogue and imports it automatically. The daily text
+ * for the same language is downloaded right after it (no separate step for the user).
  *
  * Everything runs in this object's OWN process-wide scope, not in a composable, so it keeps going
  * when the user leaves the Import screen. A foreground service ([BibleDownloadService]) keeps the
@@ -137,24 +140,59 @@ object BibleDownloads {
 
     private suspend fun run(app: Context, source: Source) {
         val file = File(app.cacheDir, "dl_${source.id}.jwpub")
+        // The daily text for this language is downloaded together with the Bible.
+        val dailyLang = DailyLang.entries.firstOrNull { it.code == source.id }
         try {
-            download(source.url, file) { p ->
-                states[source.id] = State.Downloading(p)
+            // Bible already on the device (e.g. started from the Home card to fetch only the daily text).
+            val hasBible = BibleData.importedBibles.any { it.name == source.language }
+
+            if (!hasBible) {
+                download(source.url, file) { p ->
+                    states[source.id] = State.Downloading(p)
+                    updateProgressNotification(app)
+                }
+
+                states[source.id] = State.Importing
                 updateProgressNotification(app)
-            }
 
-            states[source.id] = State.Importing
-            updateProgressNotification(app)
-
-            val result = JwpubImporter.importFromUri(app, Uri.fromFile(file))
-            if (result.success) {
+                val result = JwpubImporter.importFromUri(app, Uri.fromFile(file))
+                if (!result.success) {
+                    fail(app, source, result.message.ifBlank { "Import failed" })
+                    return
+                }
                 BibleData.loadVerses(result.verses, source.language)
-                states.remove(source.id)
-                _events.tryEmit("${source.language} Bible imported")
-                notifyDone(app, source, "${source.language} Bible imported")
-            } else {
-                fail(app, source, result.message.ifBlank { "Import failed" })
             }
+
+            var dailyError: String? = null
+            if (dailyLang != null) {
+                states[source.id] = State.Importing
+                updateProgressNotification(app)
+                if (hasBible) {
+                    // Only the daily text was asked for: a failure is this download's failure (Retry).
+                    DailyTextRepository.downloadAndStore(app, dailyLang)
+                } else {
+                    // The Bible is safely imported; a daily text failure must not undo that.
+                    try {
+                        DailyTextRepository.downloadAndStore(app, dailyLang)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        CrashReporter.record(TAG, e, "Daily text download failed for ${source.id}")
+                        dailyError = e.message ?: "Download failed"
+                    }
+                }
+            }
+
+            states.remove(source.id)
+            val message = when {
+                hasBible -> "${source.language} daily text downloaded"
+                dailyError != null ->
+                    "${source.language} Bible imported, but the daily text could not be downloaded. Try again from Home."
+                dailyLang != null -> "${source.language} Bible and daily text imported"
+                else -> "${source.language} Bible imported"
+            }
+            _events.tryEmit(message)
+            notifyDone(app, source, message)
         } catch (e: CancellationException) {
             states.remove(source.id)
             throw e

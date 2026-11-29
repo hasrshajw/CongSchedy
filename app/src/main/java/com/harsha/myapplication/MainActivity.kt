@@ -189,6 +189,8 @@ class MainActivity : FragmentActivity() {
         handleNotificationIntent(intent)
         // Returns immediately: saved Bibles are read on a background thread.
         BibleData.init(applicationContext)
+        // Daily text is downloaded with the Bible; read what is saved before the first frame (off the UI thread).
+        com.harsha.myapplication.data.DailyTextRepository.init(applicationContext)
         NotesRepository.init(applicationContext)
         // Load the saved theme BEFORE the first frame so there is no flash of the wrong theme.
         AppearanceRepository.init(applicationContext)

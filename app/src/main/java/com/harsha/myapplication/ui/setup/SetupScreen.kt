@@ -760,7 +760,7 @@ private fun BibleStep(onContinue: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Read scriptures offline, right inside the app. You can add more Bibles later in Settings.",
+            "Read scriptures offline, right inside the app. The daily text downloads with it. You can add more Bibles later in Settings.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.revealOnEnter(3)
