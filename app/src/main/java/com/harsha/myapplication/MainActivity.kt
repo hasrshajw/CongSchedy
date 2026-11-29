@@ -22,6 +22,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -514,13 +514,8 @@ fun MainAppScaffold() {
     // Drive NavigationSuite visibility from the same conditions that previously controlled the
     // ShortNavigationBar (sub-screens, notes drawer, full-screen editors).
     val navVisible = subScreen == null && !notesDrawerOpen && !bottomBarHidden
-    // snapTo, not show()/hide(): the animated versions resize the content area with a spring, which
-    // made screen content jump up and bounce back whenever the bar returned (e.g. leaving a settings
-    // sub-page). Switching instantly keeps the content steady.
     LaunchedEffect(navVisible) {
-        navSuiteState.snapTo(
-            if (navVisible) NavigationSuiteScaffoldValue.Visible else NavigationSuiteScaffoldValue.Hidden
-        )
+        if (navVisible) navSuiteState.show() else navSuiteState.hide()
     }
 
     CompositionLocalProvider(LocalSetBottomBarHidden provides { bottomBarHidden = it }) {
@@ -554,8 +549,14 @@ fun MainAppScaffold() {
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             // When the suite is hidden we only need the system navigation inset; when visible the
             // suite itself has already reserved its own space, so we use a modest bottom padding.
-            // Follows the bar's real state (not the request), so padding and bar always change together.
-            val bottomPadding = if (navSuiteState.currentValue == NavigationSuiteScaffoldValue.Visible) 0.dp else navInset
+            val contentBottom = if (navVisible) 0.dp else navInset
+            val bottomPadding by animateDpAsState(
+                targetValue = contentBottom,
+                // No spring here: the nav bar already animates its own space, and a springy padding on
+                // top of it overshoots, which pushed the screen content up and let it bounce back.
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                label = "contentBottomPadding",
+            )
             // Status bar + horizontal system insets. Bottom is handled by the animated value above
             // (0 when the suite is visible, system nav inset when hidden).
             val statusBarPadding = WindowInsets.statusBars.asPaddingValues()
