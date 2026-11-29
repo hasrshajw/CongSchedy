@@ -169,6 +169,13 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
     // While Android blocks notifications every switch is off and locked. The saved choices are kept
     // and come back as soon as notifications are allowed again.
     val master = savedMaster && systemAllowed
+    // The moment permission is granted (after being blocked) the reminders switch back on: the
+    // master switch turns on and each reminder keeps the state it had before.
+    var wasBlocked by remember { mutableStateOf(!systemAllowed) }
+    LaunchedEffect(systemAllowed) {
+        if (systemAllowed && wasBlocked && !savedMaster) edit { it.copy(masterEnabled = true) }
+        wasBlocked = !systemAllowed
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
