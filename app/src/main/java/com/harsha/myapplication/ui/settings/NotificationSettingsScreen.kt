@@ -570,7 +570,7 @@ fun NotificationAlarmsBanner(modifier: Modifier = Modifier) {
     )
 }
 
-/** The red problem card shared by "Blocked by Android" and "Reminders may not arrive". */
+/** The red problem card shared by "Blocked by Android" and "Alarms & reminders is off". */
 @Composable
 private fun NotificationProblemCard(
     icon: ImageVector,
