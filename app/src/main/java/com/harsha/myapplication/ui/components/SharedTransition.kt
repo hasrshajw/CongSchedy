@@ -256,7 +256,8 @@ data class SharedItemKeys(
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 val ContainerBoundsTransform: BoundsTransform = BoundsTransform { _, _ ->
-    spring(dampingRatio = 0.86f, stiffness = 320f)
+    // Critically damped: no overshoot, so the card grows into place without bouncing.
+    spring(dampingRatio = 1f, stiffness = 320f)
 }
 
 /** Clips the shared surface to a rounded rectangle while it is drawn in the overlay. */

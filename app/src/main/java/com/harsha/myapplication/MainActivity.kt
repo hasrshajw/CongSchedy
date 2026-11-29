@@ -517,7 +517,13 @@ fun MainAppScaffold() {
         if (navVisible) navSuiteState.show() else navSuiteState.hide()
     }
 
-    CompositionLocalProvider(LocalSetBottomBarHidden provides { bottomBarHidden = it }) {
+    // The card <-> full-screen morph only runs while a sub-screen is opening/open. It is switched off for
+    // BOTH sides (Home's card and the sub-screen) as soon as the sub-screen closes, otherwise the Home
+    // card kept taking part in the transition and the content moved up and settled back down.
+    CompositionLocalProvider(
+        LocalSetBottomBarHidden provides { bottomBarHidden = it },
+        LocalSharedBoundsEnabled provides (subScreen != null),
+    ) {
         NavigationSuiteScaffold(
             modifier = Modifier.fillMaxSize(),
             state = navSuiteState,
