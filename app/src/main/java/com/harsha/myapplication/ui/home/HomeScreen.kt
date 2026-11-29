@@ -514,14 +514,14 @@ fun HomeScreen(
                                 if (!meetingPrefs.isConfigured && !meetingPrefs.promptDismissed) {
                                     MeetingSetupCard(
                                         onSetup = { feedback.click(); onSetupMeetingsClick() },
-                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp),
                                     )
                                 }
                                 if (meetingsToday.isNotEmpty()) {
                                     MeetingDayCard(
                                         meetings = meetingsToday,
                                         onClick = { feedback.click(); onMeetingCardClick() },
-                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp),
                                     )
                                 }
 
