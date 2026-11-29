@@ -500,6 +500,45 @@ private fun MasterToggleCard(
     }
 }
 
+/**
+ * The red "Blocked by Android" card for screens other than Notification Settings (Home). Shown only
+ * while Android blocks notifications; checks again when the app resumes, so it disappears by itself
+ * once the permission is given. "Allow" asks for the permission, or opens the app's notification
+ * settings when it was already denied.
+ */
+@Composable
+fun NotificationBlockedBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var systemAllowed by remember { mutableStateOf(AppNotifications.areEnabled(context)) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) systemAllowed = AppNotifications.areEnabled(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        systemAllowed = AppNotifications.areEnabled(context)
+        permissionDenied = !granted
+    }
+    AnimatedVisibility(
+        visible = !systemAllowed,
+        modifier = modifier,
+        enter = fadeIn(Motion.effectsDefault) + expandVertically(Motion.spatialDefault<IntSize>()),
+        exit = fadeOut(Motion.effectsFast) + shrinkVertically(Motion.spatialFast<IntSize>())
+    ) {
+        SystemBlockedCard(onAllow = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionDenied) {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openAppNotificationSettings(context)
+            }
+        })
+    }
+}
+
 @Composable
 private fun SystemBlockedCard(onAllow: () -> Unit) {
     val colors = MaterialTheme.colorScheme

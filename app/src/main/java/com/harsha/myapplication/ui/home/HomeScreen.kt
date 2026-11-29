@@ -82,6 +82,7 @@ import com.harsha.myapplication.ui.theme.StudyGreenTrack
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.pressScaleClickable
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
+import com.harsha.myapplication.ui.settings.NotificationBlockedBanner
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.data.HomeCard
 import com.harsha.myapplication.data.HomeLayoutRepository
@@ -339,6 +340,13 @@ fun HomeScreen(
                             .fillMaxSize()
                             .verticalScroll(pageScroll)
                     ) {
+                        // ── Notifications blocked by Android (hidden once allowed) ──
+                        NotificationBlockedBanner(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
+                        )
+
                         // ── Hero ────────────────────────────────────────────────
                         Column(
                             Modifier
