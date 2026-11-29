@@ -1133,7 +1133,7 @@ private fun InterestTile(
  * Compact date / time tile: just an icon and the value. The value rolls vertically when it changes.
  */
 @Composable
-internal fun PickerCard(
+private fun PickerCard(
     icon: ImageVector,
     value: String,
     onClick: () -> Unit,
@@ -1269,7 +1269,7 @@ internal fun DatePickerSheet(
 }
 
 @Composable
-internal fun TimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+private fun TimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     val fmt = remember { timeFormat() }
     val start = remember {
         Calendar.getInstance().apply {
@@ -1302,3 +1302,15 @@ internal fun TimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDis
         dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") } },
     )
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+//  Shared with the meeting timing sheet (same look as the visit date / time pickers above).
+//  Distinct names: PersonDetailScreen has its own private PickerCard / TimePickerSheet in this package.
+// ─────────────────────────────────────────────────────────────────────────
+@Composable
+internal fun SharedPickerCard(icon: ImageVector, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    PickerCard(icon, value, onClick, modifier)
+
+@Composable
+internal fun SharedTimePickerSheet(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) =
+    TimePickerSheet(initial, onConfirm, onDismiss)

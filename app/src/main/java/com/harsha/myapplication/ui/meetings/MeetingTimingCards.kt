@@ -52,7 +52,7 @@ import com.harsha.myapplication.data.MeetingRepository
 import com.harsha.myapplication.data.MeetingSlot
 import com.harsha.myapplication.data.timeFormat
 import com.harsha.myapplication.ui.people.DatePickerSheet
-import com.harsha.myapplication.ui.people.PickerCard
+import com.harsha.myapplication.ui.people.SharedPickerCard
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import java.text.DateFormatSymbols
 import java.time.DayOfWeek
@@ -188,9 +188,9 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!isSunday) {
-                    PickerCard(Icons.Default.CalendarToday, dayName(day), { showDate = true }, Modifier.weight(1f))
+                    SharedPickerCard(Icons.Default.CalendarToday, dayName(day), { showDate = true }, Modifier.weight(1f))
                 }
-                PickerCard(Icons.Default.Schedule, formatTime(minutes), { showTime = true }, Modifier.weight(1f))
+                SharedPickerCard(Icons.Default.Schedule, formatTime(minutes), { showTime = true }, Modifier.weight(1f))
             }
 
             Text(
@@ -244,7 +244,7 @@ private fun MeetingTimingSheet(slot: MeetingSlot, onDismiss: () -> Unit) {
         )
     }
     if (showTime) {
-        com.harsha.myapplication.ui.people.TimePickerSheet(
+        com.harsha.myapplication.ui.people.SharedTimePickerSheet(
             initial = formatTime(minutes),
             onConfirm = { picked ->
                 minutes = parseMinutes(picked, fallback = minutes)
