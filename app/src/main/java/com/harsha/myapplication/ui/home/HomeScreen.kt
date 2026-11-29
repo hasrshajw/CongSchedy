@@ -345,6 +345,8 @@ fun HomeScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(start = ScreenMargin, end = ScreenMargin, top = 8.dp, bottom = 12.dp)
+                                // Same reveal as the first hero item, so the card and the content appear together.
+                                .revealOnEnter(index = 0, playOnceKey = "home-notif-banner")
                         )
 
                         // ── Hero ────────────────────────────────────────────────
