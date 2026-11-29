@@ -569,6 +569,25 @@ fun NotificationNotOpenedBanner(modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * PREVIEW (always visible for now, so the design can be approved): the card for the "Alarms & reminders"
+ * permission (Android 12+), which lets Android deliver each reminder at the exact minute. Same look as the
+ * other problem cards. Once approved it will only appear while the permission is really off, and
+ * disappear by itself once it is allowed.
+ */
+@Composable
+fun NotificationAlarmsBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    NotificationProblemCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Alarm,
+        title = "Alarms & reminders is off",
+        message = "Reminders can't arrive at the exact minute until you allow it.",
+        actionLabel = "Allow",
+        onAction = { AppNotifications.openExactAlarmSettings(context) },
+    )
+}
+
 /** The red problem card shared by "Blocked by Android" and "Reminders may not arrive". */
 @Composable
 private fun NotificationProblemCard(
