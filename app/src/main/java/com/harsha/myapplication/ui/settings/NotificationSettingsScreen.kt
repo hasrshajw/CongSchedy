@@ -150,7 +150,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
     val tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 
     val p = NotificationPrefsRepository.prefs
-    val master = p.masterEnabled
+    val savedMaster = p.masterEnabled
     fun edit(transform: (NotificationPrefs) -> NotificationPrefs) =
         NotificationPrefsRepository.update(transform)
 
@@ -166,6 +166,9 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // While Android blocks notifications every switch is off and locked. The saved choices are kept
+    // and come back as soon as notifications are allowed again.
+    val master = savedMaster && systemAllowed
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -263,6 +266,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
             // ── Master toggle ──
             MasterToggleCard(
                 enabled = master,
+                available = systemAllowed,
                 activeCount = p.enabledCount,
                 total = NotificationPrefs.TOTAL_OPTIONS,
                 onToggle = { on ->
@@ -393,6 +397,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun MasterToggleCard(
     enabled: Boolean,
+    available: Boolean,
     activeCount: Int,
     total: Int,
     onToggle: (Boolean) -> Unit,
@@ -427,12 +432,14 @@ private fun MasterToggleCard(
 
     Surface(
         onClick = { onToggle(!enabled) },
+        enabled = available,
         interactionSource = interaction,
         shape = RoundedCornerShape(corner),
         color = container,
         contentColor = content,
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = if (available) 1f else 0.6f }
             .themePressScale(interaction, pressedScale = 0.98f)
     ) {
         Row(
@@ -461,7 +468,11 @@ private fun MasterToggleCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("All notifications", style = typography.titleLargeEmphasized)
                 Text(
-                    if (enabled) "$activeCount of $total reminders on" else "Everything is paused",
+                    when {
+                        !available -> "Allow notifications in Android first"
+                        enabled -> "$activeCount of $total reminders on"
+                        else -> "Everything is paused"
+                    },
                     style = typography.bodyMedium,
                     color = content.copy(alpha = 0.8f)
                 )
@@ -469,6 +480,7 @@ private fun MasterToggleCard(
             Switch(
                 checked = enabled,
                 onCheckedChange = onToggle,
+                enabled = available,
                 thumbContent = {
                     Icon(
                         if (enabled) Icons.Default.Check else Icons.Default.Close,
