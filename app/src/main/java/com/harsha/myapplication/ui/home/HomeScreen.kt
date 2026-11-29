@@ -514,10 +514,6 @@ fun HomeScreen(
                                 if (!meetingPrefs.isConfigured && !meetingPrefs.promptDismissed) {
                                     MeetingSetupCard(
                                         onSetup = { feedback.click(); onSetupMeetingsClick() },
-                                        onDismiss = {
-                                            feedback.click()
-                                            com.harsha.myapplication.data.MeetingRepository.update { it.copy(promptDismissed = true) }
-                                        },
                                         modifier = Modifier.padding(bottom = 12.dp),
                                     )
                                 }
