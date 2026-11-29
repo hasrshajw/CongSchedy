@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.data.Meeting
-import com.harsha.myapplication.ui.meetings.formatTime
 
 private val CardMargin = 16.dp
 
@@ -124,7 +123,7 @@ internal fun MeetingDayCard(
         onTile = colors.onPrimary,
         tileShape = MaterialShapes.Cookie9Sided.toShape(),
         title = "Meeting today",
-        subtitle = meetings.joinToString("  ·  ") { "${it.slot.label} ${formatTime(it.minutes)}" },
+        subtitle = "Tap to open your meeting notes",
         modifier = modifier,
         onClick = onClick,
     ) {
