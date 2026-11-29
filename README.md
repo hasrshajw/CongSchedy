@@ -13,7 +13,7 @@ publications.
 | **Scripture detection** | Recognises references while typing — English abbreviations, Telugu names, romanised/misspelled spellings (fuzzy match with confidence) and names from imported Bibles |
 | **Bible** | Book browser / reader, `.jwpub` importer |
 | **People** | Directory of return visits, studies and inactive contacts; visit logs; edit & detail screens |
-| **Home** | Daily text, recommendations, hours entry, upcoming visits |
+| **Home** | Daily text, this-week plan, follow-up list, hours pace, upcoming visits |
 | **Setup & settings** | First-run wizard (notifications, monthly goal), appearance/theme customisation, profile |
 
 ## Tech stack

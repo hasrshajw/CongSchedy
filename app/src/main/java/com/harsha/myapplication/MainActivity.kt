@@ -181,8 +181,6 @@ data class DailyItem(
     val isoDate: String = "",
 )
 
-data class Recommended(val title: String, val imageUrl: String? = null)
-
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -192,7 +190,6 @@ class MainActivity : FragmentActivity() {
         // Daily text is downloaded with the Bible; read what is saved before the first frame (off the UI thread).
         com.harsha.myapplication.data.DailyTextRepository.init(applicationContext)
         NotesRepository.init(applicationContext)
-        com.harsha.myapplication.data.RecommendationRepository.init(applicationContext)
         // Load the saved theme BEFORE the first frame so there is no flash of the wrong theme.
         AppearanceRepository.init(applicationContext)
         FeedbackRepository.init(applicationContext)

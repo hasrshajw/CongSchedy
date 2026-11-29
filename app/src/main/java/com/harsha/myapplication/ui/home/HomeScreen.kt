@@ -532,14 +532,25 @@ fun HomeScreen(
                                 }
 
                                 SheetSectionTitle(
-                                    "Recommended for today",
+                                    "This week",
                                     topGap = if (hasToday || hasUpcoming) SheetSectionGap else SheetFirstGap,
                                 )
-                                val picks = remember(
-                                    com.harsha.myapplication.data.RecommendationRepository.version,
-                                    System.currentTimeMillis() / 86_400_000L,
-                                ) { com.harsha.myapplication.data.RecommendationRepository.feed() }
-                                RecommendedPager(picks)
+                                WeekPlanStrip(
+                                    people = people,
+                                    onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
+                                )
+
+                                val followUps = remember(people) { followUpCandidates(people) }
+                                if (followUps.isNotEmpty()) {
+                                    SheetSectionTitle("Needs a follow-up", topGap = SheetSectionGap)
+                                    FollowUpList(
+                                        items = followUps,
+                                        onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
+                                    )
+                                }
+
+                                SheetSectionTitle("Your pace", topGap = SheetSectionGap)
+                                GoalPaceCard()
 
                                 Spacer(Modifier.height(24.dp))
                             }
@@ -1310,205 +1321,6 @@ internal fun rememberDailyItems(): List<DailyItem> {
                 isoDate = e.date.toString(),
             )
         }
-    }
-}
-
-// ── Recommended (palette-aware gradients) ───────────────────────────────────
-/** Original deep-green gradients, used by the "Study" brand palette. */
-private val RecommendedGradients = listOf(
-    Color(0xFF1F9D5B) to Color(0xFF001F1E),
-    Color(0xFF2FBF71) to Color(0xFF1E3F37),
-    Color(0xFF3F6B5C) to Color(0xFF001F1E),
-    Color(0xFF2A9D8F) to Color(0xFF1A3A34),
-    Color(0xFF40916C) to Color(0xFF1B4332),
-)
-
-/**
- * Gradients for the Recommended cards.
- * - "Study" (brand) palette: the original green set.
- * - Every other palette (incl. Dynamic): built from the active ColorScheme (primary / tertiary /
- *   secondary and blends of them) fading into the same deep base the Monthly + Daily cards use, so
- *   the cards follow the selected palette and light/dark mode like the rest of the app.
- */
-@Composable
-private fun rememberRecommendedGradients(): List<Pair<Color, Color>> {
-    val scheme = MaterialTheme.colorScheme
-    val prefs = AppearanceRepository.prefs
-    val dark = prefs.themeMode.isDark(isSystemInDarkTheme())
-
-    return remember(scheme, prefs.palette, dark) {
-        if (prefs.palette.isBrand) {
-            RecommendedGradients
-        } else {
-            val end = if (dark) scheme.surfaceContainerHigh else scheme.onPrimaryContainer
-            val starts = listOf(
-                scheme.primary,
-                scheme.tertiary,
-                scheme.secondary,
-                lerpColor(scheme.primary, scheme.tertiary, 0.5f),
-                lerpColor(scheme.secondary, scheme.primary, 0.5f),
-            )
-            // In dark mode the roles are light tones; pull them toward the base so the cards stay calm.
-            starts.map { start -> (if (dark) lerpColor(start, end, 0.35f) else start) to end }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RecommendedPager(items: List<com.harsha.myapplication.data.Pick>) {
-    if (items.isEmpty()) return
-    val repo = com.harsha.myapplication.data.RecommendationRepository
-    val gradients = rememberRecommendedGradients()
-    val pageCount = 1_000_000
-    val pagerState = rememberPagerState(
-        initialPage = pageCount / 2,
-        pageCount = { pageCount },
-    )
-    val scope = rememberCoroutineScope()
-    val flingBehavior = PagerDefaults.flingBehavior(
-        state = pagerState,
-        snapAnimationSpec = Motion.spatialDefault,
-    )
-    var openedPick by remember { mutableStateOf<com.harsha.myapplication.data.Pick?>(null) }
-
-    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(pagerState.settledPage, isDragged, openedPick) {
-        if (isDragged || openedPick != null) return@LaunchedEffect
-        delay(4000)
-        pagerState.animateScrollToPage(
-            pagerState.settledPage + 1,
-            animationSpec = Motion.spatialDefault,
-        )
-    }
-
-    // Impression: the card stayed on screen for a moment (a quick swipe past doesn't count).
-    LaunchedEffect(pagerState.settledPage, items) {
-        delay(1200)
-        items.getOrNull(pagerState.settledPage % items.size)?.let { repo.recordImpression(it.article.id) }
-    }
-
-    Column(Modifier.fillMaxWidth()) {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = 32.dp),
-            pageSpacing = 8.dp,
-            flingBehavior = flingBehavior,
-        ) { page ->
-            val actualPage = page % items.size
-            val pick = items[actualPage]
-            val (start, end) = gradients[actualPage % gradients.size]
-            val src = remember { MutableInteractionSource() }
-            var liked by remember(pick.article.id) { mutableStateOf(pick.liked) }
-            Card(
-                onClick = {
-                    repo.recordOpen(pick.article.id)
-                    if (pick.article.url.isNotBlank()) openedPick = pick else repo.recordReturn()
-                },
-                interactionSource = src,
-                shape = RoundedCornerShape(RadiusLarge),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-                    .pressScale(src, pressedScale = 0.97f)
-                    .graphicsLayer {
-                        val offset = (pagerState.currentPage - page + pagerState.currentPageOffsetFraction)
-                            .absoluteValue.coerceIn(0f, 1f)
-                        val s = lerp(0.92f, 1f, 1f - offset)
-                        scaleX = s
-                        scaleY = s
-                        alpha = lerp(0.7f, 1f, 1f - offset)
-                    },
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.linearGradient(listOf(start, end)))
-                ) {
-                    // Hero image; the gradient above shows while it loads (or offline).
-                    com.harsha.myapplication.ui.components.RemoteImage(
-                        url = pick.article.image,
-                        contentDescription = pick.article.title,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.5f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.55f),
-                                )
-                            )
-                    )
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-                    ) {
-                        Text(
-                            pick.reason,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            pick.article.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                        IconButton(onClick = {
-                            repo.toggleLike(pick.article.id)
-                            liked = !liked
-                        }) {
-                            Icon(
-                                if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = if (liked) "Unlike" else "Like",
-                                tint = Color.White,
-                            )
-                        }
-                        IconButton(onClick = { repo.dismiss(pick.article.id) }) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = "Not interested",
-                                tint = Color.White.copy(alpha = 0.85f),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        DotIndicator(
-            count = items.size,
-            selected = pagerState.currentPage % items.size,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            onDotClick = { targetIndex ->
-                scope.launch {
-                    val currentActual = pagerState.currentPage % items.size
-                    val diff = (targetIndex - currentActual + items.size) % items.size
-                    val targetPage = pagerState.currentPage + diff
-                    pagerState.animateScrollToPage(targetPage, animationSpec = Motion.spatialDefault)
-                }
-            },
-        )
-    }
-
-    // Articles open inside the app. Closing it ends the "reading time" measurement.
-    openedPick?.let { pick ->
-        com.harsha.myapplication.ui.components.InAppBrowser(
-            url = pick.article.url,
-            title = pick.article.title,
-            onClose = {
-                openedPick = null
-                repo.recordReturn()
-            },
-        )
     }
 }
 
