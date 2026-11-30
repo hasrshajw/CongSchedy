@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +99,7 @@ import com.harsha.myapplication.ui.people.PersonCard
 import com.harsha.myapplication.ui.people.PersonDetailScreen
 import com.harsha.myapplication.ui.people.PersonEditScreen
 import com.harsha.myapplication.ui.people.daysFromToday
+import com.harsha.myapplication.ui.people.startOfDay
 import com.harsha.myapplication.ui.people.visitTimeMinutes
 import android.Manifest
 import android.content.pm.PackageManager
@@ -124,9 +127,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import com.harsha.myapplication.scripture.BibleData
 import com.harsha.myapplication.scripture.BibleDownloads
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -144,6 +149,9 @@ private val HeroCollapseRange = 200.dp
 private val SheetSectionGap = 24.dp
 private val SheetTitleToContent = 10.dp
 private val SheetCardGap = 8.dp
+// Last people list loaded for Home, kept for the process so returning to Home shows it instantly
+// (the real reload still runs on every resume).
+private var lastLoadedPeople: List<PersonRecord>? = null
 private const val OverdueCollapsedCount = 5   // overdue list shows this many until "Show all"
 private val MonthlyCardHeight = 128.dp
 
@@ -229,22 +237,47 @@ fun HomeScreen(
     var overdueExpanded by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
-    // Loaded up front (not after first frame) so the list does not pop in and shift Home when you come back.
-    var people by remember { mutableStateOf<List<PersonRecord>>(PeopleRepository.load(context)) }
+    // People are parsed from JSON in SharedPreferences, so they load off the main thread. The last
+    // result is cached for the process: coming back to Home shows the list at once (no pop-in, and no
+    // "empty" flash) while the fresh copy loads. Bump [peopleReload] to reload.
+    var people by remember { mutableStateOf(lastLoadedPeople ?: emptyList()) }
+    var peopleLoaded by remember { mutableStateOf(lastLoadedPeople != null) }
+    var peopleReload by remember { mutableIntStateOf(0) }
     var selectedPersonId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(peopleReload) {
+        val loaded = withContext(Dispatchers.IO) { PeopleRepository.load(context) }
+        lastLoadedPeople = loaded
+        people = loaded
+        peopleLoaded = true
+    }
+
+    // Overdue / Today / Upcoming depend on today's date, not only on the people list. Without this key a
+    // reload that returns the same people would not recompute them after midnight.
+    var todayKey by remember { mutableLongStateOf(startOfDay(Date())) }
     LifecycleResumeEffect(Unit) {
-        people = PeopleRepository.load(context)
+        todayKey = startOfDay(Date())
+        if (peopleLoaded) peopleReload++   // first load is already running from the effect above
         onPauseOrDispose {}
     }
+    // Also roll over if the app stays open across midnight (no resume happens then).
+    LaunchedEffect(todayKey) {
+        val nextMidnight = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1_000L))
+        todayKey = startOfDay(Date())
+    }
     // Visits whose date has passed. Most overdue first.
-    val overdue = remember(people) {
+    val overdue = remember(people, todayKey) {
         people.filter { (daysFromToday(it) ?: 0) < 0 }
             .sortedWith(compareBy({ daysFromToday(it) }, { visitTimeMinutes(it) }))
     }
-    val dueToday = remember(people) {
+    val dueToday = remember(people, todayKey) {
         people.filter { daysFromToday(it) == 0 }.sortedBy { visitTimeMinutes(it) }
     }
-    val upcoming = remember(people) {
+    val upcoming = remember(people, todayKey) {
         people.filter { daysFromToday(it) in 1..2 }
             .sortedWith(compareBy({ it.nextVisitDate }, { visitTimeMinutes(it) }))
     }
@@ -267,9 +300,15 @@ fun HomeScreen(
     val onRefresh: () -> Unit = {
         isRefreshing = true
         scope.launch {
-            // Reload people + any other home data
-            delay(900) // short wait so the LoadingIndicator is visible
-            people = PeopleRepository.load(context)
+            // Keep the indicator up for a minimum time so it never just flashes.
+            val minimumShown = launch { delay(600) }
+            todayKey = startOfDay(Date())
+            val loaded = withContext(Dispatchers.IO) { PeopleRepository.load(context) }
+            lastLoadedPeople = loaded
+            people = loaded
+            peopleLoaded = true
+            // ── Add any other Home refresh work here (daily text, hours, ...) ──
+            minimumShown.join()
             isRefreshing = false
         }
     }
@@ -467,10 +506,22 @@ fun HomeScreen(
                         val hasToday = dueToday.isNotEmpty()
                         val hasUpcoming = upcoming.isNotEmpty()
 
+                        // Nothing overdue / due: first-run screen or "All caught up".
+                        val showEmpty = peopleLoaded && !hasOverdue && !hasToday && !hasUpcoming
+                        // An empty sheet should not be raisable (there is nothing under the hero worth
+                        // revealing), so it only fills the space below the hero. With content, it keeps the
+                        // full viewport height so it can be raised over the hero as before.
+                        val heroDp = with(density) { heroHeightPx.toDp() }
+                        val sheetMinHeight by animateDpAsState(
+                            targetValue = if (showEmpty) maxOf(0.dp, viewportHeight - heroDp) else viewportHeight,
+                            animationSpec = Motion.spatialDefaultDp,
+                            label = "sheetMinHeight",
+                        )
+
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = viewportHeight)
+                                .heightIn(min = sheetMinHeight)
                                 .revealOnEnter(index = 4, playOnceKey = "home-people-sheet"),
                             shape = RoundedCornerShape(topStart = RadiusLarge, topEnd = RadiusLarge),
                             color = colors.surfaceContainerLowest,
@@ -582,13 +633,13 @@ fun HomeScreen(
                                 // Nothing overdue, due today, or due in the next 2 days: first-run screen if the
                                 // user has no people yet, otherwise "All caught up".
                                 AnimatedVisibility(
-                                    visible = !hasOverdue && !hasToday && !hasUpcoming,
+                                    visible = showEmpty,
                                     enter = fadeIn(Motion.effectsDefault) +
                                         expandVertically(Motion.spatialDefault<IntSize>()),
                                     exit = fadeOut(Motion.effectsDefault) +
                                         shrinkVertically(Motion.spatialDefault<IntSize>()),
                                 ) {
-                                    val emptyState = remember(people) { homeSheetEmpty(people) }
+                                    val emptyState = remember(people, todayKey) { homeSheetEmpty(people) }
                                     Column(Modifier.fillMaxWidth()) {
                                         HomeSheetEmptyState(state = emptyState)
                                         // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
@@ -631,7 +682,7 @@ fun HomeScreen(
                 onDismiss = { showAddPerson = false },
                 onSaved = {
                     showAddPerson = false
-                    people = PeopleRepository.load(context)   // refresh Today / Upcoming
+                    peopleReload++   // refresh Overdue / Today / Upcoming
                 },
             )
         }
@@ -641,7 +692,7 @@ fun HomeScreen(
                 recordId = id,
                 onDismiss = {
                     selectedPersonId = null
-                    people = PeopleRepository.load(context)
+                    peopleReload++
                 },
             )
         }
@@ -671,6 +722,7 @@ private fun SectionTitle(title: String, icon: ImageVector? = null) {
             title,
             style = MaterialTheme.typography.titleMediumEmphasized,
             color = colors.onSurface,
+            modifier = Modifier.semantics { heading() },
         )
     }
 }
@@ -682,7 +734,8 @@ private fun SheetSectionTitle(title: String, topGap: Dp) {
         style = MaterialTheme.typography.titleMediumEmphasized,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .padding(start = ScreenMargin, end = ScreenMargin, top = topGap, bottom = SheetTitleToContent),
+            .padding(start = ScreenMargin, end = ScreenMargin, top = topGap, bottom = SheetTitleToContent)
+            .semantics { heading() },
     )
 }
 
