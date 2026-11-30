@@ -100,7 +100,6 @@ import com.harsha.myapplication.ui.profile.ProfileScreen
 import com.harsha.myapplication.ui.settings.SettingsScreen
 import com.harsha.myapplication.ui.settings.NotificationSettingsScreen
 import com.harsha.myapplication.ui.settings.PermissionsScreen
-import com.harsha.myapplication.ui.settings.WidgetsSettingsScreen
 import com.harsha.myapplication.ui.settings.BackupScreen
 import com.harsha.myapplication.data.BackupRepository
 import com.harsha.myapplication.data.NotificationPrefsRepository
@@ -263,48 +262,48 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize()) {
-                if (!locked) stateHolder.SaveableStateProvider("app_content") {
-                AnimatedContent(
-                    targetState = SetupRepository.isSetupCompleted,
-                    transitionSpec = {
-                        (fadeIn(Motion.effectsDefault) +
-                            scaleIn(Motion.spatialDefault(), initialScale = 0.96f)) togetherWith
-                            fadeOut(Motion.effectsFast)
-                    },
-                    label = "setup_to_main",
-                ) { setupDone ->
-                    if (!setupDone) {
-                        val context = LocalContext.current
-                        SetupWizardScreen(
-                            onFinished = {
-                                SetupRepository.setSetupCompleted(context, true)
+                    Box(Modifier.fillMaxSize()) {
+                        if (!locked) stateHolder.SaveableStateProvider("app_content") {
+                            AnimatedContent(
+                                targetState = SetupRepository.isSetupCompleted,
+                                transitionSpec = {
+                                    (fadeIn(Motion.effectsDefault) +
+                                        scaleIn(Motion.spatialDefault(), initialScale = 0.96f)) togetherWith
+                                        fadeOut(Motion.effectsFast)
+                                },
+                                label = "setup_to_main",
+                            ) { setupDone ->
+                                if (!setupDone) {
+                                    val context = LocalContext.current
+                                    SetupWizardScreen(
+                                        onFinished = {
+                                            SetupRepository.setSetupCompleted(context, true)
+                                        }
+                                    )
+                                } else {
+                                    // ---- SharedTransition host ----
+                                    // Installs SharedTransitionLayout and publishes the scope to the
+                                    // CompositionLocal. Any descendant can now use
+                                    // Modifier.appSharedBounds / appSharedElement.
+                                    AppSharedTransitionHost {
+                                        AdaptiveContentFrame {
+                                            MainAppScaffold()
+                                        }
+                                    }
+                                }
                             }
-                        )
-                    } else {
-                        // ---- SharedTransition host ----
-                        // Installs SharedTransitionLayout and publishes the scope to the
-                        // CompositionLocal. Any descendant can now use
-                        // Modifier.appSharedBounds / appSharedElement.
-                        AppSharedTransitionHost {
-                            AdaptiveContentFrame {
-                                MainAppScaffold()
-                            }
-                        }
+                        } // SaveableStateProvider
                     }
-                }
-                } // SaveableStateProvider
-                }
-                AnimatedVisibility(
-                    visible = locked,
-                    enter = fadeIn(Motion.effectsDefault()),
-                    exit = fadeOut(Motion.effectsDefault()) + scaleOut(Motion.spatialSlow(), targetScale = 1.06f),
-                ) {
-                    // Registered after the scaffold's own handlers, so it wins: Back on the lock screen sends
-                    // the app to the background instead of closing screens hidden underneath.
-                    BackHandler { moveTaskToBack(true) }
-                    LockScreen(Modifier.pointerInput(Unit) {}) // opaque + consumes taps
-                }
+                    AnimatedVisibility(
+                        visible = locked,
+                        enter = fadeIn(Motion.effectsDefault()),
+                        exit = fadeOut(Motion.effectsDefault()) + scaleOut(Motion.spatialSlow(), targetScale = 1.06f),
+                    ) {
+                        // Registered after the scaffold's own handlers, so it wins: Back on the lock screen sends
+                        // the app to the background instead of closing screens hidden underneath.
+                        BackHandler { moveTaskToBack(true) }
+                        LockScreen(Modifier.pointerInput(Unit) {}) // opaque + consumes taps
+                    }
                 }
             }
         }
@@ -319,16 +318,6 @@ class MainActivity : FragmentActivity() {
     /** Visit / before / after / overdue taps carry recordId → open that person's profile. */
     private fun handleNotificationIntent(intent: Intent?) {
         if (intent == null) return
-        // Home-screen widget taps
-        if (intent.action == "WIDGET_CLICK") {
-            when (intent.getStringExtra("route")) {
-                "daily_text" -> { /* opened via MainAppScaffold flags if needed */ }
-                "monthly_progress" -> { }
-                "notes" -> { }
-                "add_visit" -> { }
-            }
-            return
-        }
         if (intent.action != "NOTIFICATION_CLICK") return
         // Meeting reminders (30 min before / 5 min after the start) open the Notes tab on the meeting folder.
         if (intent.getStringExtra("route") == "meeting") {
@@ -385,7 +374,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Widgets, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -420,7 +409,6 @@ fun MainAppScaffold() {
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showGenZMode by rememberSaveable { mutableStateOf(false) }
     var showCustomizeApp by rememberSaveable { mutableStateOf(false) }
-    var showWidgets by rememberSaveable { mutableStateOf(false) }
     var showTerms by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showMonthlyProgress by rememberSaveable { mutableStateOf(false) }
@@ -429,6 +417,10 @@ fun MainAppScaffold() {
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
+    // Conventions / Assemblies page opened from the Notes side menu (the NotesEvent name, null = closed).
+    var assemblyEvent by rememberSaveable { mutableStateOf<String?>(null) }
+    // >= 0: opened from a program card in the Notes list, straight on that program (0 = Branch Representative, 1 = Circuit Overseer).
+    var assemblyDirect by rememberSaveable { mutableIntStateOf(-1) }   // program index (0 / 1), -1 = normal
 
     // True while the Notes side menu (push drawer) is open: the bottom bar hides and the notes
     // screen grows into the space it leaves.
@@ -449,7 +441,6 @@ fun MainAppScaffold() {
         showProfile -> SubScreen.Profile
         showGenZMode -> SubScreen.GenZMode
         showCustomizeApp -> SubScreen.CustomizeApp
-        showWidgets -> SubScreen.Widgets
         showTerms -> SubScreen.Terms
         showPrivacy -> SubScreen.Privacy
         showMonthlyProgress -> SubScreen.MonthlyProgress
@@ -458,6 +449,7 @@ fun MainAppScaffold() {
         showSecurity -> SubScreen.Security
         showPermissions -> SubScreen.Permissions
         showMeetingSetup -> SubScreen.MeetingSetup
+        assemblyEvent != null -> SubScreen.AssemblyConvention
         else -> null
     }
 
@@ -486,7 +478,6 @@ fun MainAppScaffold() {
             SubScreen.Profile -> showProfile = false
             SubScreen.GenZMode -> showGenZMode = false
             SubScreen.CustomizeApp -> showCustomizeApp = false
-            SubScreen.Widgets -> showWidgets = false
             SubScreen.Terms -> showTerms = false
             SubScreen.Privacy -> showPrivacy = false
             SubScreen.MonthlyProgress -> showMonthlyProgress = false
@@ -495,6 +486,7 @@ fun MainAppScaffold() {
             SubScreen.Security -> showSecurity = false
             SubScreen.Permissions -> showPermissions = false
             SubScreen.MeetingSetup -> showMeetingSetup = false
+            SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
         }
     }
@@ -531,6 +523,8 @@ fun MainAppScaffold() {
     val haptics = LocalHapticFeedback.current
     val feedback = rememberAppFeedback()
     fun selectTab(i: Int) {
+        // The bottom bar stays visible on the Conventions / Assemblies pages: tapping a tab leaves them.
+        if (assemblyEvent != null) { assemblyEvent = null; assemblyDirect = -1 }
         if (selectedScreen != i) {
             feedback.select()
             selectedScreen = i
@@ -541,7 +535,7 @@ fun MainAppScaffold() {
 
     // Drive NavigationSuite visibility from the same conditions that previously controlled the
     // ShortNavigationBar (sub-screens, notes drawer, full-screen editors).
-    val navVisible = subScreen == null && !notesDrawerOpen && !bottomBarHidden
+    val navVisible = (subScreen == null || subScreen == SubScreen.AssemblyConvention) && !notesDrawerOpen && !bottomBarHidden
     LaunchedEffect(navVisible) {
         if (navVisible) navSuiteState.show() else navSuiteState.hide()
     }
@@ -609,7 +603,8 @@ fun MainAppScaffold() {
                 start = statusBarPadding.calculateStartPadding(layoutDirection),
                 top = statusBarPadding.calculateTopPadding(),
                 end = statusBarPadding.calculateEndPadding(layoutDirection),
-                bottom = navInset,
+                // The Conventions / Assemblies pages keep the bottom bar, so they follow the animated value.
+                bottom = if (subScreen == SubScreen.AssemblyConvention) bottomPadding.coerceAtLeast(0.dp) else navInset,   // the spring can overshoot below 0
             )
             val subScreenInsets = Modifier
                 .fillMaxSize()
@@ -640,7 +635,7 @@ fun MainAppScaffold() {
                         showSecurity -> 14
                         showPermissions -> 15
                         showMeetingSetup -> 16
-                        showWidgets -> 17
+                        assemblyEvent != null -> 17
                         else -> 0
                     },
                     transitionSpec = {
@@ -665,145 +660,163 @@ fun MainAppScaffold() {
                     ProvideAnimatedVisibilityScope(this) {
                         if (state == 0) {
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides !tabsReturning) {
-                            // ---- Tabs: siblings → Material fade-through (fade + 92% → 100% scale) ----
-                            AnimatedContent(
-                                targetState = selectedScreen,
-                                transitionSpec = { MotionTransitions.fadeThrough() },
-                                label = "tabs"
-                            ) { screen ->
-                                tabStateHolder.SaveableStateProvider(screen) {
-                                    when (screen) {
-                                        0 -> Box(screenInsets) {
-                                            HomeScreen(
-                                                onNotesTabClick = { selectTab(1) },
-                                                onBibleTabClick = { selectTab(2) },
-                                                onMonthlyProgressClick = { showMonthlyProgress = true },
-                                                onSetupMeetingsClick = { showMeetingSetup = true },
-                                                onMeetingCardClick = {
-                                                    // Opens today's meeting note: titled automatically and not editable,
-                                                    // like the Daily Text note. Tapping again re-opens the same note.
-                                                    val meetingPrefs = com.harsha.myapplication.data.MeetingRepository.prefs
-                                                    val meeting = com.harsha.myapplication.notifications.MeetingLogic
-                                                        .meetingsToday(meetingPrefs.meetings).firstOrNull()
-                                                    if (meeting != null) {
-                                                        val title = NotesRepository.meetingNoteTitle(
-                                                            meeting.slot.label.substringBefore(' '),
-                                                            java.time.LocalDate.now(),
-                                                        )
-                                                        val existing = NotesRepository.notes.firstOrNull { it.title == title }
-                                                        editingNoteId = existing?.id
-                                                        newNoteFolder = meetingPrefs.folder
-                                                        lockedNoteTitle = if (existing == null) title else null
+                                // ---- Tabs: siblings → Material fade-through (fade + 92% → 100% scale) ----
+                                AnimatedContent(
+                                    targetState = selectedScreen,
+                                    transitionSpec = { MotionTransitions.fadeThrough() },
+                                    label = "tabs"
+                                ) { screen ->
+                                    tabStateHolder.SaveableStateProvider(screen) {
+                                        when (screen) {
+                                            0 -> Box(screenInsets) {
+                                                HomeScreen(
+                                                    onNotesTabClick = { selectTab(1) },
+                                                    onBibleTabClick = { selectTab(2) },
+                                                    onMonthlyProgressClick = { showMonthlyProgress = true },
+                                                    onSetupMeetingsClick = { showMeetingSetup = true },
+                                                    onMeetingCardClick = {
+                                                        // Opens today's meeting note: titled automatically and not editable,
+                                                        // like the Daily Text note. Tapping again re-opens the same note.
+                                                        val meetingPrefs = com.harsha.myapplication.data.MeetingRepository.prefs
+                                                        val meeting = com.harsha.myapplication.notifications.MeetingLogic
+                                                            .meetingsToday(meetingPrefs.meetings).firstOrNull()
+                                                        if (meeting != null) {
+                                                            val title = NotesRepository.meetingNoteTitle(
+                                                                meeting.slot.label.substringBefore(' '),
+                                                                java.time.LocalDate.now(),
+                                                            )
+                                                            val existing = NotesRepository.notes.firstOrNull { it.title == title }
+                                                            editingNoteId = existing?.id
+                                                            newNoteFolder = meetingPrefs.folder
+                                                            lockedNoteTitle = if (existing == null) title else null
+                                                            showNoteEditor = true
+                                                        }
+                                                    },
+                                                    onDailyTextClick = { index ->
+                                                        selectedDayIndex = index
+                                                        showDailyText = true
+                                                    },
+                                                    onAddNotesClick = {
+                                                        editingNoteId = null
+                                                        newNoteFolder = null
+                                                        lockedNoteTitle = null
                                                         showNoteEditor = true
                                                     }
-                                                },
-                                                onDailyTextClick = { index ->
-                                                    selectedDayIndex = index
-                                                    showDailyText = true
-                                                },
-                                                onAddNotesClick = {
+                                                )
+                                            }
+                                            1 -> NotesScreen(
+                                                notes = NotesRepository.notes,
+                                                searchQuery = searchQuery,
+                                                onSearchQueryChange = { searchQuery = it },
+                                                onAddNoteClick = { folder ->
                                                     editingNoteId = null
-                                                    newNoteFolder = null
+                                                    newNoteFolder = folder
                                                     lockedNoteTitle = null
                                                     showNoteEditor = true
-                                                }
+                                                },
+                                                onNoteClick = { note ->
+                                                    editingNoteId = note.id
+                                                    lockedNoteTitle = null
+                                                    showNoteEditor = true
+                                                },
+                                                onEventClick = { event ->
+                                                    // Conventions / Assemblies open their own page; "Others" has none yet.
+                                                    if (event != com.harsha.myapplication.ui.notes.NotesEvent.Others) {
+                                                        assemblyDirect = -1
+                                                        assemblyEvent = event.name
+                                                    }
+                                                },
+                                                onProgramGroupClick = {
+                                                    assemblyDirect = it
+                                                    assemblyEvent = com.harsha.myapplication.ui.notes.NotesEvent.Assemblies.name
+                                                },
+                                                onDrawerOpenChange = { notesDrawerOpen = it },
+                                                onImportClick = { showBackup = true },
+                                                contentPadding = innerPadding,
                                             )
-                                        }
-                                        1 -> NotesScreen(
-                                            notes = NotesRepository.notes,
-                                            searchQuery = searchQuery,
-                                            onSearchQueryChange = { searchQuery = it },
-                                            onAddNoteClick = { folder ->
-                                                editingNoteId = null
-                                                newNoteFolder = folder
-                                                lockedNoteTitle = null
-                                                showNoteEditor = true
-                                            },
-                                            onNoteClick = { note ->
-                                                editingNoteId = note.id
-                                                lockedNoteTitle = null
-                                                showNoteEditor = true
-                                            },
-                                            onDrawerOpenChange = { notesDrawerOpen = it },
-                                            onImportClick = { showBackup = true },
-                                            contentPadding = innerPadding,
-                                        )
-                                        2 -> Box(screenInsets) { PeopleScreen() }
-                                        3 -> Box(screenInsets) {
-                                            SettingsScreen(
-                                                onOpenBibles = { showBibles = true },
-                                                onOpenAppearance = { showAppearance = true },
-                                                onOpenProfile = { showProfile = true },
-                                                onOpenGenZMode = { showGenZMode = true },
-                                                onOpenCustomizeApp = { showCustomizeApp = true },
-                                                onOpenWidgets = { showWidgets = true },
-                                                onOpenTerms = { showTerms = true },
-                                                onOpenPrivacy = { showPrivacy = true },
-                                                onOpenNotifications = { showNotifications = true },
-                                                onOpenPermissions = { showPermissions = true },
-                                                onOpenBackup = { showBackup = true },
-                                                onOpenSecurity = { showSecurity = true },
-                                                onOpenAbout = { showAbout = true }
-                                            )
+                                            2 -> Box(screenInsets) { PeopleScreen() }
+                                            3 -> Box(screenInsets) {
+                                                SettingsScreen(
+                                                    onOpenBibles = { showBibles = true },
+                                                    onOpenAppearance = { showAppearance = true },
+                                                    onOpenProfile = { showProfile = true },
+                                                    onOpenGenZMode = { showGenZMode = true },
+                                                    onOpenCustomizeApp = { showCustomizeApp = true },
+                                                    onOpenTerms = { showTerms = true },
+                                                    onOpenPrivacy = { showPrivacy = true },
+                                                    onOpenNotifications = { showNotifications = true },
+                                                    onOpenPermissions = { showPermissions = true },
+                                                    onOpenBackup = { showBackup = true },
+                                                    onOpenSecurity = { showSecurity = true },
+                                                    onOpenAbout = { showAbout = true }
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
                             } // CompositionLocalProvider(LocalSharedBoundsEnabled)
                         } else {
                             // ---- Sub-screens: carry the live predictive-back peek ----
                             // Closing a sub-screen (subScreen == null): skip the card morph so Home does not
                             // shrink back / move up and settle. Opening still morphs.
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides (subScreen != null)) {
-                            Box(subScreenInsets) {
-                                Box(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .predictiveBackPeek(
-                                            progress = { backProgress.value },
-                                            edgeSign = { if (backEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
-                                        )
-                                ) {
-                                    when (state) {
-                                        1 -> ImportBibleScreen(onBack = { showBibles = false })
-                                        2 -> DailyTextScreen(
-                                            initialIndex = selectedDayIndex,
-                                            onBack = { showDailyText = false }
-                                        )
-                                        3 -> NoteEditorView(
-                                            initialNote = editingNoteId?.let { id ->
-                                                NotesRepository.notes.firstOrNull { it.id == id }
-                                            },
-                                            categories = NotesRepository.categories,
-                                            initialFolder = newNoteFolder,
-                                            lockedTitle = lockedNoteTitle,
-                                            // The editor keeps its own note id after the first save, so saving a
-                                            // new note twice updates the same note. Do NOT close the screen here:
-                                            // after saving, the editor switches to view mode and closes through onBack.
-                                            onSave = { draft, existingId -> NotesRepository.save(draft, existingId) },
-                                            onBack = { showNoteEditor = false },
-                                            onDelete = { id ->
-                                                NotesRepository.delete(id)
-                                                showNoteEditor = false
-                                            }
-                                        )
-                                        4 -> AboutScreen(onBack = { showAbout = false })
-                                        5 -> AppearanceSettingsScreen(onBack = { showAppearance = false })
-                                        6 -> ProfileScreen(onBack = { showProfile = false })
-                                        7 -> GenZModeScreen(onBack = { showGenZMode = false })
-                                        8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
-                                        9 -> TermsScreen(onBack = { showTerms = false })
-                                        10 -> PrivacyScreen(onBack = { showPrivacy = false })
-                                        11 -> MonthlyProgressScreen(onBack = { showMonthlyProgress = false })
-                                        12 -> NotificationSettingsScreen(onBack = { showNotifications = false })
-                                        13 -> BackupScreen(onBack = { showBackup = false })
-                                        14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
-                                        15 -> PermissionsScreen(onBack = { showPermissions = false })
-                                        16 -> com.harsha.myapplication.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
-                                        17 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
+                                Box(subScreenInsets) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .predictiveBackPeek(
+                                                progress = { backProgress.value },
+                                                edgeSign = { if (backEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
+                                            )
+                                    ) {
+                                        when (state) {
+                                            1 -> ImportBibleScreen(onBack = { showBibles = false })
+                                            2 -> DailyTextScreen(
+                                                initialIndex = selectedDayIndex,
+                                                onBack = { showDailyText = false }
+                                            )
+                                            3 -> NoteEditorView(
+                                                initialNote = editingNoteId?.let { id ->
+                                                    NotesRepository.notes.firstOrNull { it.id == id }
+                                                },
+                                                categories = NotesRepository.categories,
+                                                initialFolder = newNoteFolder,
+                                                lockedTitle = lockedNoteTitle,
+                                                // The editor keeps its own note id after the first save, so saving a
+                                                // new note twice updates the same note. Do NOT close the screen here:
+                                                // after saving, the editor switches to view mode and closes through onBack.
+                                                onSave = { draft, existingId -> NotesRepository.save(draft, existingId) },
+                                                onBack = { showNoteEditor = false },
+                                                onDelete = { id ->
+                                                    NotesRepository.delete(id)
+                                                    showNoteEditor = false
+                                                }
+                                            )
+                                            4 -> AboutScreen(onBack = { showAbout = false })
+                                            5 -> AppearanceSettingsScreen(onBack = { showAppearance = false })
+                                            6 -> ProfileScreen(onBack = { showProfile = false })
+                                            7 -> GenZModeScreen(onBack = { showGenZMode = false })
+                                            8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
+                                            9 -> TermsScreen(onBack = { showTerms = false })
+                                            10 -> PrivacyScreen(onBack = { showPrivacy = false })
+                                            11 -> MonthlyProgressScreen(onBack = { showMonthlyProgress = false })
+                                            12 -> NotificationSettingsScreen(onBack = { showNotifications = false })
+                                            13 -> BackupScreen(onBack = { showBackup = false })
+                                            14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
+                                            15 -> PermissionsScreen(onBack = { showPermissions = false })
+                                            16 -> com.harsha.myapplication.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
+                                            17 -> assemblyEvent
+                                                ?.let { name -> com.harsha.myapplication.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
+                                                ?.let { event ->
+                                                    com.harsha.myapplication.ui.notes.AssemblyConventionScreen(
+                                                        event = event,
+                                                        onBack = { assemblyEvent = null; assemblyDirect = -1 },
+                                                        startAtProgram = assemblyDirect,
+                                                    )
+                                                }
+                                        }
                                     }
                                 }
-                            }
                             }
                         }
                     }
