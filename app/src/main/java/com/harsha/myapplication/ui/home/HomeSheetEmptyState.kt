@@ -94,7 +94,7 @@ internal fun HomeSheetEmptyState(
     when (state) {
         HomeSheetEmpty.NoPeople -> {
             title = "No visits to plan yet"
-            body = "Tap Person at the top to add a return visit or Bible study. It will show up here when a visit is due."
+            body = "Tap Person above to add a return visit or Bible study. It will show up here when a visit is due."
         }
         is HomeSheetEmpty.AllClear -> {
             title = "You're all caught up"

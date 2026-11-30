@@ -3,6 +3,7 @@
 package com.harsha.myapplication.ui.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -143,6 +144,7 @@ private val HeroCollapseRange = 200.dp
 private val SheetSectionGap = 24.dp
 private val SheetTitleToContent = 10.dp
 private val SheetCardGap = 8.dp
+private const val OverdueCollapsedCount = 5   // overdue list shows this many until "Show all"
 private val MonthlyCardHeight = 128.dp
 
 // ── Palette-aware colors for the Monthly progress + Daily text cards ─────────
@@ -224,6 +226,7 @@ fun HomeScreen(
     var showAddHoursSheet by remember { mutableStateOf(false) }
     var showAddPerson by rememberSaveable { mutableStateOf(false) }
     var showDailyDownloadSheet by rememberSaveable { mutableStateOf(false) }
+    var overdueExpanded by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     // Loaded up front (not after first frame) so the list does not pop in and shift Home when you come back.
@@ -533,11 +536,25 @@ fun HomeScreen(
 
                                 if (hasOverdue) {
                                     SheetSectionTitle("Overdue", topGap = SheetFirstGap)
-                                    DueCards(
-                                        people = overdue,
-                                        emptyText = "No overdue visits",
-                                        onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
-                                    )
+                                    // A long backlog must not push Today/Upcoming off screen: collapse to the
+                                    // most overdue few, with a toggle for the rest.
+                                    Column(Modifier.animateContentSize(Motion.spatialDefault<IntSize>())) {
+                                        DueCards(
+                                            people = if (overdueExpanded) overdue else overdue.take(OverdueCollapsedCount),
+                                            onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
+                                        )
+                                        if (overdue.size > OverdueCollapsedCount) {
+                                            TextButton(
+                                                onClick = { feedback.click(); overdueExpanded = !overdueExpanded },
+                                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                                            ) {
+                                                Text(
+                                                    if (overdueExpanded) "Show less" else "Show all (${overdue.size})",
+                                                    style = typography.labelLargeEmphasized,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
 
                                 if (hasToday) {
@@ -547,7 +564,6 @@ fun HomeScreen(
                                     )
                                     DueCards(
                                         people = dueToday,
-                                        emptyText = "Nothing due today",
                                         onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                     )
                                 }
@@ -559,7 +575,6 @@ fun HomeScreen(
                                     )
                                     DueCards(
                                         people = upcoming,
-                                        emptyText = "Nothing in the next 2 days",
                                         onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                     )
                                 }
@@ -581,7 +596,6 @@ fun HomeScreen(
                                             SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)
                                             DueCards(
                                                 people = listOf(person),
-                                                emptyText = "",
                                                 onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                             )
                                         }
@@ -760,18 +774,9 @@ private fun ActionChip(
 @Composable
 private fun DueCards(
     people: List<PersonRecord>,
-    emptyText: String,
     onPersonClick: (String) -> Unit,
 ) {
-    if (people.isEmpty()) {
-        Text(
-            emptyText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp),
-        )
-        return
-    }
+    if (people.isEmpty()) return
     Column(
         Modifier.padding(horizontal = ScreenMargin),
         verticalArrangement = Arrangement.spacedBy(SheetCardGap),
