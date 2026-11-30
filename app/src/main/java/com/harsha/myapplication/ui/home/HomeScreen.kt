@@ -546,6 +546,36 @@ fun HomeScreen(
                                     )
                                 }
 
+                                // Nothing due today or in the next 2 days: say why, and what to do next.
+                                AnimatedVisibility(
+                                    visible = !hasToday && !hasUpcoming,
+                                    enter = fadeIn(Motion.effectsDefault) +
+                                        expandVertically(Motion.spatialDefault<IntSize>()),
+                                    exit = fadeOut(Motion.effectsDefault) +
+                                        shrinkVertically(Motion.spatialDefault<IntSize>()),
+                                ) {
+                                    val emptyState = remember(people) { homeSheetEmpty(people) }
+                                    Column(Modifier.fillMaxWidth()) {
+                                        HomeSheetEmptyState(
+                                            state = emptyState,
+                                            onAddPerson = {
+                                                feedback.click()
+                                                showAddPerson = true
+                                                onAddPersonClick()
+                                            },
+                                        )
+                                        // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
+                                        emptyState.spotlight?.let { person ->
+                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)
+                                            DueCards(
+                                                people = listOf(person),
+                                                emptyText = "",
+                                                onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
+                                            )
+                                        }
+                                    }
+                                }
+
                                 Spacer(Modifier.height(24.dp))
                             }
                         }
