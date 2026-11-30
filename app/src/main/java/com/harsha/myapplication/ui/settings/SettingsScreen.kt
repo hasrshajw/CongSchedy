@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.*
@@ -98,6 +99,7 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit = {},
     onOpenGenZMode: () -> Unit = {},
     onOpenCustomizeApp: () -> Unit = {},
+    onOpenWidgets: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenPermissions: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
@@ -193,6 +195,7 @@ fun SettingsScreen(
                     RowItem(Icons.Outlined.Palette, "Appearance", onClick = go(onOpenAppearance)),
                     RowItem(Icons.Outlined.Notifications, "Notifications", onClick = go(onOpenNotifications)),
                     RowItem(Icons.Outlined.Tune, "Customize App", onClick = go(onOpenCustomizeApp)),
+                    RowItem(Icons.Outlined.Widgets, "Widgets", "Home screen tiles", go(onOpenWidgets)),
                     RowItem(
                         Icons.Outlined.VerifiedUser,
                         "Permissions",

@@ -100,6 +100,7 @@ import com.harsha.myapplication.ui.profile.ProfileScreen
 import com.harsha.myapplication.ui.settings.SettingsScreen
 import com.harsha.myapplication.ui.settings.NotificationSettingsScreen
 import com.harsha.myapplication.ui.settings.PermissionsScreen
+import com.harsha.myapplication.ui.settings.WidgetsSettingsScreen
 import com.harsha.myapplication.ui.settings.BackupScreen
 import com.harsha.myapplication.data.BackupRepository
 import com.harsha.myapplication.data.NotificationPrefsRepository
@@ -318,6 +319,16 @@ class MainActivity : FragmentActivity() {
     /** Visit / before / after / overdue taps carry recordId → open that person's profile. */
     private fun handleNotificationIntent(intent: Intent?) {
         if (intent == null) return
+        // Home-screen widget taps
+        if (intent.action == "WIDGET_CLICK") {
+            when (intent.getStringExtra("route")) {
+                "daily_text" -> { /* opened via MainAppScaffold flags if needed */ }
+                "monthly_progress" -> { }
+                "notes" -> { }
+                "add_visit" -> { }
+            }
+            return
+        }
         if (intent.action != "NOTIFICATION_CLICK") return
         // Meeting reminders (30 min before / 5 min after the start) open the Notes tab on the meeting folder.
         if (intent.getStringExtra("route") == "meeting") {
@@ -374,7 +385,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Widgets, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -409,6 +420,7 @@ fun MainAppScaffold() {
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showGenZMode by rememberSaveable { mutableStateOf(false) }
     var showCustomizeApp by rememberSaveable { mutableStateOf(false) }
+    var showWidgets by rememberSaveable { mutableStateOf(false) }
     var showTerms by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showMonthlyProgress by rememberSaveable { mutableStateOf(false) }
@@ -437,6 +449,7 @@ fun MainAppScaffold() {
         showProfile -> SubScreen.Profile
         showGenZMode -> SubScreen.GenZMode
         showCustomizeApp -> SubScreen.CustomizeApp
+        showWidgets -> SubScreen.Widgets
         showTerms -> SubScreen.Terms
         showPrivacy -> SubScreen.Privacy
         showMonthlyProgress -> SubScreen.MonthlyProgress
@@ -473,6 +486,7 @@ fun MainAppScaffold() {
             SubScreen.Profile -> showProfile = false
             SubScreen.GenZMode -> showGenZMode = false
             SubScreen.CustomizeApp -> showCustomizeApp = false
+            SubScreen.Widgets -> showWidgets = false
             SubScreen.Terms -> showTerms = false
             SubScreen.Privacy -> showPrivacy = false
             SubScreen.MonthlyProgress -> showMonthlyProgress = false
@@ -626,6 +640,7 @@ fun MainAppScaffold() {
                         showSecurity -> 14
                         showPermissions -> 15
                         showMeetingSetup -> 16
+                        showWidgets -> 17
                         else -> 0
                     },
                     transitionSpec = {
@@ -721,6 +736,7 @@ fun MainAppScaffold() {
                                                 onOpenProfile = { showProfile = true },
                                                 onOpenGenZMode = { showGenZMode = true },
                                                 onOpenCustomizeApp = { showCustomizeApp = true },
+                                                onOpenWidgets = { showWidgets = true },
                                                 onOpenTerms = { showTerms = true },
                                                 onOpenPrivacy = { showPrivacy = true },
                                                 onOpenNotifications = { showNotifications = true },
@@ -784,6 +800,7 @@ fun MainAppScaffold() {
                                         14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
                                         15 -> PermissionsScreen(onBack = { showPermissions = false })
                                         16 -> com.harsha.myapplication.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
+                                        17 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
                                     }
                                 }
                             }
