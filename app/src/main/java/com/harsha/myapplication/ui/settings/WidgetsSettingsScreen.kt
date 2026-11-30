@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialShapes
@@ -46,7 +45,6 @@ import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.widgets.AddVisitWidgetProvider
 import com.harsha.myapplication.widgets.DailyTextWidgetProvider
-import com.harsha.myapplication.widgets.MonthlyProgressWidgetProvider
 import com.harsha.myapplication.widgets.QuickNotesWidgetProvider
 
 // Tokens aligned with Settings / Customize App
@@ -74,13 +72,6 @@ fun WidgetsSettingsScreen(onBack: () -> Unit) {
 
     val widgets = remember {
         listOf(
-            WidgetItem(
-                icon = Icons.Outlined.Schedule,
-                title = "Monthly progress",
-                subtitle = "Hours & goal",
-                description = "Shows this month’s hours against your goal. Tap to open monthly progress.",
-                providerClass = MonthlyProgressWidgetProvider::class.java,
-            ),
             WidgetItem(
                 icon = Icons.Outlined.Book,
                 title = "Daily text",

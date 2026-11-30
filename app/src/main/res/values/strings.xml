@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">My Application</string>
-    <string name="widget_monthly_progress_desc">Monthly field service hours and goal</string>
     <string name="widget_daily_text_desc">Today’s daily text</string>
     <string name="widget_quick_notes_desc">Quick access to notes</string>
     <string name="widget_add_visit_desc">Add a person or log a visit</string>
