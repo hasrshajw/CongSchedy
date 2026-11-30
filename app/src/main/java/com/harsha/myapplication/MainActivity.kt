@@ -316,18 +316,31 @@ class MainActivity : FragmentActivity() {
         handleNotificationIntent(intent)
     }
 
-    /** Visit / before / after / overdue taps carry recordId → open that person's profile. */
+    /**
+     * Handles taps from notifications and home-screen widgets.
+     * - NOTIFICATION_CLICK: person profile / meeting notes
+     * - WIDGET_CLICK: daily text, new note editor, or add-person form
+     */
     private fun handleNotificationIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.action != "NOTIFICATION_CLICK") return
-        // Meeting reminders (30 min before / 5 min after the start) open the Notes tab on the meeting folder.
-        if (intent.getStringExtra("route") == "meeting") {
-            com.harsha.myapplication.notifications.MeetingNav.open(intent.getStringExtra("folder"))
-            return
-        }
-        val recordId = intent.getStringExtra("recordId").orEmpty()
-        if (recordId.isNotBlank()) {
-            NotificationNav.openPerson(recordId)
+        when (intent.action) {
+            "NOTIFICATION_CLICK" -> {
+                // Meeting reminders open the Notes tab on the meeting folder.
+                if (intent.getStringExtra("route") == "meeting") {
+                    com.harsha.myapplication.notifications.MeetingNav.open(intent.getStringExtra("folder"))
+                    return
+                }
+                val recordId = intent.getStringExtra("recordId").orEmpty()
+                if (recordId.isNotBlank()) {
+                    NotificationNav.openPerson(recordId)
+                }
+            }
+            com.harsha.myapplication.widgets.WidgetNav.ACTION -> {
+                val route = intent.getStringExtra(com.harsha.myapplication.widgets.WidgetNav.EXTRA_ROUTE).orEmpty()
+                if (route.isNotBlank()) {
+                    com.harsha.myapplication.notifications.WidgetDeepLink.open(route)
+                }
+            }
         }
     }
 
@@ -405,6 +418,32 @@ fun MainAppScaffold() {
     var newNoteFolder by rememberSaveable { mutableStateOf<String?>(null) }
     // Auto, read-only title for a NEW note opened from the Meeting-day card (null for every other note).
     var lockedNoteTitle by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Home-screen widget taps → open the matching screen (DailyText / Note editor / Add person).
+    LaunchedEffect(com.harsha.myapplication.notifications.WidgetDeepLink.requestCount) {
+        val route = com.harsha.myapplication.notifications.WidgetDeepLink.pendingRoute
+        when (route) {
+            "daily_text" -> {
+                com.harsha.myapplication.notifications.WidgetDeepLink.consumeRoute()
+                selectedScreen = 0
+                selectedDayIndex = 0
+                showDailyText = true
+            }
+            "notes" -> {
+                com.harsha.myapplication.notifications.WidgetDeepLink.consumeRoute()
+                selectedScreen = 1
+                editingNoteId = null
+                newNoteFolder = null
+                lockedNoteTitle = null
+                showNoteEditor = true
+            }
+            "add_visit" -> {
+                // Switch to People tab; leave pendingRoute so PeopleScreen can open PersonEditScreen.
+                selectedScreen = 2
+            }
+            else -> Unit
+        }
+    }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }

@@ -57,3 +57,30 @@ object MeetingNav {
         return f
     }
 }
+
+
+/**
+ * Widget home-screen taps. Set from [MainActivity] when a widget is clicked;
+ * consumed by [MainAppScaffold] / [PeopleScreen].
+ */
+object WidgetDeepLink {
+    /** Bumped on every widget route so repeated taps still fire LaunchedEffect. */
+    var requestCount by mutableStateOf(0)
+        private set
+
+    /** One of: daily_text, notes, add_visit */
+    var pendingRoute by mutableStateOf<String?>(null)
+        private set
+
+    fun open(route: String) {
+        if (route.isBlank()) return
+        pendingRoute = route
+        requestCount++
+    }
+
+    fun consumeRoute(): String? {
+        val r = pendingRoute
+        pendingRoute = null
+        return r
+    }
+}

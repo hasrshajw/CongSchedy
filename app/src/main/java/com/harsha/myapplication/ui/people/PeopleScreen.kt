@@ -140,6 +140,14 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
         }
     }
 
+    // Widget "Add person" tap → open the create form
+    LaunchedEffect(com.harsha.myapplication.notifications.WidgetDeepLink.requestCount) {
+        if (com.harsha.myapplication.notifications.WidgetDeepLink.pendingRoute == "add_visit") {
+            com.harsha.myapplication.notifications.WidgetDeepLink.consumeRoute()
+            showAddForm = true
+        }
+    }
+
     LifecycleResumeEffect(Unit) {
         records = PeopleRepository.load(context)
         onPauseOrDispose {}
