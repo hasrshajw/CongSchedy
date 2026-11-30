@@ -317,6 +317,14 @@ fun NoteEditorView(
     // real text in the field, so the user can simply start typing a title.
     // A Daily Text note's title is what links it to its day, so it can never be edited (here or there).
     val titleLocked = remember { lockedTitle != null || NotesRepository.isAutoTitle(initialNote?.title) }
+    // Notes opened from the "Meeting today" card or the Daily Text screen are filed in a fixed folder:
+    // the folder can't be changed, so the folder button is hidden. If no folder is known yet
+    // (blank / default) the picker stays available so the note can still be saved.
+    val folderLocked = remember {
+        (fixedTitle != null || titleLocked) &&
+            !(initialNote?.category ?: initialFolder?.takeIf { it.isNotBlank() } ?: DEFAULT_CATEGORY)
+                .equals(DEFAULT_CATEGORY, ignoreCase = true)
+    }
     val initialTitle = remember {
         fixedTitle ?: lockedTitle ?: initialNote?.title?.takeUnless { it == NotesRepository.UNTITLED } ?: ""
     }
@@ -1531,75 +1539,75 @@ fun NoteEditorView(
                 // Same shared bar as Home / People / Notes / Settings. While editing there is no
                 // title ("New" / "Edit" removed) so Back + Undo / Redo + Done get all the room.
                 val barActions: @Composable RowScope.() -> Unit = {
-                        if (editing) {
-                            StudyBarIconButton(
-                                onClick = { undo() },
-                                icon = Icons.AutoMirrored.Filled.Undo,
-                                contentDescription = "Undo",
-                                enabled = undoStack.isNotEmpty(),
+                    if (editing) {
+                        StudyBarIconButton(
+                            onClick = { undo() },
+                            icon = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "Undo",
+                            enabled = undoStack.isNotEmpty(),
+                        )
+                        StudyBarIconButton(
+                            onClick = { redo() },
+                            icon = Icons.AutoMirrored.Filled.Redo,
+                            contentDescription = "Redo",
+                            enabled = redoStack.isNotEmpty(),
+                        )
+                        // Primary action + secondary options as a Material 3 Expressive SplitButton.
+                        // Leading = Done (save & leave edit mode). Trailing expands Share / Copy / Find / Delete.
+                        Box {
+                            SplitButtonLayout(
+                                leadingButton = {
+                                    SplitButtonDefaults.TonalLeadingButton(
+                                        onClick = { finishEditing() },
+                                        enabled = canSave,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
+                                        )
+                                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                        Text("Done")
+                                    }
+                                },
+                                trailingButton = {
+                                    SplitButtonDefaults.TonalTrailingButton(
+                                        checked = menuOpen,
+                                        onCheckedChange = { menuOpen = it },
+                                    ) {
+                                        val rotation by animateFloatAsState(
+                                            targetValue = if (menuOpen) 180f else 0f,
+                                            label = "splitTrailingRotation",
+                                        )
+                                        Icon(
+                                            Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "More options",
+                                            modifier = Modifier
+                                                .size(SplitButtonDefaults.TrailingIconSize)
+                                                .graphicsLayer { rotationZ = rotation },
+                                        )
+                                    }
+                                },
                             )
-                            StudyBarIconButton(
-                                onClick = { redo() },
-                                icon = Icons.AutoMirrored.Filled.Redo,
-                                contentDescription = "Redo",
-                                enabled = redoStack.isNotEmpty(),
-                            )
-                            // Primary action + secondary options as a Material 3 Expressive SplitButton.
-                            // Leading = Done (save & leave edit mode). Trailing expands Share / Copy / Find / Delete.
-                            Box {
-                                SplitButtonLayout(
-                                    leadingButton = {
-                                        SplitButtonDefaults.TonalLeadingButton(
-                                            onClick = { finishEditing() },
-                                            enabled = canSave,
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
-                                            )
-                                            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                                            Text("Done")
-                                        }
-                                    },
-                                    trailingButton = {
-                                        SplitButtonDefaults.TonalTrailingButton(
-                                            checked = menuOpen,
-                                            onCheckedChange = { menuOpen = it },
-                                        ) {
-                                            val rotation by animateFloatAsState(
-                                                targetValue = if (menuOpen) 180f else 0f,
-                                                label = "splitTrailingRotation",
-                                            )
-                                            Icon(
-                                                Icons.Default.KeyboardArrowDown,
-                                                contentDescription = "More options",
-                                                modifier = Modifier
-                                                    .size(SplitButtonDefaults.TrailingIconSize)
-                                                    .graphicsLayer { rotationZ = rotation },
-                                            )
-                                        }
-                                    },
-                                )
-                                DropdownMenu(
-                                    expanded = menuOpen,
-                                    onDismissRequest = { menuOpen = false },
-                                    modifier = Modifier.widthIn(min = 216.dp),
-                                    offset = DpOffset(0.dp, 8.dp),
-                                    shape = MaterialTheme.shapes.largeIncreased,
-                                ) {
-                                    moreMenuContent()
-                                }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                                modifier = Modifier.widthIn(min = 216.dp),
+                                offset = DpOffset(0.dp, 8.dp),
+                                shape = MaterialTheme.shapes.largeIncreased,
+                            ) {
+                                moreMenuContent()
                             }
-                        } else {
-                            StudyBarIconButton(
-                                onClick = { enterEditMode() },
-                                icon = Icons.Default.Edit,
-                                contentDescription = "Edit note",
-                            )
-                            moreMenu()
                         }
-                        Spacer(Modifier.width(8.dp))
+                    } else {
+                        StudyBarIconButton(
+                            onClick = { enterEditMode() },
+                            icon = Icons.Default.Edit,
+                            contentDescription = "Edit note",
+                        )
+                        moreMenu()
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
                 if (embedded) {
                     Row(
@@ -1725,13 +1733,15 @@ fun NoteEditorView(
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.onSurfaceVariant
                         )
-                        MetaDivider()
-                        CategorySelector(
-                            selected = category,
-                            folderColor = folderColorOf(category),
-                            enabled = editing,
-                            onClick = { pendingSave = null; showFolderSheet = true }
-                        )
+                        if (!folderLocked) {
+                            MetaDivider()
+                            CategorySelector(
+                                selected = category,
+                                folderColor = folderColorOf(category),
+                                enabled = editing,
+                                onClick = { pendingSave = null; showFolderSheet = true }
+                            )
+                        }
                     }
 
                     AnimatedVisibility(

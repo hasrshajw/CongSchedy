@@ -42,6 +42,4 @@ Single-module Android app, package root `com.harsha.myapplication`, organised
 - `HomeScreen` currently reaches into `ui.people` (`PersonCard`, detail/edit screens);
   extract shared person UI into `ui/components` to satisfy rule 2.
 - Move to state holders / `ViewModel`s with a DI container as the app grows.
-- Replace the placeholder `app_name` ("My Application") and package id
-  `com.harsha.myapplication` before a Play Store release (changing `applicationId`
-  creates a new app identity, so do it deliberately).
+- Replace the package id `com.harsha.myapplication` before a Play Store release (changing `applicationId` creates a new app identity, so do it deliberately).

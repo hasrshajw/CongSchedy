@@ -27,6 +27,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -191,6 +192,8 @@ fun NotesScreen(
      */
     onEditFolder: (oldName: String, newName: String, colorArgb: Int) -> Unit = { _, _, _ -> },
     onEventClick: (NotesEvent) -> Unit = {},
+    /** A grouped assembly-program card was tapped (0 = Branch Representative, 1 = Circuit Overseer): opens that program. */
+    onProgramGroupClick: (programIndex: Int) -> Unit = {},
     /** Called whenever the side menu opens / closes (MainActivity hides the bottom bar while it is open). */
     onDrawerOpenChange: (Boolean) -> Unit = {},
     /** Space taken by the status bar / bottom bar. Backgrounds are still painted edge-to-edge. */
@@ -200,7 +203,6 @@ fun NotesScreen(
     // Folders created from the side menu in this session, stored as "name<US>argb".
     var createdFolders by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showNewFolder by rememberSaveable { mutableStateOf(false) }
-    var fabMenuOpen by rememberSaveable { mutableStateOf(false) }
     var editingFolder by remember { mutableStateOf<NotesFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<NotesFolder?>(null) }
     var deletingNote by remember { mutableStateOf<NoteItem?>(null) }
@@ -214,12 +216,22 @@ fun NotesScreen(
     val meetingRequest = com.harsha.myapplication.notifications.MeetingNav.requestCount
 
     // Derived data is rebuilt only when the notes change, not on every keystroke / recomposition.
-    val rows = remember(notes) { notes.map { NoteRow(it) } }
+    // The Branch Representative program notes are not listed one by one: they are folded into ONE card
+    // (AssemblyProgramGroupCard) that opens the program. `rows` therefore leaves them out.
+    // programNotes[i] = notes of assembly program i (0 = Branch Representative, 1 = Circuit Overseer).
+    val programNotes = remember(notes) {
+        List(AssemblyProgramCount) { i -> notes.filter { assemblyProgramIndex(it) == i } }
+    }
+    val rows = remember(notes) { notes.filterNot(::isAssemblyProgramNote).map { NoteRow(it) } }
+    // One stand-in row per program wherever notes are counted (each card counts as one entry).
+    val countRows = remember(rows, programNotes) {
+        rows + programNotes.mapNotNull { g -> g.firstOrNull()?.let { NoteRow(it) } }
+    }
     // Folders handed in by the host + every folder saved on disk (they survive closing the app).
     val hostedFolders = remember(folders, savedFolders) {
         folders + savedFolders.map { NotesFolder(it.name, 0, it.colorArgb) }
     }
-    val allFolders = remember(hostedFolders, createdFolders, rows) { buildFolderList(hostedFolders, createdFolders, rows) }
+    val allFolders = remember(hostedFolders, createdFolders, countRows) { buildFolderList(hostedFolders, createdFolders, countRows) }
     val uncategorizedCount = remember(rows) {
         rows.count { it.folder.equals(DEFAULT_CATEGORY, ignoreCase = true) }
     }
@@ -243,6 +255,18 @@ fun NotesScreen(
         }
     }
     var sort by rememberSaveable { mutableStateOf(NotesSort.Date) }
+    // The group card shows under "All" and in the Assemblies folder, and follows the search like any note.
+    val inGroupFolder = drawerSelection == "all" ||
+        drawerSelection.equals("folder:" + NotesEvent.Assemblies.label, ignoreCase = true)
+    val shownGroups = programNotes.mapIndexedNotNull { i, g ->
+        val matches = g.isNotEmpty() && inGroupFolder &&
+            (searchQuery.isBlank() || assemblyProgramLabel(i).contains(searchQuery, ignoreCase = true) ||
+                g.any {
+                    it.title.contains(searchQuery, ignoreCase = true) || it.previewText.contains(searchQuery, ignoreCase = true)
+                })
+        if (matches) i else null
+    }
+    val showGroupCard = shownGroups.isNotEmpty()
     val visible = remember(filtered, sort) {
         when (sort) {
             NotesSort.Date -> filtered
@@ -270,8 +294,10 @@ fun NotesScreen(
     val listState = rememberLazyListState()
     val typography = MaterialTheme.typography
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    // Back closes the FAB menu first.
-    BackHandler(enabled = fabMenuOpen) { fabMenuOpen = false }
+    // Same behaviour as the People screen: the FAB shrinks to an icon while scrolling down.
+    val fabExpanded by remember {
+        derivedStateOf { listState.lastScrolledBackward || !listState.canScrollBackward }
+    }
     // Dragging the list dismisses the keyboard, so the search field never covers the notes.
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { if (it) focusManager.clearFocus() }
@@ -281,9 +307,9 @@ fun NotesScreen(
         allFolders.associate { it.name.lowercase() to (it.colorArgb?.let { c -> Color(c) } ?: DefaultFolderColor) }
     }
     // Quick-switch pills: same selection as the side menu.
-    val pillEntries = remember(allFolders, notes.size, uncategorizedCount) {
+    val pillEntries = remember(allFolders, countRows.size, uncategorizedCount) {
         buildList {
-            add(NotesPillEntry("all", "All", notes.size, null))
+            add(NotesPillEntry("all", "All", countRows.size, null))
             add(NotesPillEntry("uncategorized", DEFAULT_CATEGORY, uncategorizedCount, null))
             allFolders.forEach { add(NotesPillEntry("folder:${it.name}", it.name, it.noteCount, it)) }
         }
@@ -332,7 +358,6 @@ fun NotesScreen(
     }
 
     fun setDrawer(open: Boolean) {
-        if (open) fabMenuOpen = false      // never leave the FAB menu hanging over the folder menu
         drawerOpen = open
         scope.launch {
             drawerProgress.animateTo(if (open) 1f else 0f, Motion.spatialDefault)
@@ -401,7 +426,7 @@ fun NotesScreen(
         run {
             NotesDrawerPanel(
                 progress = progress,
-                noteCount = notes.size,
+                noteCount = countRows.size,
                 uncategorizedCount = uncategorizedCount,
                 folders = allFolders,
                 selection = drawerSelection,
@@ -458,59 +483,28 @@ fun NotesScreen(
                     StudyTopBar(
                         title = screenTitle,
                         // Note count lives under the title; the title itself doesn't move.
-                        subtitle = "${visible.size} note${if (visible.size == 1) "" else "s"}",
+                        subtitle = "${visible.size + shownGroups.size} note${if (visible.size + shownGroups.size == 1) "" else "s"}",
                         keepTitleInPlace = true,
                         scrollBehavior = scrollBehavior,
                     )
                 },
                 floatingActionButton = {
-                    FloatingActionButtonMenu(
-                        expanded = fabMenuOpen,
-                        button = {
-                            ToggleFloatingActionButton(
-                                checked = fabMenuOpen,
-                                onCheckedChange = {
-                                    feedback.click()
-                                    fabMenuOpen = !fabMenuOpen
-                                },
-                                modifier = Modifier.semantics {
-                                    contentDescription = if (fabMenuOpen) "Close menu" else "Add"
-                                }
-                            ) {
-                                // "+" when closed, "×" when the menu is open (cross-fades between the two).
-                                Crossfade(
-                                    targetState = fabMenuOpen,
-                                    label = "fabIcon"
-                                ) { open ->
-                                    Icon(
-                                        imageVector = if (open) Icons.Filled.Close else Icons.Filled.Add,
-                                        contentDescription = null,
-                                        // Explicit tint: primary circle when open -> onPrimary "×" on it.
-                                        tint = if (open) colors.onPrimary else colors.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    ) {
-                        FloatingActionButtonMenuItem(
-                            onClick = {
-                                fabMenuOpen = false
-                                feedback.click()
-                                onAddNoteClick(selectedFolderName) // opens the editor in the selected folder
-                            },
-                            icon = { Icon(Icons.Outlined.EditNote, contentDescription = null) },
-                            text = { Text("New note") }
-                        )
-                        FloatingActionButtonMenuItem(
-                            onClick = {
-                                fabMenuOpen = false
-                                feedback.click()
-                                showNewFolder = true
-                            },
-                            icon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
-                            text = { Text("New folder") }
-                        )
-                    }
+                    // Same extended FAB as "Add person" on the People screen: tap opens the editor directly.
+                    val fabSrc = remember { MutableInteractionSource() }
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            feedback.click()
+                            focusManager.clearFocus()
+                            onAddNoteClick(selectedFolderName) // opens the editor in the selected folder
+                        },
+                        interactionSource = fabSrc,
+                        modifier = Modifier.pressScale(fabSrc),
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                        expanded = fabExpanded,
+                        icon = { Icon(Icons.Filled.Add, contentDescription = "New note") },
+                        text = { Text("New note", style = typography.labelLargeEmphasized) },
+                    )
                 },
                 containerColor = colors.surface
             ) { padding ->
@@ -635,7 +629,7 @@ fun NotesScreen(
                         // full list contents) means typing into the search field doesn't re-animate
                         // the whole screen on every keystroke — only the empty↔list boundary moves.
                         AnimatedContent(
-                            targetState = visible.isEmpty(),
+                            targetState = visible.isEmpty() && !showGroupCard,
                             transitionSpec = {
                                 fadeIn(Motion.effectsDefault) togetherWith fadeOut(Motion.effectsDefault)
                             },
@@ -704,6 +698,14 @@ fun NotesScreen(
                                     contentPadding = PaddingValues(bottom = 96.dp),   // clears the extended FAB
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    items(shownGroups, key = { "assembly-program-group-$it" }, contentType = { "group" }) { i ->
+                                        AssemblyProgramGroupCard(
+                                            programIndex = i,
+                                            noteCount = programNotes[i].size,
+                                            onClick = { feedback.click(); onProgramGroupClick(i) },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                     itemsIndexed(
                                         items = visible,
                                         key = { _, it -> it.note.id },          // stable identity: no re-creation when the list changes
@@ -732,19 +734,6 @@ fun NotesScreen(
                                 }
                             }
                         }
-                    }
-                    // Tap anywhere outside the open FAB menu to close it.
-                    AnimatedVisibility(
-                        visible = fabMenuOpen,
-                        enter = fadeIn(Motion.effectsDefault),
-                        exit = fadeOut(Motion.effectsFast),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .background(colors.scrim.copy(alpha = 0.32f))
-                                .pointerInput(Unit) { detectTapGestures { fabMenuOpen = false } }
-                        )
                     }
                 }
             }
