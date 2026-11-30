@@ -556,14 +556,7 @@ fun HomeScreen(
                                 ) {
                                     val emptyState = remember(people) { homeSheetEmpty(people) }
                                     Column(Modifier.fillMaxWidth()) {
-                                        HomeSheetEmptyState(
-                                            state = emptyState,
-                                            onAddPerson = {
-                                                feedback.click()
-                                                showAddPerson = true
-                                                onAddPersonClick()
-                                            },
-                                        )
+                                        HomeSheetEmptyState(state = emptyState)
                                         // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
                                         emptyState.spotlight?.let { person ->
                                             SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)

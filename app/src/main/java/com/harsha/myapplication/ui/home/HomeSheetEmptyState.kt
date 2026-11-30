@@ -9,21 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -93,12 +88,11 @@ internal fun homeSheetEmpty(people: List<PersonRecord>): HomeSheetEmpty {
 
 /**
  * Expressive empty state for the Home bottom sheet: a layered pair of M3 shapes that spring in,
- * a short headline + supporting line, and a primary action only when there is something to start.
+ * and a short headline + supporting line. No button of its own: Home already has the Person action up top.
  */
 @Composable
 internal fun HomeSheetEmptyState(
     state: HomeSheetEmpty,
-    onAddPerson: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -109,7 +103,7 @@ internal fun HomeSheetEmptyState(
     when (state) {
         HomeSheetEmpty.NoPeople -> {
             title = "No visits to plan yet"
-            body = "Add a return visit or Bible study and it will show up here when a visit is due."
+            body = "Tap Person at the top to add a return visit or Bible study. It will show up here when a visit is due."
         }
         is HomeSheetEmpty.AllClear -> {
             title = "You're all caught up"
@@ -154,28 +148,6 @@ internal fun HomeSheetEmptyState(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 300.dp),
             )
-        }
-
-        // Only the first-run state has a "next step"; the others are informational.
-        if (state is HomeSheetEmpty.NoPeople) {
-            Spacer(Modifier.height(24.dp))
-            val height = ButtonDefaults.MediumContainerHeight
-            Button(
-                onClick = onAddPerson,
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = ButtonDefaults.contentPaddingFor(height),
-                modifier = Modifier
-                    .heightIn(min = height)
-                    .revealOnEnter(index = 2),
-            ) {
-                Icon(
-                    Icons.Default.PersonAdd,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-                )
-                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
-                Text("Add person", style = ButtonDefaults.textStyleFor(height))
-            }
         }
     }
 }
