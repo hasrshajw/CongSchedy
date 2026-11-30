@@ -137,6 +137,22 @@ object DailyTextRepository {
         }
     }
 
+
+    /**
+     * Blocking: ensures [data] is populated from disk before returning.
+     * Safe to call from a widget [AppWidgetProvider] on the main thread for small JSON files.
+     * No-ops if data is already in memory.
+     */
+    fun ensureLoaded(context: Context) {
+        init(context)
+        synchronized(lock) {
+            if (data.isNotEmpty()) return
+        }
+        // If init already kicked off a background load that has not finished, do it now
+        // on this thread so the caller can read entries immediately.
+        loadFromDisk()
+    }
+
     /** If the selected language has no data but another one does, show that one (not persisted). */
     private fun ensureLanguageHasData() {
         if (data[language].isNullOrEmpty()) {

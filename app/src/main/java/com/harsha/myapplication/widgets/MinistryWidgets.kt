@@ -99,7 +99,8 @@ class DailyTextWidgetProvider : AppWidgetProvider() {
     }
 
     private fun updateAll(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        DailyTextRepository.init(context)
+        // Widget process may not have the in-memory map yet — load filesDir/daily_text/*.json now.
+        DailyTextRepository.ensureLoaded(context)
         val today = LocalDate.now()
         val entry = DailyTextRepository.entry(today) ?: run {
             val anchor = DailyTextRepository.anchorDate(today)
