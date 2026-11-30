@@ -17,8 +17,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.PriorityHigh
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -47,17 +45,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * What the Home bottom sheet should say when nothing is due today or in the next 2 days.
- *
- * "Empty" is not one situation, and each one needs a different message:
- *  - [NoPeople]: a brand-new user. Teach what the sheet is for and offer the first action.
- *  - [AllClear]: everything is on track. Reassure, and peek at the next visit so it is not a dead end.
- *  - [Overdue]: nothing is due soon, but earlier visits slipped. Never say "all caught up" here.
+ * What the Home bottom sheet shows when there is nothing overdue, due today, or due in the next 2 days
+ * (those three have their own sections, so this only appears when all of them are empty):
+ *  - [NoPeople]: the user has not added any return visit or Bible study yet. First-run screen.
+ *  - [AllClear]: the user has people and everything is on track. Reassure, and peek at the next visit.
  */
 internal sealed interface HomeSheetEmpty {
     data object NoPeople : HomeSheetEmpty
     data class AllClear(val upNext: PersonRecord?) : HomeSheetEmpty
-    data class Overdue(val count: Int, val mostOverdue: PersonRecord) : HomeSheetEmpty
 }
 
 /** The one visit worth surfacing under the empty state, with the section title to show above it. */
@@ -65,22 +60,18 @@ internal val HomeSheetEmpty.spotlight: PersonRecord?
     get() = when (this) {
         HomeSheetEmpty.NoPeople -> null
         is HomeSheetEmpty.AllClear -> upNext
-        is HomeSheetEmpty.Overdue -> mostOverdue
     }
 
 internal val HomeSheetEmpty.spotlightTitle: String
-    get() = if (this is HomeSheetEmpty.Overdue) "Overdue" else "Up next"
+    get() = "Up next"
 
-/** Pure decision logic. Only call when Today and Upcoming are both empty. */
+/** Pure decision logic. Only call when Overdue, Today and Upcoming are all empty. */
 internal fun homeSheetEmpty(people: List<PersonRecord>): HomeSheetEmpty {
     if (people.isEmpty()) return HomeSheetEmpty.NoPeople
 
     // Inactive people and records without a date have no due date and are ignored.
     val dated = people.mapNotNull { record -> daysFromToday(record)?.let { record to it } }
     val byDayThenTime = compareBy<Pair<PersonRecord, Int>>({ it.second }, { visitTimeMinutes(it.first) })
-
-    val overdue = dated.filter { it.second < 0 }.sortedWith(byDayThenTime)
-    if (overdue.isNotEmpty()) return HomeSheetEmpty.Overdue(overdue.size, overdue.first().first)
 
     val next = dated.filter { it.second > 2 }.minWithOrNull(byDayThenTime)?.first
     return HomeSheetEmpty.AllClear(next)
@@ -107,15 +98,7 @@ internal fun HomeSheetEmptyState(
         }
         is HomeSheetEmpty.AllClear -> {
             title = "You're all caught up"
-            body = "Nothing is due today or in the next 2 days."
-        }
-        is HomeSheetEmpty.Overdue -> {
-            title = "Nothing due soon"
-            body = if (state.count == 1) {
-                "Nothing is due in the next 2 days, but 1 visit is overdue."
-            } else {
-                "Nothing is due in the next 2 days, but ${state.count} visits are overdue."
-            }
+            body = "Nothing is overdue or due in the next 2 days."
         }
     }
 
@@ -178,13 +161,9 @@ private fun EmptyBadge(state: HomeSheetEmpty) {
             Icons.Default.EventAvailable, Icons.Default.Check,
             colors.tertiaryContainer, colors.onTertiaryContainer,
         )
-        is HomeSheetEmpty.Overdue -> BadgeSpec(
-            Icons.Default.Schedule, Icons.Default.PriorityHigh,
-            colors.errorContainer, colors.onErrorContainer,
-        )
     }
 
-    // Re-run the entrance whenever the situation changes (e.g. first person added, overdue cleared).
+    // Re-run the entrance whenever the situation changes (e.g. the first person is added).
     val variantKey = state::class
     val mainPop = remember(variantKey) { Animatable(0.6f) }
     val accentPop = remember(variantKey) { Animatable(0f) }

@@ -233,6 +233,11 @@ fun HomeScreen(
         people = PeopleRepository.load(context)
         onPauseOrDispose {}
     }
+    // Visits whose date has passed. Most overdue first.
+    val overdue = remember(people) {
+        people.filter { (daysFromToday(it) ?: 0) < 0 }
+            .sortedWith(compareBy({ daysFromToday(it) }, { visitTimeMinutes(it) }))
+    }
     val dueToday = remember(people) {
         people.filter { daysFromToday(it) == 0 }.sortedBy { visitTimeMinutes(it) }
     }
@@ -455,6 +460,7 @@ fun HomeScreen(
                         }
 
                         // ── Bottom sheet ────────────────────────────────────────
+                        val hasOverdue = overdue.isNotEmpty()
                         val hasToday = dueToday.isNotEmpty()
                         val hasUpcoming = upcoming.isNotEmpty()
 
@@ -525,8 +531,20 @@ fun HomeScreen(
                                     )
                                 }
 
+                                if (hasOverdue) {
+                                    SheetSectionTitle("Overdue", topGap = SheetFirstGap)
+                                    DueCards(
+                                        people = overdue,
+                                        emptyText = "No overdue visits",
+                                        onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
+                                    )
+                                }
+
                                 if (hasToday) {
-                                    SheetSectionTitle("Today", topGap = SheetFirstGap)
+                                    SheetSectionTitle(
+                                        "Today",
+                                        topGap = if (hasOverdue) SheetSectionGap else SheetFirstGap,
+                                    )
                                     DueCards(
                                         people = dueToday,
                                         emptyText = "Nothing due today",
@@ -537,7 +555,7 @@ fun HomeScreen(
                                 if (hasUpcoming) {
                                     SheetSectionTitle(
                                         "Upcoming",
-                                        topGap = if (hasToday) SheetSectionGap else SheetFirstGap,
+                                        topGap = if (hasOverdue || hasToday) SheetSectionGap else SheetFirstGap,
                                     )
                                     DueCards(
                                         people = upcoming,
@@ -546,9 +564,10 @@ fun HomeScreen(
                                     )
                                 }
 
-                                // Nothing due today or in the next 2 days: say why, and what to do next.
+                                // Nothing overdue, due today, or due in the next 2 days: first-run screen if the
+                                // user has no people yet, otherwise "All caught up".
                                 AnimatedVisibility(
-                                    visible = !hasToday && !hasUpcoming,
+                                    visible = !hasOverdue && !hasToday && !hasUpcoming,
                                     enter = fadeIn(Motion.effectsDefault) +
                                         expandVertically(Motion.spatialDefault<IntSize>()),
                                     exit = fadeOut(Motion.effectsDefault) +
