@@ -314,6 +314,7 @@ private fun WidgetRow(
     val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 
     Surface(
+        onClick = onAdd,
         shape = shape,
         color = colors.surfaceContainerLow,
         interactionSource = interaction,
