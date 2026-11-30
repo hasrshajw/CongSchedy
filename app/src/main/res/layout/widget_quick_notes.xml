@@ -3,30 +3,26 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="14dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp"
     android:background="@drawable/widget_background"
-    android:gravity="center_vertical">
+    android:gravity="center">
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/ic_widget_add"
+        android:contentDescription="Add" />
 
     <TextView
         android:id="@+id/widget_title"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Quick notes"
-        android:textSize="13sp"
+        android:layout_marginStart="8dp"
+        android:text="New note"
+        android:textSize="15sp"
         android:textStyle="bold"
-        android:textColor="#1B5E20"
-        android:maxLines="1"
-        android:ellipsize="end" />
-
-    <TextView
-        android:id="@+id/widget_body"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Tap to open notes"
-        android:textSize="14sp"
-        android:textColor="#212121"
-        android:maxLines="2"
-        android:ellipsize="end" />
+        android:textColor="#FFFFFF"
+        android:maxLines="1" />
 </LinearLayout>
