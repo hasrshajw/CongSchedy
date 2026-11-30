@@ -101,6 +101,7 @@ import com.harsha.myapplication.ui.settings.SettingsScreen
 import com.harsha.myapplication.ui.settings.NotificationSettingsScreen
 import com.harsha.myapplication.ui.settings.PermissionsScreen
 import com.harsha.myapplication.ui.settings.BackupScreen
+import com.harsha.myapplication.ui.settings.WidgetsSettingsScreen
 import com.harsha.myapplication.data.BackupRepository
 import com.harsha.myapplication.data.NotificationPrefsRepository
 import com.harsha.myapplication.notifications.NotificationNav
@@ -374,7 +375,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -417,6 +418,7 @@ fun MainAppScaffold() {
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
+    var showWidgets by rememberSaveable { mutableStateOf(false) }
     // Conventions / Assemblies page opened from the Notes side menu (the NotesEvent name, null = closed).
     var assemblyEvent by rememberSaveable { mutableStateOf<String?>(null) }
     // >= 0: opened from a program card in the Notes list, straight on that program (0 = Branch Representative, 1 = Circuit Overseer).
@@ -449,6 +451,7 @@ fun MainAppScaffold() {
         showSecurity -> SubScreen.Security
         showPermissions -> SubScreen.Permissions
         showMeetingSetup -> SubScreen.MeetingSetup
+        showWidgets -> SubScreen.Widgets
         assemblyEvent != null -> SubScreen.AssemblyConvention
         else -> null
     }
@@ -486,6 +489,7 @@ fun MainAppScaffold() {
             SubScreen.Security -> showSecurity = false
             SubScreen.Permissions -> showPermissions = false
             SubScreen.MeetingSetup -> showMeetingSetup = false
+            SubScreen.Widgets -> showWidgets = false
             SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
         }
@@ -635,6 +639,7 @@ fun MainAppScaffold() {
                         showSecurity -> 14
                         showPermissions -> 15
                         showMeetingSetup -> 16
+                        showWidgets -> 18
                         assemblyEvent != null -> 17
                         else -> 0
                     },
@@ -742,6 +747,7 @@ fun MainAppScaffold() {
                                                     onOpenProfile = { showProfile = true },
                                                     onOpenGenZMode = { showGenZMode = true },
                                                     onOpenCustomizeApp = { showCustomizeApp = true },
+                                                    onOpenWidgets = { showWidgets = true },
                                                     onOpenTerms = { showTerms = true },
                                                     onOpenPrivacy = { showPrivacy = true },
                                                     onOpenNotifications = { showNotifications = true },
@@ -805,6 +811,7 @@ fun MainAppScaffold() {
                                             14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
                                             15 -> PermissionsScreen(onBack = { showPermissions = false })
                                             16 -> com.harsha.myapplication.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
+                                            18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
                                             17 -> assemblyEvent
                                                 ?.let { name -> com.harsha.myapplication.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
                                                 ?.let { event ->
