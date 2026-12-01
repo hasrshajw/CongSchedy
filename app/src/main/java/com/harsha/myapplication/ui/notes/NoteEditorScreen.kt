@@ -1626,7 +1626,7 @@ fun NoteEditorView(
                         content = barActions
                     )
                 } else StudyTopBar(
-                    title = if (editing) "" else "Note",
+                    title = if (editing) "Edit" else "Note",
                     showBackupStatus = false,
                     navigationIcon = {
                         ExpressiveBackButton(onClick = { requestExit() })

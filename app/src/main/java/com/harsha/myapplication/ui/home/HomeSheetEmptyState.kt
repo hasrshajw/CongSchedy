@@ -40,6 +40,7 @@ import com.harsha.myapplication.data.PersonRecord
 import com.harsha.myapplication.ui.people.daysFromToday
 import com.harsha.myapplication.ui.people.visitTimeMinutes
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,7 +106,7 @@ internal fun HomeSheetEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = 20.dp),
+            .padding(start = 32.dp, end = 32.dp, top = AppTokens.SectionGap - 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         EmptyBadge(state)

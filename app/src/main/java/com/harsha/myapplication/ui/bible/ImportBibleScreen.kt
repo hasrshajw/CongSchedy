@@ -88,6 +88,7 @@ import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.AppEmptyState
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import kotlinx.coroutines.launch
@@ -1212,45 +1213,19 @@ private fun BibleRowActions(
     }
 }
 
-/** Empty state, same look as the Notes / People empty states. */
+/** Empty state — shared AppEmptyState (Cookie9Sided) used by Notes / People. */
 @Composable
 private fun EmptyBibles() {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = colors.primaryContainer,
-            modifier = Modifier.size(72.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Book,
-                    contentDescription = null,
-                    tint = colors.onPrimaryContainer,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "No Bibles imported yet",
-            style = typography.titleMedium,
-            fontFamily = Lexend,
-            fontWeight = FontWeight.Medium,
-            color = colors.onSurface
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Pick a .jwpub file above to add one.",
-            style = typography.bodyMedium,
-            fontFamily = Lexend,
-            color = colors.onSurfaceVariant
+        AppEmptyState(
+            title = "No Bibles imported yet",
+            supporting = "Pick a .jwpub file above to add one.",
+            icon = Icons.Default.Book,
         )
     }
 }

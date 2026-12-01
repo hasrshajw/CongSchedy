@@ -545,20 +545,10 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
                     modifier = Modifier.size(22.dp),
                 )
             } else {
-                Surface(
-                    shape = MaterialShapes.Cookie6Sided.toShape(),
-                    color = colors.secondaryContainer,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Outlined.Person,
-                            contentDescription = null,
-                            tint = colors.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
+                ExpressiveIconWell(
+                    icon = Icons.Outlined.Person,
+                    size = 48.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(1.dp),
