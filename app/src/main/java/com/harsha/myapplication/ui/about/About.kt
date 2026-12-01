@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harsha.myapplication.R
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.components.StudyBarIconButton
@@ -108,10 +109,10 @@ private val socialLinks = listOf(
 )
 
 // ── Design tokens ──────────────────────────────────────────────────────────
-private val ScreenMargin = 16.dp
-private val SectionGap = 28.dp
-private val CardRadius = 28.dp
-private val GroupInner = 4.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap + 4.dp
+private val CardRadius = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
 private val GroupGap = 2.dp
 
 // Critically damped spring for colour fades (same numbers as Motion.effectsDefault, typed for Color).
@@ -350,7 +351,7 @@ private fun LinkRow(link: SocialLink, index: Int, count: Int, onClick: () -> Uni
     val typography = MaterialTheme.typography
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val shape = rememberGroupShape(index, count, if (pressed) 20.dp else GroupInner)
+    val shape = rememberGroupShape(index, count, if (pressed) AppTokens.PressedCorner else GroupInner)
     val tileShape = MaterialShapes.Cookie9Sided.toShape()
 
     Surface(
@@ -486,7 +487,7 @@ private fun FaqRow(number: Int, faq: Faq, index: Int, count: Int) {
         index, count,
         when {
             expanded -> CardRadius
-            pressed -> 20.dp
+            pressed -> AppTokens.PressedCorner
             else -> GroupInner
         }
     )
