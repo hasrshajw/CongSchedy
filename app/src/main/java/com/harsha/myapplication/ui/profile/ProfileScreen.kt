@@ -65,16 +65,17 @@ import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.startDriveSignIn
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import kotlinx.coroutines.launch
 
 // ── Design tokens (same family as About / Notifications / Permissions) ─────
-private val ScreenMargin = 16.dp
-private val SectionGap = 28.dp
-private val CardRadius = 28.dp
-private val GroupInner = 4.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap + 4.dp
+private val CardRadius = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
 private val GroupGap = 2.dp
 
 private val ColorEffects = spring<Color>(dampingRatio = 1f, stiffness = 1600f)
@@ -606,7 +607,7 @@ private fun BackupListRow(row: BackupRow, index: Int, count: Int) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val clickable = row.onClick != null
-    val shape = rememberGroupShape(index, count, if (pressed && clickable) 20.dp else GroupInner)
+    val shape = rememberGroupShape(index, count, if (pressed && clickable) AppTokens.PressedCorner else GroupInner)
 
     val tile by animateColorAsState(
         if (row.highlight) colors.primary else colors.secondaryContainer,
