@@ -8,6 +8,10 @@ import androidx.compose.ui.unit.dp
 
 // Expressive shape scale: rounder than M3 baseline, with the extra "Increased" steps
 // that new components (button groups, FABs, toolbars, sheets) read from.
+//
+// For app-level card / grouped-list corners that morph on press, prefer the
+// named tokens in AppTokens (GroupOuter = 28.dp, PressedCorner = 18.dp, etc.)
+// so Settings, People, Notes and Home stay identical.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
