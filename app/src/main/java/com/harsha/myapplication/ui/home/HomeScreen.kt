@@ -77,6 +77,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.myapplication.*
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.theme.AppearanceRepository
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.StudyDeepGreen
 import com.harsha.myapplication.ui.theme.StudyDeepGreenDarkMode
@@ -140,9 +141,9 @@ import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 // ── Design tokens (kept in sync with M3 + brand) ────────────────────────────
-private val ScreenMargin = 16.dp
-private val RadiusLarge = 28.dp          // matches MaterialTheme.shapes.extraLarge
-private val RadiusSmall = 20.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val RadiusLarge = AppTokens.GroupOuter          // 28.dp — matches AppShapes.largeIncreased
+private val RadiusSmall = AppTokens.PressedCorner       // 18.dp — was 20; aligned with People/Settings press morph
 private val DailyCardHeight = 168.dp
 private val SheetFirstGap = 4.dp
 private val HeroCollapseRange = 200.dp
@@ -793,7 +794,7 @@ private fun ActionChip(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 16.dp else 28.dp,
+        targetValue = if (pressed) AppTokens.PressedCorner else AppTokens.GroupOuter,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "actionCorner",
     )
