@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Groups
@@ -52,7 +53,7 @@ private fun MeetingProblemStyleCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                .padding(start = AppTokens.ScreenMargin, end = 12.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -76,7 +77,7 @@ private fun MeetingProblemStyleCard(
             action()
         }
     }
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(AppTokens.GroupOuter)
     val m = modifier.fillMaxWidth()
     if (onClick != null) {
         Surface(onClick = onClick, shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, modifier = m, content = body)
