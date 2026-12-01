@@ -94,6 +94,7 @@ import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.components.AppSearchField
 import com.harsha.myapplication.ui.components.SortMenuButton
+import com.harsha.myapplication.ui.components.AppEmptyState
 import com.harsha.myapplication.ui.components.StudyTopBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -646,39 +647,18 @@ fun NotesScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Surface(
-                                            shape = MaterialShapes.Cookie9Sided.toShape(),
-                                            color = colors.primaryContainer,
-                                            modifier = Modifier.size(96.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.Note,
-                                                    contentDescription = null,
-                                                    tint = colors.onPrimaryContainer,
-                                                    modifier = Modifier.size(40.dp)
-                                                )
-                                            }
-                                        }
-                                        Spacer(Modifier.height(16.dp))
-                                        Text(
-                                            text = when {
+                                        AppEmptyState(
+                                            title = when {
                                                 searchQuery.isNotBlank() -> "No matching notes"
                                                 drawerSelection != "all" -> "No notes in this folder"
                                                 else -> "No notes yet"
                                             },
-                                            style = typography.titleMediumEmphasized,
-                                            color = colors.onSurface
-                                        )
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = when {
+                                            supporting = when {
                                                 searchQuery.isNotBlank() -> "Try a different word"
                                                 drawerSelection != "all" -> "Tap + to add a note to this folder"
                                                 else -> "Tap + to write your first note"
                                             },
-                                            style = typography.bodyMedium,
-                                            color = colors.onSurfaceVariant
+                                            icon = Icons.AutoMirrored.Filled.Note,
                                         )
                                         // Folders live in the side menu: say how to reach it.
                                         if (searchQuery.isBlank()) {
