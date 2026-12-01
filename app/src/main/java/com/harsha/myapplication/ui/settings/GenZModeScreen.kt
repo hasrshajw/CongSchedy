@@ -114,15 +114,16 @@ import com.harsha.myapplication.data.GenZPrefsRepository
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 
 // ── Design tokens (same as About / Backup) ─────────────────────────────────
-private val ScreenMargin = 16.dp
-private val SectionGap = 28.dp
-private val CardRadius = 28.dp
-private val GroupInner = 4.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap + 4.dp
+private val CardRadius = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
 private val GroupGap = 2.dp
 private const val MAX_NAME_LENGTH = 30
 
@@ -511,7 +512,7 @@ private fun GenZTypeToggleRow(
     val typography = MaterialTheme.typography
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val shape = rememberGroupShape(index, count, if (pressed) 20.dp else GroupInner)
+    val shape = rememberGroupShape(index, count, if (pressed) AppTokens.PressedCorner else GroupInner)
 
     val tile by animateColorAsState(
         if (row.checked) colors.secondaryContainer else colors.surfaceContainerHighest,
