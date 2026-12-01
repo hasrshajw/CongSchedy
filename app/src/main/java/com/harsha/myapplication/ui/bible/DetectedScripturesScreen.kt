@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
+import com.harsha.myapplication.ui.components.StudyTopBar
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
@@ -53,22 +55,14 @@ internal fun DetectedScripturesScreen(
             Scaffold(
                 modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
                 topBar = {
-                    LargeFlexibleTopAppBar(
-                        title = { Text("Detected scriptures", fontFamily = Lexend) },
-                        subtitle = {
-                            Text(
-                                if (references.size == 1) "1 reference found" else "${references.size} references found",
-                                fontFamily = Lexend
-                            )
-                        },
+                    StudyTopBar(
+                        title = "Detected scriptures",
+                        subtitle = if (references.size == 1) "1 reference found" else "${references.size} references found",
+                        collapsing = true,
                         navigationIcon = {
-                            IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                            }
+                            ExpressiveBackButton(onClick = onClose)
                         },
-                        actions = { BackupStatusAction() },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface),
-                        scrollBehavior = scroll
+                        scrollBehavior = scroll,
                     )
                 },
                 containerColor = colors.surface

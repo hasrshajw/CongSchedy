@@ -307,20 +307,12 @@ fun BookBrowserDialog(
                         }
                     },
                     topBar = {
-                        // TopAppBar stays fixed; only its title changes. This is intentional:
+                        // StudyTopBar stays fixed; only its title changes. This is intentional:
                         // shared-axis moves the *content* between levels, not the chrome.
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    text = when (level) {
-                                        Level.Books -> if (onVersePicked != null) "Add scripture" else "Books of the Bible"
-                                        Level.Picker -> selectedBook?.fullName.orEmpty()
-                                    },
-                                    style = MaterialTheme.typography.titleLargeEmphasized,
-                                    fontFamily = Lexend,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        StudyTopBar(
+                            title = when (level) {
+                                Level.Books -> if (onVersePicked != null) "Add scripture" else "Books of the Bible"
+                                Level.Picker -> selectedBook?.fullName.orEmpty()
                             },
                             navigationIcon = {
                                 if (level == Level.Picker) {
@@ -328,7 +320,6 @@ fun BookBrowserDialog(
                                 }
                             },
                             actions = {
-                                BackupStatusAction()
                                 StudyBarIconButton(
                                     onClick = { requestClose() },
                                     icon = Icons.Default.Close,
@@ -336,14 +327,8 @@ fun BookBrowserDialog(
                                 )
                             },
                             windowInsets = WindowInsets(0, 0, 0, 0),
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = colors.surface,
-                                titleContentColor = colors.onSurface,
-                                navigationIconContentColor = colors.onSurface,
-                                actionIconContentColor = colors.onSurfaceVariant
-                            )
                         )
-                    }
+                    },
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding).fillMaxSize()) {
                         // Shared-axis X: forward = slide in from right, back = slide in from left.
@@ -834,34 +819,19 @@ fun BibleReaderScreen() {
         Scaffold(
             containerColor = colors.surface,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = when (level) {
-                                Level.Books -> "Bible"
-                                Level.Picker -> selectedBook?.fullName.orEmpty()
-                            },
-                            style = MaterialTheme.typography.titleLargeEmphasized,
-                            fontFamily = Lexend,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                StudyTopBar(
+                    title = when (level) {
+                        Level.Books -> "Bible"
+                        Level.Picker -> selectedBook?.fullName.orEmpty()
                     },
                     navigationIcon = {
                         if (level == Level.Picker) {
                             ExpressiveBackButton(onClick = { level = Level.Books }, contentDescription = "Back to books")
                         }
                     },
-                    actions = { BackupStatusAction() },
                     windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colors.surface,
-                        titleContentColor = colors.onSurface,
-                        navigationIconContentColor = colors.onSurface,
-                        actionIconContentColor = colors.onSurfaceVariant
-                    )
                 )
-            }
+            },
         ) { innerPadding ->
             Box(Modifier.padding(innerPadding).fillMaxSize()) {
                 AnimatedContent(

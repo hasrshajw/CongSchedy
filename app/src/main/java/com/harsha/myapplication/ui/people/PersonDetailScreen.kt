@@ -93,6 +93,7 @@ import com.harsha.myapplication.data.VisitLog
 import com.harsha.myapplication.data.dateFormat
 import com.harsha.myapplication.data.timeFormat
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -177,17 +178,13 @@ fun PersonDetailScreen(
                         else -> PersonKind.of(current.type).label
                     },
                     navigationIcon = {
-                        StudyBarIconButton(
-                            onClick = {
+                        ExpressiveBackButton(onClick = {
                                 when {
                                     showLogForm -> closeLogForm()
                                     showDetails -> showDetails = false
                                     else -> onDismiss()
                                 }
-                            },
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                        )
+                            })
                     },
                     actions = {
                         if (current != null && !showLogForm && !showDetails) {

@@ -97,6 +97,7 @@ import com.harsha.myapplication.notifications.AppNotifications
 import com.harsha.myapplication.notifications.AppPermissions
 import com.harsha.myapplication.notifications.ReminderScheduler
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.openAppNotificationSettings
 import com.harsha.myapplication.ui.theme.Motion
@@ -164,11 +165,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Permissions",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

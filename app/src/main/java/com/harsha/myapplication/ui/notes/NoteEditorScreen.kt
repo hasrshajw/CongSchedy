@@ -3,6 +3,7 @@
 package com.harsha.myapplication.ui.notes
 
 import com.harsha.myapplication.ui.components.launchSafely
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.telemetry.CrashReporter
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1628,11 +1629,7 @@ fun NoteEditorView(
                     title = if (editing) "" else "Note",
                     showBackupStatus = false,
                     navigationIcon = {
-                        StudyBarIconButton(
-                            onClick = { requestExit() },
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                        )
+                        ExpressiveBackButton(onClick = { requestExit() })
                     },
                     actions = barActions,
                 )

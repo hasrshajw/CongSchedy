@@ -94,7 +94,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -147,6 +146,8 @@ import com.harsha.myapplication.data.VisitLog
 import com.harsha.myapplication.data.dateFormat
 import com.harsha.myapplication.data.timeFormat
 import com.harsha.myapplication.ui.components.BackupStatusAction
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
+import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import java.util.Calendar
 import java.util.Date
@@ -296,23 +297,13 @@ fun PersonEditScreen(
         containerColor = colors.surface,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(if (isEdit) "Edit details" else "New contact") },
-                subtitle = {
-                    Text(if (isEdit) existing.name else "Record a return visit or Bible study")
-                },
+            StudyTopBar(
+                title = if (isEdit) "Edit details" else "New contact",
+                subtitle = if (isEdit) existing.name else "Record a return visit or Bible study",
+                collapsing = true,
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onDismiss,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onDismiss)
                 },
-                actions = { BackupStatusAction() },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
-                    scrolledContainerColor = colors.surface,
-                ),
                 scrollBehavior = scrollBehavior,
             )
         },

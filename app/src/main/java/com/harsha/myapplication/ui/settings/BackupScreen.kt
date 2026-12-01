@@ -88,6 +88,7 @@ import com.harsha.myapplication.data.BackupTask
 import com.harsha.myapplication.data.DriveBackup
 import com.harsha.myapplication.telemetry.CrashReporter
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.launchSafely
 import com.harsha.myapplication.ui.components.startDriveSignIn
@@ -199,11 +200,7 @@ fun BackupScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Backup & restore",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

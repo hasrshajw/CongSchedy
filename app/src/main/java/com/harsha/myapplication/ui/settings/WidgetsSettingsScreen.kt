@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.AppTokens
@@ -88,14 +89,10 @@ fun WidgetsSettingsScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Widgets",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = {
+                    ExpressiveBackButton(onClick = {
                             feedback.click()
                             onBack()
-                        },
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                        })
                 },
             )
         },

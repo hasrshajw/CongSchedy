@@ -68,6 +68,7 @@ import com.harsha.myapplication.scripture.ScriptureDetector
 import com.harsha.myapplication.scripture.ScriptureReference
 import com.harsha.myapplication.ui.bible.ScriptureBottomSheet
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.notes.NoteEditorView
@@ -114,11 +115,7 @@ fun DailyTextScreen(
             StudyTopBar(
                 title = "Daily Text",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
                 actions = {
                     StudyBarIconButton(

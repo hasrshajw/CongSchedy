@@ -82,6 +82,7 @@ import com.harsha.myapplication.ui.theme.ThemePalette
 import com.harsha.myapplication.ui.theme.paletteColorScheme
 import com.harsha.myapplication.ui.theme.rememberAppColorScheme
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.delay
@@ -135,11 +136,7 @@ fun AppearanceSettingsScreen(
             StudyTopBar(
                 title = "Appearance",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

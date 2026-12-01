@@ -62,6 +62,7 @@ import com.harsha.myapplication.data.HoursRepository
 import com.harsha.myapplication.data.NotesRepository
 import com.harsha.myapplication.telemetry.CrashReporter
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.startDriveSignIn
 import com.harsha.myapplication.ui.theme.Motion
@@ -148,11 +149,7 @@ fun ProfileScreen(
             StudyTopBar(
                 title = "Profile & Account",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

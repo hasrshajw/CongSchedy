@@ -47,6 +47,7 @@ import com.harsha.myapplication.data.FolderRepository
 import com.harsha.myapplication.data.MeetingRepository
 import com.harsha.myapplication.notifications.MeetingLogic
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.AppTokens
@@ -73,11 +74,7 @@ fun MeetingSetupScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Meetings",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

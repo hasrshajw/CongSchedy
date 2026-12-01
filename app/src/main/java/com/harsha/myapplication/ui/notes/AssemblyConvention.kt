@@ -64,6 +64,7 @@ import com.harsha.myapplication.LocalSetBottomBarHidden
 import com.harsha.myapplication.data.NoteItem
 import com.harsha.myapplication.data.NotesRepository
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.AppTokens
@@ -498,11 +499,7 @@ private fun BackBar(title: String, onBack: () -> Unit, subtitle: String? = null)
         subtitle = subtitle,
         keepTitleInPlace = subtitle != null,
         navigationIcon = {
-            StudyBarIconButton(
-                onClick = onBack,
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-            )
+            ExpressiveBackButton(onClick = onBack)
         },
     )
 }

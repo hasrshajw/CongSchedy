@@ -112,6 +112,7 @@ import kotlinx.coroutines.launch
 import com.harsha.myapplication.data.Gender
 import com.harsha.myapplication.data.GenZPrefsRepository
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.AppTokens
@@ -192,11 +193,7 @@ fun GenZModeScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Gen-Z Mode",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

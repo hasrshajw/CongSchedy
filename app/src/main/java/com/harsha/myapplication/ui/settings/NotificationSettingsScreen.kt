@@ -7,6 +7,7 @@
 package com.harsha.myapplication.ui.settings
 
 import com.harsha.myapplication.ui.components.openAppNotificationSettings
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.notifications.AppPermissions
 import android.Manifest
 import android.content.Intent
@@ -242,11 +243,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Notifications",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

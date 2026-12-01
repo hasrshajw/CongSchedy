@@ -48,6 +48,7 @@ import com.harsha.myapplication.data.HomeLayout
 import com.harsha.myapplication.data.HomeLayoutRepository
 import com.harsha.myapplication.data.HomeStart
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.AppTokens
@@ -99,14 +100,10 @@ fun CustomizeAppScreen(onBack: () -> Unit) {
             StudyTopBar(
                 title = "Customize App",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = {
+                    ExpressiveBackButton(onClick = {
                             feedback.click()
                             onBack()
-                        },
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                        })
                 },
             )
         },

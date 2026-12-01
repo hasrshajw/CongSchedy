@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 
 private val ScreenMargin = AppTokens.ScreenMargin
@@ -100,11 +101,7 @@ fun TermsScreen(
             StudyTopBar(
                 title = "Terms & Conditions",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },

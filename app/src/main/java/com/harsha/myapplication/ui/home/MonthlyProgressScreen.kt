@@ -30,6 +30,7 @@ import com.harsha.myapplication.data.HourEntry
 import com.harsha.myapplication.data.HoursRepository
 import com.harsha.myapplication.data.SetupRepository
 import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.theme.revealOnEnter
@@ -91,11 +92,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                 title = "Monthly progress",
                 subtitle = "${goalHours}h monthly goal",
                 navigationIcon = {
-                    StudyBarIconButton(
-                        onClick = onBack,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                    )
+                    ExpressiveBackButton(onClick = onBack)
                 },
             )
         },
