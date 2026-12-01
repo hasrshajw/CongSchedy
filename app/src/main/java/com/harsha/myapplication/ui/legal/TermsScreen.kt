@@ -4,6 +4,7 @@ package com.harsha.myapplication.ui.legal
 
 import androidx.compose.animation.AnimatedVisibility
 import com.harsha.myapplication.ui.theme.AppShapes
+import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,11 +30,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 
-private val ScreenMargin = 16.dp
-private val SectionGap = 20.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap
 
 private data class TermsSection(
     val id: Int,

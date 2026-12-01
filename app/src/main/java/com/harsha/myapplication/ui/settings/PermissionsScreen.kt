@@ -110,7 +110,7 @@ private val ScreenMargin = AppTokens.ScreenMargin
 private val SectionGap = AppTokens.SectionGap + 4.dp
 private val CardRadius = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
-private val GroupGap = 2.dp
+private val GroupGap = AppTokens.GroupGap
 private const val TOTAL_PERMISSIONS = 3
 
 private val ColorEffects = spring<Color>(dampingRatio = 1f, stiffness = 1600f)

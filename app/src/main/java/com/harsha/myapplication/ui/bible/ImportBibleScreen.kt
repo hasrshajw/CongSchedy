@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import com.harsha.myapplication.ui.theme.pressScale
+import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
@@ -83,17 +84,19 @@ import com.harsha.myapplication.scripture.BibleData
 import com.harsha.myapplication.scripture.JwpubImporter
 import com.harsha.myapplication.scripture.VerseItem
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import kotlinx.coroutines.launch
 
 // ── Design tokens (same family as Home / Notes / Settings / People) ─────────
-private val ScreenMargin = 16.dp
-private val SectionGap = 24.dp
-private val CardRadius = 28.dp          // = Settings GroupOuter
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap
+private val CardRadius = AppTokens.GroupOuter
 private val GroupInner = 4.dp
-private val GroupGap = 2.dp
+private val GroupGap = AppTokens.GroupGap
 
 // The downloadable Bibles (English, Telugu) live in BibleDownloads.catalog. The download and
 // import run there, outside this screen, so they continue when the user leaves it.
@@ -953,7 +956,7 @@ private fun DownloadableBibleRow(
                 // Expressive wavy line: determinate while downloading, indeterminate while importing.
                 val barModifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = AppTokens.ScreenMargin)
                     .padding(bottom = 14.dp)
                 if (determinate) {
                     LinearWavyProgressIndicator(progress = { progress }, modifier = barModifier)

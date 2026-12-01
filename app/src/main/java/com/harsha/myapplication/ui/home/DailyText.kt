@@ -76,11 +76,12 @@ import com.harsha.myapplication.ui.editor.ScriptureBlueDark
 import com.harsha.myapplication.ui.editor.ScriptureRed
 import com.harsha.myapplication.ui.editor.ScriptureRedDark
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val RadiusLarge = 28.dp
+private val RadiusLarge = AppTokens.GroupOuter
 
 /**
  * Daily text screen. Swipe left / right to switch between Reading and your own note for the day; the arrows beside the

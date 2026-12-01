@@ -149,9 +149,9 @@ private val RadiusSmall = AppTokens.PressedCorner       // 18.dp — was 20; ali
 private val DailyCardHeight = 168.dp
 private val SheetFirstGap = 4.dp
 private val HeroCollapseRange = 200.dp
-private val SheetSectionGap = 24.dp
+private val SheetSectionGap = AppTokens.SectionGap
 private val SheetTitleToContent = 10.dp
-private val SheetCardGap = 8.dp
+private val SheetCardGap = AppTokens.ItemGap
 // Last people list loaded for Home, kept for the process so returning to Home shows it instantly
 // (the real reload still runs on every resume).
 private var lastLoadedPeople: List<PersonRecord>? = null
@@ -1082,7 +1082,7 @@ private fun MonthlyProgressPanel(height: Dp, onClick: () -> Unit) {
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = AppTokens.ScreenMargin),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -1436,9 +1436,9 @@ private fun splitVerse(body: String): Pair<String, String> {
 // Daily text: premium download card + download bottom sheet
 // ═══════════════════════════════════════════════════════════════════════════
 
-private val DownloadSheetCardRadius = 28.dp   // same as ImportBibleScreen CardRadius
+private val DownloadSheetCardRadius = AppTokens.GroupOuter
 private val DownloadSheetGroupInner = 4.dp
-private val DownloadSheetGroupGap = 2.dp
+private val DownloadSheetGroupGap = AppTokens.GroupGap
 
 private enum class DailyDownloadPhase { Idle, Downloading, Importing, Failed, Done }
 
@@ -1934,7 +1934,7 @@ private fun DailyDownloadBibleRow(
             ) {
                 val barModifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = AppTokens.ScreenMargin)
                     .padding(bottom = 14.dp)
                 if (determinate) {
                     LinearWavyProgressIndicator(progress = { progress }, modifier = barModifier)

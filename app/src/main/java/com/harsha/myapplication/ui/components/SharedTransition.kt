@@ -25,6 +25,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 
 /**
  * ============================================================================
@@ -283,7 +284,7 @@ private fun roundedOverlayClip(radius: Dp): OverlayClip = object : OverlayClip {
 @Composable
 fun Modifier.appSharedBoundsOrNone(
     key: Any,
-    cornerRadius: Dp = 28.dp,
+    cornerRadius: Dp = AppTokens.GroupOuter,
     boundsTransform: BoundsTransform = ContainerBoundsTransform,
 ): Modifier {
     if (!LocalSharedBoundsEnabled.current) return this

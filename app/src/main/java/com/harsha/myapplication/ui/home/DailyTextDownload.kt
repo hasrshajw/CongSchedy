@@ -67,8 +67,9 @@ import com.harsha.myapplication.data.DailyTextRepository
 import com.harsha.myapplication.scripture.BibleData
 import com.harsha.myapplication.scripture.BibleDownloads
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 
-private val CardRadius = 28.dp
+private val CardRadius = AppTokens.GroupOuter
 
 /**
  * Shown in place of the daily text when the language has not been downloaded yet.

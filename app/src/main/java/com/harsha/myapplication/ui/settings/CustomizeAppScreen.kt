@@ -61,7 +61,7 @@ import kotlin.math.roundToInt
 // ───────────────────────────── Tokens (same family as Settings / Notifications) ─────────────────────────────
 private val CsScreenMargin = AppTokens.ScreenMargin
 private val CsSectionGap = AppTokens.SectionGap
-private val CsGroupGap = 2.dp
+private val CsGroupGap = AppTokens.GroupGap
 private val CsGroupOuter = AppTokens.GroupOuter
 private val CsGroupInner = AppTokens.GroupInner
 private val CsPressedCorner = AppTokens.PressedCorner

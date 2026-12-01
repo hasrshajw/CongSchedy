@@ -1065,7 +1065,7 @@ private fun NotesPill(label: String, count: Int, selected: Boolean, onClick: () 
 
 private val DrawerGroupOuter = AppTokens.GroupOuter
 private val DrawerGroupInner = AppTokens.GroupInner
-private val DrawerGroupGap = 2.dp
+private val DrawerGroupGap = AppTokens.GroupGap
 
 /** Items fade in and slide in from the left one after another while the menu opens. */
 private fun Modifier.drawerReveal(progress: () -> Float, index: Int): Modifier = graphicsLayer {

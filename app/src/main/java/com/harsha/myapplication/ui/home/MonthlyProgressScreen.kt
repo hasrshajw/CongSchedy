@@ -2,6 +2,7 @@ package com.harsha.myapplication.ui.home
 
 import androidx.compose.foundation.Canvas
 import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
+import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,7 @@ import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -81,7 +83,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     Scaffold(
         // Same key as the card on Home, so the card spreads out into this page.
-        modifier = Modifier.appSharedBoundsOrNone(key = "monthly-card", cornerRadius = 28.dp),
+        modifier = Modifier.appSharedBoundsOrNone(key = "monthly-card", cornerRadius = AppTokens.GroupOuter),
         containerColor = colors.background,
         topBar = {
             // Same top bar as Daily Text: title + subtitle line, round back button.

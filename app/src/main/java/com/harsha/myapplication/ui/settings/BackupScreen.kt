@@ -104,9 +104,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 // ── Design tokens (shared rhythm with Settings / About / Import) ─────────────
-private val BkMargin = 16.dp
+private val BkMargin = AppTokens.ScreenMargin
 private val BkSectionGap = AppTokens.SectionGap + 4.dp  // was 28; keep slightly larger section rhythm
-private val BkGroupGap = 2.dp
+private val BkGroupGap = AppTokens.GroupGap
 private val BkOuter = AppTokens.GroupOuter
 private val BkInner = 4.dp
 private val BkPressed = AppTokens.PressedCorner

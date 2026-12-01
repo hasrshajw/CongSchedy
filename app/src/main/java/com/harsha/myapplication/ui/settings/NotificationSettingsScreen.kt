@@ -87,8 +87,8 @@ import java.util.Locale
 
 // ───────────────────────────── Tokens (same family as Settings / Import) ─────────────────────────────
 private val NsScreenMargin = AppTokens.ScreenMargin
-private val NsSectionGap = 24.dp
-private val NsGroupGap = 2.dp
+private val NsSectionGap = AppTokens.SectionGap
+private val NsGroupGap = AppTokens.GroupGap
 private val NsGroupOuter = AppTokens.GroupOuter
 private val NsGroupInner = 4.dp
 private val NsPressedCorner = AppTokens.PressedCorner

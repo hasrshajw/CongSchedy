@@ -206,15 +206,25 @@ import com.harsha.myapplication.ui.editor.richtext.toShown
 import com.harsha.myapplication.ui.editor.richtext.upgradeLegacy
 import com.harsha.myapplication.ui.editor.richtext.usedImageNames
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.MotionTransitions
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.RollingCount
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.ScriptureDetectionMotion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.detectionGlow
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.detectionHalo
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.detectionIconTilt
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.detectionPop
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.detectionShake
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1723,7 +1733,7 @@ fun NoteEditorView(
 
                     // Date | category
                     Row(
-                        modifier = Modifier.revealOnEnter(index = 1).padding(horizontal = 16.dp),
+                        modifier = Modifier.revealOnEnter(index = 1).padding(horizontal = AppTokens.ScreenMargin),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -2023,7 +2033,7 @@ fun NoteEditorView(
                     // Images still being copied in
                     if (importing > 0) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = AppTokens.ScreenMargin),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             repeat(importing) { ImagePlaceholder() }

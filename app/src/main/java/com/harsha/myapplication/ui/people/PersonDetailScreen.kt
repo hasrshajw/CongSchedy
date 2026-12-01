@@ -106,7 +106,7 @@ import java.util.UUID
 private val ScreenMargin = AppTokens.ScreenMargin
 private val CardRadius = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
-private val GroupGap = 2.dp
+private val GroupGap = AppTokens.GroupGap
 
 // ─────────────────────────────────────────────────────────────────────────
 //  PERSON DETAIL SCREEN

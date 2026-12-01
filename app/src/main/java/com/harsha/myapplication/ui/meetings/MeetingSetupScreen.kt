@@ -49,11 +49,12 @@ import com.harsha.myapplication.notifications.MeetingLogic
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import java.util.Locale
 
-private val ScreenMargin = 16.dp
-private val CardRadius = 28.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val CardRadius = AppTokens.GroupOuter
 
 /**
  * One-time meeting setup (opened from the Home prompt): tap a small card to set the midweek day + time and the Sunday time, pick the notes folder.

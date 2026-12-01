@@ -4,6 +4,7 @@
 )
 
 package com.harsha.myapplication.ui.components
+import com.harsha.myapplication.ui.theme.AppTokens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -77,7 +78,7 @@ import com.harsha.myapplication.data.BackupRepository
 import com.harsha.myapplication.data.BackupStatus
 import kotlinx.coroutines.launch
 
-private val SheetRadius = 28.dp
+private val SheetRadius = AppTokens.GroupOuter
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Top-bar backup indicator, shown on every screen (StudyTopBar adds it automatically).

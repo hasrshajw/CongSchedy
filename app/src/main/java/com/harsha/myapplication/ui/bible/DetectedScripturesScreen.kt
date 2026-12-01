@@ -31,7 +31,9 @@ import com.harsha.myapplication.*
 import com.harsha.myapplication.scripture.ScriptureReference
 import com.harsha.myapplication.scripture.localizedKey
 import com.harsha.myapplication.ui.theme.pressScale
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 
 /** Full-screen list of the scriptures found in the note. Tap one to read it. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,7 +103,7 @@ internal fun DetectedScripturesScreen(
                                     role = Role.Button
                                 ) { onOpen(ref) }
                                 .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = AppTokens.ScreenMargin),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(

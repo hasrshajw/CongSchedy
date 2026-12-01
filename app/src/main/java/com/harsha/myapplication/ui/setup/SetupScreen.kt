@@ -13,6 +13,7 @@ package com.harsha.myapplication.ui.setup
 
 import com.harsha.myapplication.ui.components.openAppNotificationSettings
 import com.harsha.myapplication.ui.theme.AppShapes
+import com.harsha.myapplication.ui.theme.AppTokens
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -169,18 +170,31 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.theme.AppearanceRepository
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.isAdaptiveSupported
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.MotionTransitions
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.PaletteColors
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.ThemePalette
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.paletteColorScheme
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.StudyDeepGreen
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.StudyDeepGreenDarkMode
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.StudyEmerald
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.StudyGreenTrack
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.notifications.AppNotifications
 import com.harsha.myapplication.data.SetupRepository
 import com.harsha.myapplication.scripture.BibleData
@@ -389,7 +403,7 @@ private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
             .fillMaxWidth()
             .statusBarsPadding()
             .height(64.dp)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = AppTokens.ScreenMargin)
             .graphicsLayer { alpha = barAlpha }
     ) {
         AnimatedVisibility(

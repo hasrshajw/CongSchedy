@@ -66,6 +66,7 @@ import com.harsha.myapplication.data.NotesRepository
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
+import com.harsha.myapplication.ui.theme.AppTokens
 import kotlinx.coroutines.launch
 
 private const val YEAR = "2027"
@@ -364,10 +365,10 @@ private fun ProgramPage(program: AssemblyProgram, onBack: () -> Unit, onTalkClic
                             Spacer(Modifier.size(12.dp))
                             Text(section.label, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                         }
-                        Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(AppTokens.GroupOuter), color = colors.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                             Column {
                                 section.rows.forEachIndexed { i, row ->
-                                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
+                                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = AppTokens.ScreenMargin), color = colors.outlineVariant.copy(alpha = 0.5f))
                                     ProgramRowView(row = row, hasNote = program.noteTitle(row) in withNote, onClick = { onTalkClick(program.noteTitle(row)) })
                                 }
                             }

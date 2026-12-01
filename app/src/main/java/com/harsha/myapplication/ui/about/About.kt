@@ -113,7 +113,7 @@ private val ScreenMargin = AppTokens.ScreenMargin
 private val SectionGap = AppTokens.SectionGap + 4.dp
 private val CardRadius = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
-private val GroupGap = 2.dp
+private val GroupGap = AppTokens.GroupGap
 
 // Critically damped spring for colour fades (same numbers as Motion.effectsDefault, typed for Color).
 private val ColorEffects = spring<Color>(dampingRatio = 1f, stiffness = 1600f)

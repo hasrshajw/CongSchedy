@@ -41,7 +41,7 @@ import com.harsha.myapplication.widgets.QuickNotesWidgetProvider
 // Tokens aligned with Settings / NotificationSettings / ImportBible
 private val ScreenMargin = AppTokens.ScreenMargin
 private val SectionGap = AppTokens.SectionGap
-private val GroupGap = 2.dp
+private val GroupGap = AppTokens.GroupGap
 private val GroupOuter = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
 private val PressedCorner = AppTokens.PressedCorner
