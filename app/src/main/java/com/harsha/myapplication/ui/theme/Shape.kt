@@ -4,27 +4,41 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Expressive shape scale: rounder than M3 baseline, with the extra "Increased" steps
-// that new components (button groups, FABs, toolbars, sheets) read from.
-//
-// For app-level card / grouped-list corners that morph on press, prefer the
-// named tokens in AppTokens (GroupOuter = 28.dp, PressedCorner = 18.dp, etc.)
-// so Settings, People, Notes and Home stay identical.
+/**
+ * Single numeric scale for Material 3 Expressive shapes.
+ * [AppShapes] and [AppTokens] both read from here so layout radii and theme shapes never drift.
+ */
+object ShapeScale {
+    val extraSmall: Dp = 6.dp
+    val small: Dp = 10.dp
+    val medium: Dp = 16.dp
+    val large: Dp = 24.dp
+    /** Card / grouped-list outer corner — also [AppTokens.GroupOuter]. */
+    val largeIncreased: Dp = 28.dp
+    /** Profile / hero — also [AppTokens.ProfileCorner]. */
+    val extraLarge: Dp = 32.dp
+    val extraLargeIncreased: Dp = 40.dp
+    val extraExtraLarge: Dp = 48.dp
+}
+
+// Expressive shape scale installed on MaterialExpressiveTheme.
+// For app-level card / grouped-list corners that morph on press, also see AppTokens
+// (GroupOuter / PressedCorner), which are derived from this same scale.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    largeIncreased = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp),
-    extraLargeIncreased = RoundedCornerShape(40.dp),
-    extraExtraLarge = RoundedCornerShape(48.dp),
+    extraSmall = RoundedCornerShape(ShapeScale.extraSmall),
+    small = RoundedCornerShape(ShapeScale.small),
+    medium = RoundedCornerShape(ShapeScale.medium),
+    large = RoundedCornerShape(ShapeScale.large),
+    largeIncreased = RoundedCornerShape(ShapeScale.largeIncreased),
+    extraLarge = RoundedCornerShape(ShapeScale.extraLarge),
+    extraLargeIncreased = RoundedCornerShape(ShapeScale.extraLargeIncreased),
+    extraExtraLarge = RoundedCornerShape(ShapeScale.extraExtraLarge),
 )
-// Non-composable accessors for the expressive "Increased" steps, so call sites outside composition
-// (and without opting in individually) can use the theme scale instead of hard-coded corner radii.
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val ShapeLargeIncreased: CornerBasedShape = AppShapes.largeIncreased
 
