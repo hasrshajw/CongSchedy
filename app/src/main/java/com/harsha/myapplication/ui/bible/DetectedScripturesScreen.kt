@@ -35,7 +35,6 @@ import com.harsha.myapplication.scripture.localizedKey
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
-import com.harsha.myapplication.ui.theme.AppTokens
 
 /** Full-screen list of the scriptures found in the note. Tap one to read it. */
 @OptIn(ExperimentalMaterial3Api::class)

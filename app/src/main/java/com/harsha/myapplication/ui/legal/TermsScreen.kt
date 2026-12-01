@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.theme.revealOnEnter
-import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar

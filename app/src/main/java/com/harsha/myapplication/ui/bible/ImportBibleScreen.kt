@@ -84,9 +84,7 @@ import com.harsha.myapplication.scripture.BibleData
 import com.harsha.myapplication.scripture.JwpubImporter
 import com.harsha.myapplication.scripture.VerseItem
 import com.harsha.myapplication.ui.theme.Motion
-import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.revealOnEnter
-import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.AppEmptyState
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
