@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -184,7 +183,8 @@ fun StudyBarIconButton(
 ) {
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier.size(IconButtonDefaults.smallContainerSize()),
+        // Default size on purpose: 40dp container in a 48dp touch target (see ExpressiveBackButton).
+        modifier = modifier,
         enabled = enabled,
         shapes = IconButtonDefaults.shapes(),
     ) {
