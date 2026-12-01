@@ -74,6 +74,11 @@ import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
+import com.harsha.myapplication.ui.components.ExpressiveGroupedList
+import com.harsha.myapplication.ui.components.ExpressiveIconWell
+import com.harsha.myapplication.ui.components.ExpressiveSectionHeader
+import com.harsha.myapplication.ui.components.GroupPos as SharedGroupPos
+import com.harsha.myapplication.ui.components.rememberGroupShape as sharedRememberGroupShape
 
 // ───────────────────────────── Expressive spacing & shape tokens (AppTokens) ─────────────────────────────
 private val ScreenMargin = AppTokens.ScreenMargin
@@ -258,7 +263,7 @@ private data class RowItem(
 )
 
 /** Where a row sits in its group: decides which corners are large. */
-private data class GroupPos(val first: Boolean, val last: Boolean)
+private typealias GroupPos = SharedGroupPos
 
 // ───────────────────────────── Components ─────────────────────────────
 
@@ -581,12 +586,7 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
 
 @Composable
 private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMediumEmphasized,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 8.dp)
-    )
+    ExpressiveSectionHeader(text)
 }
 
 @Composable
@@ -595,30 +595,13 @@ private fun <T> GroupedList(
     modifier: Modifier = Modifier,
     row: @Composable (item: T, pos: GroupPos) -> Unit
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(GroupGap)
-    ) {
-        items.forEachIndexed { index, item ->
-            row(item, GroupPos(first = index == 0, last = index == items.size - 1))
-        }
-    }
+    ExpressiveGroupedList(items = items, modifier = modifier, row = row)
 }
 
 /** Group shape whose corners spring to [PressedCorner] while the row is pressed. */
 @Composable
-private fun rememberGroupShape(pos: GroupPos, pressed: Boolean): Shape {
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val top by animateDpAsState(
-        if (pressed) PressedCorner else if (pos.first) GroupOuter else GroupInner,
-        spec, label = "groupTopCorner"
-    )
-    val bottom by animateDpAsState(
-        if (pressed) PressedCorner else if (pos.last) GroupOuter else GroupInner,
-        spec, label = "groupBottomCorner"
-    )
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
+private fun rememberGroupShape(pos: GroupPos, pressed: Boolean): Shape =
+    sharedRememberGroupShape(pos, pressed)
 
 /**
  * Expressive settings row: a [ListItem] in a [Surface] whose corners morph and which scales on press,
@@ -693,20 +676,11 @@ private fun SettingsListItem(
                         periodMillis = 30_000,
                     )
                 } else {
-                    Surface(
-                        shape = MaterialShapes.Cookie6Sided.toShape(),
-                        color = tileColor,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                leadingIcon,
-                                contentDescription = null,
-                                tint = tileContent,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
+                    ExpressiveIconWell(
+                        icon = leadingIcon,
+                        containerColor = tileColor,
+                        contentColor = tileContent,
+                    )
                 }
             },
             trailingContent = {
