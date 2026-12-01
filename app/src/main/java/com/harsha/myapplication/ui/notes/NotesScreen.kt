@@ -87,6 +87,7 @@ import com.harsha.myapplication.data.DEFAULT_CATEGORY
 import com.harsha.myapplication.data.FolderRepository
 import com.harsha.myapplication.data.NotesRepository
 import com.harsha.myapplication.data.NoteItem
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
@@ -520,7 +521,7 @@ fun NotesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
+                                .padding(horizontal = AppTokens.ScreenMargin)
                                 .revealOnEnter(index = 0, playOnceKey = "notes-search"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -577,7 +578,7 @@ fun NotesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp)
+                                .padding(start = AppTokens.ScreenMargin)
                                 .revealOnEnter(index = 1, playOnceKey = "notes-actions"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -605,7 +606,7 @@ fun NotesScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .horizontalScroll(pillScroll)
-                                    .padding(end = 16.dp),   // last pill stops 16dp from the edge, but scrolls right up to it
+                                    .padding(end = AppTokens.ScreenMargin),   // last pill stops 16dp from the edge, but scrolls right up to it
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 pillEntries.forEach { entry ->
@@ -635,7 +636,7 @@ fun NotesScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
+                                .padding(horizontal = AppTokens.ScreenMargin)
                                 .weight(1f),
                             label = "notesEmptyState"
                         ) { isEmpty ->
@@ -832,9 +833,10 @@ fun NotesScreen(
     }
 }
 
-private val NoteCardCornerRest = 28.dp
-private val NoteCardCornerPressed = 18.dp
-private val NoteCardPadding = 16.dp
+private val NoteCardCornerRest = AppTokens.GroupOuter
+private val NoteCardCornerPressed = AppTokens.PressedCorner
+// Notes cards use slightly larger padding than People (content-heavy); still from shared source.
+private val NoteCardPadding = AppTokens.CardPadding + 4.dp
 
 private class NotesPillEntry(val key: String, val label: String, val count: Int, val folder: NotesFolder?)
 
@@ -1081,8 +1083,8 @@ private fun NotesPill(label: String, count: Int, selected: Boolean, onClick: () 
 //  Push-drawer menu — M3 grouped lists (same pattern as the Settings screen)
 // ============================================================================
 
-private val DrawerGroupOuter = 28.dp
-private val DrawerGroupInner = 4.dp
+private val DrawerGroupOuter = AppTokens.GroupOuter
+private val DrawerGroupInner = AppTokens.GroupInner
 private val DrawerGroupGap = 2.dp
 
 /** Items fade in and slide in from the left one after another while the menu opens. */
@@ -1142,7 +1144,7 @@ private fun NotesDrawerPanel(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = AppTokens.ScreenMargin)
     ) {
         // Title
         Text(
