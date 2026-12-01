@@ -344,9 +344,13 @@ private fun FilterPill(
         motion.fastSpatialSpec(),
         label = "pillCorner",
     )
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
+        interactionSource = interaction,
+        modifier = Modifier
+            .height(40.dp)
+            .pressScale(interaction, pressedScale = 0.96f),
         shape = RoundedCornerShape(corner),
         color = container,
         contentColor = content,
@@ -426,7 +430,9 @@ internal fun PersonCard(
 
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(interaction, pressedScale = 0.98f),
         shape = RoundedCornerShape(corner),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
         border = border,

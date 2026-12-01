@@ -853,7 +853,9 @@ private fun NoteCard(
 
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(interaction, pressedScale = 0.98f),
         shape = RoundedCornerShape(corner),
         colors = CardDefaults.cardColors(containerColor = container),
         border = BorderStroke(1.dp, edge),
@@ -1024,9 +1026,13 @@ private fun NotesPill(label: String, count: Int, selected: Boolean, onClick: () 
         motion.fastSpatialSpec(),
         label = "notesPillCorner",
     )
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
+        interactionSource = interaction,
+        modifier = Modifier
+            .height(40.dp)
+            .pressScale(interaction, pressedScale = 0.96f),
         shape = RoundedCornerShape(corner),
         color = container,
         contentColor = content,
@@ -1301,11 +1307,15 @@ private fun DrawerRow(
     val content = if (selected) selectedContent else colors.onSurface
     val trailing = if (selected) selectedContent else colors.onSurfaceVariant
 
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         shape = shape,
         color = container,
-        modifier = Modifier.fillMaxWidth()
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction, pressedScale = 0.98f),
     ) {
         ListItem(
             headlineContent = {

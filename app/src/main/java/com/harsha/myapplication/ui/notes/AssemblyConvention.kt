@@ -67,6 +67,8 @@ import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
+import com.harsha.myapplication.ui.theme.pressScale
+import com.harsha.myapplication.ui.theme.pressScaleClickable
 import com.harsha.myapplication.ui.theme.AppTokens
 import kotlinx.coroutines.launch
 
@@ -390,7 +392,7 @@ private fun ProgramRowView(row: ProgramRow, hasNote: Boolean, onClick: () -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (tappable) Modifier.clickable { feedback.click(); onClick() } else Modifier)
+            .then(if (tappable) Modifier.pressScaleClickable(pressedScale = 0.98f) { feedback.click(); onClick() } else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

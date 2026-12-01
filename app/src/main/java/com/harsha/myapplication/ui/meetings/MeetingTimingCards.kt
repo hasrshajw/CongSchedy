@@ -293,12 +293,14 @@ private val MidweekDays = listOf(
 @Composable
 private fun DayChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = if (selected) colors.primary else colors.surfaceContainerHighest,
         contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-        modifier = modifier,
+        interactionSource = interaction,
+        modifier = modifier.pressScale(interaction, pressedScale = 0.96f),
     ) {
         Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
             Text(label, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1)

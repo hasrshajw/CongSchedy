@@ -3,6 +3,7 @@
 package com.harsha.myapplication.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.harsha.myapplication.ui.theme.AppTokens
+import com.harsha.myapplication.ui.theme.pressScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Groups
@@ -78,9 +80,12 @@ private fun MeetingProblemStyleCard(
         }
     }
     val shape = RoundedCornerShape(AppTokens.GroupOuter)
-    val m = modifier.fillMaxWidth()
+    val interaction = remember { MutableInteractionSource() }
+    val m = modifier
+        .fillMaxWidth()
+        .then(if (onClick != null) Modifier.pressScale(interaction, pressedScale = 0.98f) else Modifier)
     if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, modifier = m, content = body)
+        Surface(onClick = onClick, shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, interactionSource = interaction, modifier = m, content = body)
     } else {
         Surface(shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, modifier = m, content = body)
     }

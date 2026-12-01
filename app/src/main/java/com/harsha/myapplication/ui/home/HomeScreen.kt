@@ -802,7 +802,9 @@ private fun ActionChip(
     )
     Surface(
         onClick = onClick,
-        modifier = modifier.height(56.dp),
+        modifier = modifier
+            .height(56.dp)
+            .pressScale(src, pressedScale = 0.96f),
         shape = RoundedCornerShape(corner),
         color = container,
         contentColor = content,

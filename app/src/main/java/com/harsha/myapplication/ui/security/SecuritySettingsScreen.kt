@@ -4,6 +4,7 @@ package com.harsha.myapplication.ui.security
 
 import androidx.compose.animation.AnimatedContent
 import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
+import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -16,6 +17,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -268,7 +270,14 @@ private fun SecRow(
         topStart = if (first) 28.dp else 4.dp, topEnd = if (first) 28.dp else 4.dp,
         bottomStart = if (last) 28.dp else 4.dp, bottomEnd = if (last) 28.dp else 4.dp,
     )
-    Surface(onClick = onClick, shape = shape, color = colors.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = colors.surfaceContainerLow,
+        interactionSource = interaction,
+        modifier = Modifier.fillMaxWidth().pressScale(interaction, pressedScale = 0.98f),
+    ) {
         ListItem(
             headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
             supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodyMedium) },
