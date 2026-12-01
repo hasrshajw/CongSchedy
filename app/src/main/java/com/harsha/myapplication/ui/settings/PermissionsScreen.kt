@@ -100,15 +100,16 @@ import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.openAppNotificationSettings
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 
 // ── Design tokens ──────────────────────────────────────────────────────────
-private val ScreenMargin = 16.dp
-private val SectionGap = 28.dp
-private val CardRadius = 28.dp
-private val GroupInner = 4.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap + 4.dp
+private val CardRadius = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
 private val GroupGap = 2.dp
 private const val TOTAL_PERMISSIONS = 3
 
