@@ -2,6 +2,9 @@ package com.harsha.myapplication.ui.bible
 
 import androidx.compose.animation.AnimatedContent
 import com.harsha.myapplication.ui.components.BackupStatusAction
+import com.harsha.myapplication.ui.components.ExpressiveBackButton
+import com.harsha.myapplication.ui.components.StudyBarIconButton
+import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.AppShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -313,7 +316,7 @@ fun BookBrowserDialog(
                                         Level.Books -> if (onVersePicked != null) "Add scripture" else "Books of the Bible"
                                         Level.Picker -> selectedBook?.fullName.orEmpty()
                                     },
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleLargeEmphasized,
                                     fontFamily = Lexend,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -321,16 +324,16 @@ fun BookBrowserDialog(
                             },
                             navigationIcon = {
                                 if (level == Level.Picker) {
-                                    IconButton(onClick = { goBack() }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to books")
-                                    }
+                                    ExpressiveBackButton(onClick = { goBack() }, contentDescription = "Back to books")
                                 }
                             },
                             actions = {
                                 BackupStatusAction()
-                                IconButton(onClick = { requestClose() }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(Icons.Default.Close, contentDescription = "Close")
-                                }
+                                StudyBarIconButton(
+                                    onClick = { requestClose() },
+                                    icon = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                )
                             },
                             windowInsets = WindowInsets(0, 0, 0, 0),
                             colors = TopAppBarDefaults.topAppBarColors(
@@ -838,7 +841,7 @@ fun BibleReaderScreen() {
                                 Level.Books -> "Bible"
                                 Level.Picker -> selectedBook?.fullName.orEmpty()
                             },
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                             fontFamily = Lexend,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -846,9 +849,7 @@ fun BibleReaderScreen() {
                     },
                     navigationIcon = {
                         if (level == Level.Picker) {
-                            IconButton(onClick = { level = Level.Books }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to books")
-                            }
+                            ExpressiveBackButton(onClick = { level = Level.Books }, contentDescription = "Back to books")
                         }
                     },
                     actions = { BackupStatusAction() },
