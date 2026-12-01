@@ -133,10 +133,8 @@ import com.harsha.myapplication.ui.bible.DetectedScripturesScreen
 import com.harsha.myapplication.ui.bible.ScriptureBottomSheet
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
-import com.harsha.myapplication.ui.editor.ScriptureBlue
-import com.harsha.myapplication.ui.editor.ScriptureBlueDark
-import com.harsha.myapplication.ui.editor.ScriptureRed
-import com.harsha.myapplication.ui.editor.ScriptureRedDark
+import com.harsha.myapplication.ui.editor.scriptureInvalidColor
+import com.harsha.myapplication.ui.editor.scriptureLinkColor
 import com.harsha.myapplication.ui.editor.components.AlignPanel
 import com.harsha.myapplication.ui.editor.components.BarToggle
 import com.harsha.myapplication.ui.editor.components.FindBar
@@ -1299,8 +1297,8 @@ fun NoteEditorView(
     }
     val sideGapPx = with(density) { 12.dp.toPx() }
     val minTextPx = with(density) { 96.dp.toPx() }
-    val scriptureColor = if (darkSurface) ScriptureBlueDark else ScriptureBlue
-    val invalidScriptureColor = if (darkSurface) ScriptureRedDark else ScriptureRed
+    val scriptureColor = scriptureLinkColor()
+    val invalidScriptureColor = scriptureInvalidColor()
     val allScriptureSpans = remember(scriptureSpans, invalidScriptureSpans) {
         scriptureSpans + invalidScriptureSpans
     }
