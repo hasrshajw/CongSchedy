@@ -137,6 +137,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harsha.myapplication.LocalSetBottomBarHidden
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.data.DAY_MS
@@ -335,7 +336,7 @@ fun PersonEditScreen(
                 .verticalScroll(rememberScrollState())
                 // Tap on any empty area: un-highlight the field and hide the keyboard.
                 .pointerInput(Unit) { detectTapGestures(onTap = { clearFocus() }) }
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = AppTokens.ScreenMargin)
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
