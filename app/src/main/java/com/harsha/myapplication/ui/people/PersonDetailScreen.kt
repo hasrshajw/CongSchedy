@@ -8,6 +8,7 @@ package com.harsha.myapplication.ui.people
 
 import com.harsha.myapplication.telemetry.CrashReporter
 import com.harsha.myapplication.ui.theme.AppShapes
+import com.harsha.myapplication.ui.theme.AppTokens
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -102,9 +103,9 @@ import java.util.UUID
 // ─────────────────────────────────────────────────────────────────────────
 //  DESIGN TOKENS
 // ─────────────────────────────────────────────────────────────────────────
-private val ScreenMargin = 16.dp
-private val CardRadius = 28.dp
-private val GroupInner = 4.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val CardRadius = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
 private val GroupGap = 2.dp
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -622,7 +623,7 @@ private fun ActionTile(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val corner by animateDpAsState(
-        if (pressed) 14.dp else 28.dp,
+        if (pressed) 14.dp else AppTokens.GroupOuter,
         MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "tileCorner",
     )
@@ -640,7 +641,7 @@ private fun ActionTile(
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = AppTokens.ScreenMargin),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -676,7 +677,7 @@ private fun InfoIconButton(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val corner by animateDpAsState(
-        if (pressed) 14.dp else 28.dp,
+        if (pressed) 14.dp else AppTokens.GroupOuter,
         MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "infoCorner",
     )
