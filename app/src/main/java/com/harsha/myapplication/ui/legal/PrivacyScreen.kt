@@ -108,7 +108,7 @@ fun PrivacyScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenMargin)
-                .padding(bottom = 32.dp)
+                .padding(top = 8.dp, bottom = 32.dp)
         ) {
             // ── Privacy Hero Card ──
             Card(

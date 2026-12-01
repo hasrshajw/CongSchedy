@@ -217,8 +217,9 @@ fun BackupStatusButton(
     FilledTonalIconButton(
         onClick = onClick,
         enabled = status == BackupStatus.Synced || status == BackupStatus.Failed,
+        // No extra horizontal padding: the top bar already insets its actions by 4dp, so the
+        // button's edge sits 8dp from the screen edge, mirroring the back button on the left.
         modifier = modifier
-            .padding(horizontal = 4.dp)
             .drawBehind {
                 val p = ring.value
                 if (p > 0f) {

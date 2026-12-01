@@ -153,7 +153,7 @@ fun SettingsScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenMargin)
-                .padding(bottom = 32.dp)
+                .padding(top = 8.dp, bottom = 32.dp)
         ) {
             // ── Profile: compact + quiet (neutral surface) ──
             ProfileSignInCard(

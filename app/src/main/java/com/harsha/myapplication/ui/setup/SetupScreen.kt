@@ -390,7 +390,8 @@ private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
             .fillMaxWidth()
             .statusBarsPadding()
             .height(64.dp)
-            .padding(horizontal = AppTokens.ScreenMargin)
+            // 4dp like TopAppBar, so the back button sits exactly where it does on every other screen.
+            .padding(horizontal = 4.dp)
             .graphicsLayer { alpha = barAlpha }
     ) {
         AnimatedVisibility(

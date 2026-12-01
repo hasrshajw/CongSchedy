@@ -184,7 +184,7 @@ private fun SecurityHome(
     ) { inner ->
         Column(
             Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = AppTokens.ScreenMargin)
-                .padding(bottom = 32.dp).animateContentSize(),
+                .padding(top = 8.dp, bottom = 32.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             SecRow(

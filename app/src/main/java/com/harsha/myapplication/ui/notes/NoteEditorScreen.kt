@@ -1607,7 +1607,9 @@ fun NoteEditorView(
                         )
                         moreMenu()
                     }
-                    Spacer(Modifier.width(8.dp))
+                    // Icon buttons end 8dp from the edge (bar 4dp + button 4dp), like every other bar;
+                    // the Done split button is a wide button, so it gets the 16dp screen margin.
+                    if (editing) Spacer(Modifier.width(12.dp))
                 }
                 if (embedded) {
                     Row(
