@@ -77,7 +77,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.myapplication.*
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
 import com.harsha.myapplication.ui.theme.AppearanceRepository
+import com.harsha.myapplication.ui.theme.AppShapes
 import com.harsha.myapplication.ui.theme.AppTokens
+import com.harsha.myapplication.ui.theme.ThemeShapes
 import com.harsha.myapplication.ui.theme.Motion
 import com.harsha.myapplication.ui.theme.StudyDeepGreen
 import com.harsha.myapplication.ui.theme.StudyDeepGreenDarkMode
@@ -850,7 +852,7 @@ private fun MonthlyGoalCard(
     goalHours: Int,
     daysLeft: Int,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(RadiusLarge),
+    shape: Shape = AppShapes.largeIncreased,
 ) {
     val card = rememberHomeCardColors()
     val progress = (completedMinutes / 60f / goalHours).coerceIn(0f, 1f)
@@ -1058,7 +1060,7 @@ private fun MonthlyProgressPanel(height: Dp, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(height)
             .pressScale(pressSrc, pressedScale = 0.97f)      // scales everything drawn below
-            .clip(RoundedCornerShape(RadiusLarge))
+            .clip(ThemeShapes.largeIncreased)
             .background(panelColor)
             .clickable(
                 interactionSource = pressSrc,
@@ -1074,7 +1076,7 @@ private fun MonthlyProgressPanel(height: Dp, onClick: () -> Unit) {
             goalHours = goalHours,
             daysLeft = daysLeft,
             modifier = Modifier.height(MonthlyCardHeight),
-            shape = RoundedCornerShape(RadiusLarge),
+            shape = ThemeShapes.largeIncreased,
         )
         Box(
             Modifier
@@ -1111,7 +1113,7 @@ private fun PinnedCard(
             .fillMaxWidth()
             .height(height)
             .pressScale(pressSrc, pressedScale = 0.97f)      // same fix: scale the whole card
-            .clip(RoundedCornerShape(RadiusLarge))
+            .clip(ThemeShapes.largeIncreased)
             .background(colors.surfaceContainerHigh)
             .clickable(
                 interactionSource = pressSrc,
@@ -1476,7 +1478,7 @@ private fun DailyTextPremiumDownloadCard(
             .fillMaxWidth()
             .height(height)
             .pressScale(pressSrc, pressedScale = 0.97f),
-        shape = RoundedCornerShape(RadiusLarge),
+        shape = ThemeShapes.largeIncreased,
         color = card.container,
         contentColor = card.onContainer,
         onClick = onDownloadClick,
