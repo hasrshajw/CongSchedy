@@ -79,18 +79,19 @@ import com.harsha.myapplication.notifications.ReminderScheduler
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import java.util.Calendar
 import java.util.Locale
 
 // ───────────────────────────── Tokens (same family as Settings / Import) ─────────────────────────────
-private val NsScreenMargin = 16.dp
+private val NsScreenMargin = AppTokens.ScreenMargin
 private val NsSectionGap = 24.dp
 private val NsGroupGap = 2.dp
-private val NsGroupOuter = 28.dp
+private val NsGroupOuter = AppTokens.GroupOuter
 private val NsGroupInner = 4.dp
-private val NsPressedCorner = 20.dp
+private val NsPressedCorner = AppTokens.PressedCorner
 private val NsMasterCorner = 32.dp
 
 private const val MAX_LEAD_MINUTES = 7 * 24 * 60
@@ -838,7 +839,7 @@ private fun ReminderCard(
                         .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(AppTokens.PressedCorner),
                         color = colors.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
