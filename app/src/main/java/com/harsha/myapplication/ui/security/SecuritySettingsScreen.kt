@@ -4,6 +4,7 @@ package com.harsha.myapplication.ui.security
 
 import androidx.compose.animation.AnimatedContent
 import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
+import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -179,7 +180,7 @@ private fun SecurityHome(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { inner ->
         Column(
-            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = AppTokens.ScreenMargin)
                 .padding(bottom = 32.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
