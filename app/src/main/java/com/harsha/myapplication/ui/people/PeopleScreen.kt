@@ -47,6 +47,8 @@ import com.harsha.myapplication.data.dateFormat
 import com.harsha.myapplication.data.timeFormat
 import com.harsha.myapplication.ui.components.AppSearchField
 import com.harsha.myapplication.ui.components.SortMenuButton
+import com.harsha.myapplication.ui.components.AppEmptyState
+import com.harsha.myapplication.ui.components.ExpressiveIconWell
 import com.harsha.myapplication.ui.components.StudyTopBar
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -437,21 +439,14 @@ internal fun PersonCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Leading icon well: Expressive cookie shape
-            Surface(
-                shape = MaterialShapes.Cookie6Sided.toShape(),
-                color = kind.accent.copy(alpha = 0.12f),
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        kind.icon,
-                        contentDescription = null,
-                        tint = kind.accent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
+            // Leading icon well: shared expressive cookie
+            ExpressiveIconWell(
+                icon = kind.icon,
+                size = 48.dp,
+                iconSize = 22.dp,
+                containerColor = kind.accent.copy(alpha = 0.12f),
+                contentColor = kind.accent,
+            )
 
             // Text block
             Column(
@@ -557,37 +552,12 @@ private fun DueText(record: PersonRecord, due: DueState, date: Date?) {
 
 @Composable
 private fun EmptyState(hasQuery: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            shape = MaterialShapes.Cookie9Sided.toShape(),
-            color = colors.primaryContainer,
-            modifier = Modifier.size(96.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Person,
-                    contentDescription = null,
-                    tint = colors.onPrimaryContainer,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            if (hasQuery) "No matches found" else "No records yet",
-            style = typography.titleMediumEmphasized,
-            color = colors.onSurface
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (hasQuery) "Try a different name or mobile number."
-            else "Tap Add person to create your first record.",
-            style = typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
-    }
+    AppEmptyState(
+        title = if (hasQuery) "No matches found" else "No records yet",
+        supporting = if (hasQuery) "Try a different name or mobile number."
+        else "Tap Add person to create your first record.",
+        icon = Icons.Default.Person,
+    )
 }
 
 // ─────────────────────────────────────────────────────────────────────────
