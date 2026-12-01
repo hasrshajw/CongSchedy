@@ -92,6 +92,7 @@ import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.launchSafely
 import com.harsha.myapplication.ui.components.startDriveSignIn
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.RollingCount
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.revealOnEnter
@@ -104,12 +105,12 @@ import kotlin.math.sin
 
 // ── Design tokens (shared rhythm with Settings / About / Import) ─────────────
 private val BkMargin = 16.dp
-private val BkSectionGap = 28.dp
+private val BkSectionGap = AppTokens.SectionGap + 4.dp  // was 28; keep slightly larger section rhythm
 private val BkGroupGap = 2.dp
-private val BkOuter = 28.dp
+private val BkOuter = AppTokens.GroupOuter
 private val BkInner = 4.dp
-private val BkPressed = 20.dp
-private val BkHeroCorner = 28.dp
+private val BkPressed = AppTokens.PressedCorner
+private val BkHeroCorner = AppTokens.GroupOuter
 
 /** A confirmation the user must accept before anything destructive happens. */
 private data class BkConfirm(
@@ -1055,7 +1056,7 @@ private fun BkIconAction(icon: ImageVector, contentDescription: String, onClick:
         if (pressed) colors.onErrorContainer else colors.onSurfaceVariant,
         motion.fastEffectsSpec(), label = "actionTint",
     )
-    val corner by animateDpAsState(if (pressed) 12.dp else 20.dp, motion.fastSpatialSpec(), label = "actionCorner")
+    val corner by animateDpAsState(if (pressed) 12.dp else AppTokens.PressedCorner, motion.fastSpatialSpec(), label = "actionCorner")
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
