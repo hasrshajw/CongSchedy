@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import com.harsha.myapplication.widgets.AddVisitWidgetProvider
@@ -38,12 +39,12 @@ import com.harsha.myapplication.widgets.DailyTextWidgetProvider
 import com.harsha.myapplication.widgets.QuickNotesWidgetProvider
 
 // Tokens aligned with Settings / NotificationSettings / ImportBible
-private val ScreenMargin = 16.dp
-private val SectionGap = 24.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap
 private val GroupGap = 2.dp
-private val GroupOuter = 28.dp
-private val GroupInner = 4.dp
-private val PressedCorner = 20.dp
+private val GroupOuter = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
+private val PressedCorner = AppTokens.PressedCorner
 
 private data class WidgetItem(
     val icon: ImageVector,
