@@ -4,6 +4,7 @@ package com.harsha.myapplication.ui.settings
 
 import android.content.res.Configuration
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
 import com.harsha.myapplication.ui.theme.AppShapes
 import android.os.Build
@@ -85,12 +86,12 @@ import com.harsha.myapplication.ui.components.StudyTopBar
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.delay
 
-private val ScreenMargin = 16.dp
-private val SectionGap = 24.dp
+private val ScreenMargin = AppTokens.ScreenMargin
+private val SectionGap = AppTokens.SectionGap
 private val GroupGap = 2.dp
-private val GroupOuter = 28.dp
-private val GroupInner = 4.dp
-private val PressedCorner = 20.dp
+private val GroupOuter = AppTokens.GroupOuter
+private val GroupInner = AppTokens.GroupInner
+private val PressedCorner = AppTokens.PressedCorner
 
 @Composable
 fun AppearanceSettingsScreen(
@@ -468,7 +469,7 @@ private fun MorePalettesRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = AppTokens.ScreenMargin),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
