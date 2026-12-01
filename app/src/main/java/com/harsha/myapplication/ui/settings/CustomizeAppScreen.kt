@@ -50,6 +50,7 @@ import com.harsha.myapplication.data.HomeStart
 import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.theme.Motion
+import com.harsha.myapplication.ui.theme.AppTokens
 import com.harsha.myapplication.ui.theme.pressScale as themePressScale
 import com.harsha.myapplication.ui.theme.rememberAppFeedback
 import com.harsha.myapplication.ui.theme.revealOnEnter
@@ -58,12 +59,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // ───────────────────────────── Tokens (same family as Settings / Notifications) ─────────────────────────────
-private val CsScreenMargin = 16.dp
-private val CsSectionGap = 24.dp
+private val CsScreenMargin = AppTokens.ScreenMargin
+private val CsSectionGap = AppTokens.SectionGap
 private val CsGroupGap = 2.dp
-private val CsGroupOuter = 28.dp
-private val CsGroupInner = 4.dp
-private val CsPressedCorner = 20.dp
+private val CsGroupOuter = AppTokens.GroupOuter
+private val CsGroupInner = AppTokens.GroupInner
+private val CsPressedCorner = AppTokens.PressedCorner
 
 /** Every reorderable row has this exact height, so slots can be computed without measuring. */
 private val CsRowHeight = 76.dp
