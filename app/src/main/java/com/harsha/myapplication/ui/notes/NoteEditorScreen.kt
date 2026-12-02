@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Highlight
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -1032,6 +1033,47 @@ fun NoteEditorView(
         Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
     }
 
+    // ---- Save as PDF: the user picks where to store it (no storage permission needed) ----
+    var exportingPdf by remember { mutableStateOf(false) }
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        // Snapshot now: the editor state may change while the file is being written.
+        val pdfTitle = if (fixedTitle == null) title.trim() else ""
+        val pdfDate = dateText
+        val pdfText = bodyValue.text
+        val pdfSpans = spans
+        val pdfAligns = lineAligns
+        val pdfImages = images
+        exportingPdf = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        NotePdfExporter.write(out, pdfTitle, pdfDate, pdfText, pdfSpans, pdfAligns, pdfImages)
+                    } ?: false
+                } catch (e: Throwable) {
+                    CrashReporter.record("NoteEditorScreen", e)
+                    false
+                }
+            }
+            exportingPdf = false
+            Toast.makeText(
+                context,
+                if (ok) "Saved as PDF" else "Couldn't create the PDF",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun saveAsPdf() {
+        if (exportingPdf) return
+        val base = (if (fixedTitle == null) title.trim() else "").ifBlank { "Note" }
+            .replace(Regex("[^\\p{L}\\p{N} ._-]+"), " ").replace(Regex(" +"), " ").trim().take(60).ifBlank { "Note" }
+        CrashReporter.attempt("NoteEditorScreen") { pdfLauncher.launch("$base.pdf") }
+    }
+
     fun applyList(kind: ListKind) {
         val text = bodyValue.text
         val starts = selectedLineStarts()
@@ -1480,6 +1522,15 @@ fun NoteEditorView(
                 copyNote()
             }
         )
+        MoreMenuItem(
+            label = "Save as PDF",
+            icon = Icons.Default.PictureAsPdf,
+            enabled = canSave && !exportingPdf,
+            onClick = {
+                menuOpen = false
+                saveAsPdf()
+            }
+        )
         if (onDelete != null && noteId != null) {
             MoreMenuItem(
                 label = "Delete note",
@@ -1553,7 +1604,7 @@ fun NoteEditorView(
                             enabled = redoStack.isNotEmpty(),
                         )
                         // Primary action + secondary options as a Material 3 Expressive SplitButton.
-                        // Leading = Done (save & leave edit mode). Trailing expands Share / Copy / Find / Delete.
+                        // Leading = Done (save & leave edit mode). Trailing expands Find / Share / Copy / Save as PDF / Delete.
                         Box {
                             SplitButtonLayout(
                                 leadingButton = {
