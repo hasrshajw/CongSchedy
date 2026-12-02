@@ -579,67 +579,77 @@ private fun WelcomeStep(
                     modifier = Modifier.revealOnEnter(3)
                 )
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
 
-                // Required legal acceptance (default ticked)
-                Row(
+                // Required legal acceptance — compact, smaller type (default ticked)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .revealOnEnter(4),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .revealOnEnter(4)
                 ) {
-                    Checkbox(
-                        checked = acceptedLegal,
-                        onCheckedChange = { acceptedLegal = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = colors.primary,
-                            uncheckedColor = colors.outline
-                        )
-                    )
-                    val linkColor = colors.primary
-                    val annotated = buildAnnotatedString {
-                        append("I agree to the ")
-                        pushStringAnnotation(tag = "terms", annotation = "terms")
-                        withStyle(
-                            SpanStyle(
-                                color = linkColor,
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = TextDecoration.Underline
-                            )
-                        ) { append("Terms & Conditions") }
-                        pop()
-                        append(" and ")
-                        pushStringAnnotation(tag = "privacy", annotation = "privacy")
-                        withStyle(
-                            SpanStyle(
-                                color = linkColor,
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = TextDecoration.Underline
-                            )
-                        ) { append("Privacy Policy") }
-                        pop()
-                        append(". Required to continue.")
-                    }
-                    ClickableText(
-                        text = annotated,
-                        style = typography.bodyMedium.copy(color = colors.onSurfaceVariant),
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(top = 12.dp),
-                        onClick = { offset ->
-                            annotated.getStringAnnotations(start = offset, end = offset)
-                                .firstOrNull()?.let { ann ->
-                                    when (ann.tag) {
-                                        "terms" -> onOpenTerms()
-                                        "privacy" -> onOpenPrivacy()
-                                    }
-                                }
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        Checkbox(
+                            checked = acceptedLegal,
+                            onCheckedChange = { acceptedLegal = it },
+                            modifier = Modifier.size(40.dp),
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = colors.primary,
+                                uncheckedColor = colors.outline
+                            )
+                        )
+                        val linkColor = colors.primary
+                        val annotated = buildAnnotatedString {
+                            append("I agree to the ")
+                            pushStringAnnotation(tag = "terms", annotation = "terms")
+                            withStyle(
+                                SpanStyle(
+                                    color = linkColor,
+                                    fontWeight = FontWeight.Medium,
+                                    textDecoration = TextDecoration.Underline
+                                )
+                            ) { append("Terms") }
+                            pop()
+                            append(" & ")
+                            pushStringAnnotation(tag = "privacy", annotation = "privacy")
+                            withStyle(
+                                SpanStyle(
+                                    color = linkColor,
+                                    fontWeight = FontWeight.Medium,
+                                    textDecoration = TextDecoration.Underline
+                                )
+                            ) { append("Privacy Policy") }
+                            pop()
+                            append(".")
                         }
-                    )
+                        ClickableText(
+                            text = annotated,
+                            style = typography.bodySmall.copy(
+                                color = colors.onSurfaceVariant,
+                                lineHeight = 18.sp
+                            ),
+                            modifier = Modifier.weight(1f),
+                            onClick = { offset ->
+                                annotated.getStringAnnotations(start = offset, end = offset)
+                                    .firstOrNull()?.let { ann ->
+                                        when (ann.tag) {
+                                            "terms" -> onOpenTerms()
+                                            "privacy" -> onOpenPrivacy()
+                                        }
+                                    }
+                            }
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
                 BigCtaButton(
                     "Get started",
                     onClick = onGetStarted,
