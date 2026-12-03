@@ -93,7 +93,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
-    val headerHeight = 140.dp
+    val headerHeight = 130.dp
 
     Box(Modifier.fillMaxSize()) {
         // Solid page background
@@ -109,7 +109,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
             WavyBackground(
                 // Theme colour at the top, dissolving into the page background
                 // (light background in light mode, dark background in dark mode).
-                startColor = colors.primary.copy(alpha = 0.85f),
+                startColor = colors.primary.copy(alpha = 0.45f),
                 endColor = colors.background,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -307,10 +307,10 @@ private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 1.5f,         // dp
-    wavesPerLine: Float = 3.5f,
-    lineSpacing: Float = 4f,         // dp
-    strokeWidth: Float = 0.8f,       // dp
+    waveHeight: Float = 2f,           // dp
+    wavesPerLine: Float = 5f,
+    lineSpacing: Float = 2.4f,        // dp
+    strokeWidth: Float = 0.7f,       // dp
 ) {
     val density = LocalDensity.current
     Canvas(modifier = modifier) {
@@ -337,12 +337,15 @@ private fun WavyBackground(
                 val lineColor = lerp(startColor, endColor, t)
 
                 if (t < 0.999f) {
+                    // Each line is phase-shifted slightly from the one above, which
+                    // gives the flowing, interleaved PhonePe look.
+                    val phase = y / spacing * 0.35f
                     val path = Path()
                     var x = -extra
-                    path.moveTo(x, y + sin((x / waveLength) * 2 * PI).toFloat() * amp)
+                    path.moveTo(x, y + sin((x / waveLength) * 2 * PI + phase).toFloat() * amp)
                     while (x <= w + extra) {
                         x += step
-                        path.lineTo(x, y + sin((x / waveLength) * 2 * PI).toFloat() * amp)
+                        path.lineTo(x, y + sin((x / waveLength) * 2 * PI + phase).toFloat() * amp)
                     }
                     drawPath(
                         path = path,
