@@ -108,9 +108,9 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                 .align(Alignment.TopCenter)
         ) {
             WavyBackground(
-                // Theme colour at the top, dissolving into the page background
+                // Soft theme tone (primaryContainer blended toward primary) at the top, dissolving into the page background
                 // (light background in light mode, dark background in dark mode).
-                startColor = colors.primary,
+                startColor = lerp(colors.primaryContainer, colors.primary, 0.4f),
                 endColor = colors.background,
                 modifier = Modifier.fillMaxSize(),
             )
