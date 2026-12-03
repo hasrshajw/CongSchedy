@@ -94,7 +94,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val headerHeight = statusBarHeight + 72.dp + 50.dp
+    val headerHeight = statusBarHeight + 72.dp
 
     Box(Modifier.fillMaxSize()) {
         // Solid page background
@@ -305,7 +305,7 @@ private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 3f,
+    waveHeight: Float = 1.5f,
     wavesPerLine: Float = 4.5f,
     lineSpacing: Float = 3.3f,
     strokeWidth: Float = 0.6f,
