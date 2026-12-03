@@ -305,7 +305,7 @@ private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 4f,
+    waveHeight: Float = 8f,
     wavesPerLine: Float = 4f,
     lineSpacing: Float = 3.5f,
     strokeWidth: Float = 0.6f,
