@@ -1,14 +1,17 @@
 package com.harsha.myapplication.ui.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
-import com.harsha.myapplication.ui.theme.AppTokens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
@@ -21,28 +24,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.harsha.myapplication.data.HourEntry
 import com.harsha.myapplication.data.HoursRepository
 import com.harsha.myapplication.data.SetupRepository
-import com.harsha.myapplication.ui.components.StudyBarIconButton
 import com.harsha.myapplication.ui.components.ExpressiveBackButton
 import com.harsha.myapplication.ui.components.StudyTopBar
 import com.harsha.myapplication.ui.components.appSharedBoundsOrNone
+import com.harsha.myapplication.ui.theme.AppTokens
+import com.harsha.myapplication.ui.theme.ShapeLargeIncreased
 import com.harsha.myapplication.ui.theme.revealOnEnter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Full page opened from the Monthly progress card on Home.
  * Shows the month's total against the goal chosen in Setup, plus every logged entry.
+ *
+ * Features a soft PhonePe-inspired decorative wave background for visual polish.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,159 +92,170 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     var deleteTarget by remember { mutableStateOf<HourEntry?>(null) }
 
-    Scaffold(
-        // Same key as the card on Home, so the card spreads out into this page.
-        modifier = Modifier.appSharedBoundsOrNone(key = "monthly-card", cornerRadius = AppTokens.GroupOuter),
-        containerColor = colors.background,
-        topBar = {
-            // Same top bar as Daily Text: title + subtitle line, round back button.
-            StudyTopBar(
-                title = "Monthly progress",
-                subtitle = "${goalHours}h monthly goal",
-                navigationIcon = {
-                    ExpressiveBackButton(onClick = onBack)
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
+    Box(Modifier.fillMaxSize()) {
+        // Soft decorative wave background (PhonePe-style)
+        SoftWaveBackground(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // ── Month switcher ──────────────────────────────────
-            item {
-                Row(
-                    Modifier.fillMaxWidth().revealOnEnter(index = 2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    IconButton(onClick = { monthOffset -= 1 }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-                    }
-                    Text(
-                        SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(monthCal.time),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    IconButton(onClick = { monthOffset += 1 }, enabled = !isCurrentMonth, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-                    }
-                }
-            }
+                .fillMaxWidth()
+                .height(280.dp)
+                .align(Alignment.TopCenter),
+            waveColor = colors.primary.copy(alpha = 0.07f),
+            secondaryWaveColor = colors.primary.copy(alpha = 0.04f),
+        )
 
-            // ── Summary ─────────────────────────────────────────
-            item {
-                Surface(
-                    shape = ShapeLargeIncreased,
-                    color = colors.primaryContainer,
-                    contentColor = colors.onPrimaryContainer,
-                    modifier = Modifier.fillMaxWidth().revealOnEnter(index = 3),
-                ) {
-                    Column(
-                        Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Scaffold(
+            // Same key as the card on Home, so the card spreads out into this page.
+            modifier = Modifier.appSharedBoundsOrNone(key = "monthly-card", cornerRadius = AppTokens.GroupOuter),
+            containerColor = Color.Transparent,
+            topBar = {
+                // Same top bar as Daily Text: title + subtitle line, round back button.
+                StudyTopBar(
+                    title = "Monthly progress",
+                    subtitle = "${goalHours}h monthly goal",
+                    navigationIcon = {
+                        ExpressiveBackButton(onClick = onBack)
+                    },
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // ── Month switcher ──────────────────────────────────
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().revealOnEnter(index = 2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
-                            val track = colors.onPrimaryContainer.copy(alpha = 0.15f)
-                            val accent = colors.primary
-                            Canvas(Modifier.fillMaxSize()) {
-                                val sw = 14.dp.toPx()
-                                val d = size.minDimension - sw
-                                val tl = Offset((size.width - d) / 2f, (size.height - d) / 2f)
-                                val stroke = Stroke(width = sw, cap = StrokeCap.Round)
-                                drawArc(track, -90f, 360f, false, tl, Size(d, d), style = stroke)
-                                if (progress > 0f) {
-                                    drawArc(accent, -90f, progress * 360f, false, tl, Size(d, d), style = stroke)
-                                }
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    "${(progress * 100).roundToInt()}%",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                )
-                                Text("Completed", style = MaterialTheme.typography.labelMedium)
-                            }
+                        IconButton(onClick = { monthOffset -= 1 }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
                         }
                         Text(
-                            "${fmtMinutes(completedMinutes)} of ${goalHours}h",
-                            style = MaterialTheme.typography.titleLarge,
-                            textAlign = TextAlign.Center,
+                            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(monthCal.time),
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        Text(paceText, style = MaterialTheme.typography.bodyMedium)
+                        IconButton(onClick = { monthOffset += 1 }, enabled = !isCurrentMonth, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
+                        }
                     }
                 }
-            }
 
-            item {
-                Row(
-                    Modifier.fillMaxWidth().revealOnEnter(index = 4),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StatTile("Logged", fmtMinutes(completedMinutes), Modifier.weight(1f))
-                    StatTile("Goal", "${goalHours}h", Modifier.weight(1f))
-                    StatTile("Left", fmtMinutes(remainingMinutes), Modifier.weight(1f))
+                // ── Summary ─────────────────────────────────────────
+                item {
+                    Surface(
+                        shape = ShapeLargeIncreased,
+                        color = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth().revealOnEnter(index = 3),
+                    ) {
+                        Column(
+                            Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
+                                val track = colors.onPrimaryContainer.copy(alpha = 0.15f)
+                                val accent = colors.primary
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val sw = 14.dp.toPx()
+                                    val d = size.minDimension - sw
+                                    val tl = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+                                    val stroke = Stroke(width = sw, cap = StrokeCap.Round)
+                                    drawArc(track, -90f, 360f, false, tl, Size(d, d), style = stroke)
+                                    if (progress > 0f) {
+                                        drawArc(accent, -90f, progress * 360f, false, tl, Size(d, d), style = stroke)
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "${(progress * 100).roundToInt()}%",
+                                        style = MaterialTheme.typography.headlineLarge,
+                                    )
+                                    Text("Completed", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            Text(
+                                "${fmtMinutes(completedMinutes)} of ${goalHours}h",
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(paceText, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
-            }
 
-            // ── Entries ─────────────────────────────────────────
-            item {
-                Text(
-                    "Entries",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onSurface,
-                    modifier = Modifier.revealOnEnter(index = 5).padding(top = 12.dp, bottom = 4.dp),
-                )
-            }
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().revealOnEnter(index = 4),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StatTile("Logged", fmtMinutes(completedMinutes), Modifier.weight(1f))
+                        StatTile("Goal", "${goalHours}h", Modifier.weight(1f))
+                        StatTile("Left", fmtMinutes(remainingMinutes), Modifier.weight(1f))
+                    }
+                }
 
-            if (entries.isEmpty()) {
+                // ── Entries ─────────────────────────────────────────
                 item {
                     Text(
-                        "No hours logged this month yet. Use the Hours button on Home to add some.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.revealOnEnter(index = 6).padding(vertical = 8.dp),
+                        "Entries",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.onSurface,
+                        modifier = Modifier.revealOnEnter(index = 5).padding(top = 12.dp, bottom = 4.dp),
                     )
                 }
-            } else {
-                items(entries, key = { it.id }) { entry ->
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+
+                if (entries.isEmpty()) {
+                    item {
+                        Text(
+                            "No hours logged this month yet. Use the Hours button on Home to add some.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(entries, key = { it.id }) { entry ->
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    SimpleDateFormat("EEE, d MMM", Locale.getDefault())
-                                        .format(Date(entry.dateMillis)),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colors.onSurface,
-                                )
-                                Text(
-                                    fmtMinutes(entry.minutes),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.primary,
-                                )
-                            }
-                            IconButton(onClick = { deleteTarget = entry }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete entry",
-                                    tint = colors.onSurfaceVariant,
-                                )
+                            Row(
+                                Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        SimpleDateFormat("EEE, d MMM", Locale.getDefault())
+                                            .format(Date(entry.dateMillis)),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.onSurface,
+                                    )
+                                    Text(
+                                        fmtMinutes(entry.minutes),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.primary,
+                                    )
+                                }
+                                IconButton(onClick = { deleteTarget = entry }, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Delete entry",
+                                        tint = colors.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            item { Spacer(Modifier.height(24.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
         }
     }
 
@@ -250,6 +272,91 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                     shapes = ButtonDefaults.shapes()) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") } },
+        )
+    }
+}
+
+/**
+ * Soft, multi-layer horizontal wave background inspired by PhonePe's decorative pattern.
+ * Subtle, low-opacity strokes that never compete with content.
+ */
+@Composable
+private fun SoftWaveBackground(
+    modifier: Modifier = Modifier,
+    waveColor: Color,
+    secondaryWaveColor: Color,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "wave")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "phase",
+    )
+
+    val density = LocalDensity.current
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val amplitude = with(density) { 14.dp.toPx() }
+        val wavelength = with(density) { 180.dp.toPx() }
+
+        fun drawWaveLayer(
+            color: Color,
+            yBase: Float,
+            amp: Float,
+            phaseOffset: Float,
+            strokeWidth: Float,
+        ) {
+            val path = Path()
+            path.moveTo(0f, yBase)
+            var x = 0f
+            while (x <= w + wavelength) {
+                val y = yBase + sin((x / wavelength) * 2 * PI + phase + phaseOffset).toFloat() * amp
+                path.lineTo(x, y)
+                x += 6f // dense sampling for smoothness
+            }
+            drawPath(
+                path = path,
+                color = color,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+        }
+
+        // Layer 1 – primary soft wave
+        drawWaveLayer(
+            color = waveColor,
+            yBase = h * 0.28f,
+            amp = amplitude,
+            phaseOffset = 0f,
+            strokeWidth = 2.2f,
+        )
+        // Layer 2 – slightly lower & offset
+        drawWaveLayer(
+            color = secondaryWaveColor,
+            yBase = h * 0.42f,
+            amp = amplitude * 0.85f,
+            phaseOffset = 1.2f,
+            strokeWidth = 1.8f,
+        )
+        // Layer 3 – even softer
+        drawWaveLayer(
+            color = waveColor.copy(alpha = waveColor.alpha * 0.6f),
+            yBase = h * 0.55f,
+            amp = amplitude * 0.7f,
+            phaseOffset = 2.4f,
+            strokeWidth = 1.5f,
+        )
+        // Layer 4 – very faint top accent
+        drawWaveLayer(
+            color = secondaryWaveColor,
+            yBase = h * 0.18f,
+            amp = amplitude * 0.55f,
+            phaseOffset = 0.6f,
+            strokeWidth = 1.2f,
         )
     }
 }
