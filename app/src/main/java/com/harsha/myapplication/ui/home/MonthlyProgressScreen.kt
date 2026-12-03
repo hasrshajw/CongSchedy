@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -94,7 +93,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
-    val headerHeight = 160.dp
+    val headerHeight = 220.dp
 
     Box(Modifier.fillMaxSize()) {
         // Solid page background
@@ -108,7 +107,9 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                 .align(Alignment.TopCenter)
         ) {
             WavyBackground(
-                startColor = colors.primary.copy(alpha = 0.55f),
+                // Theme colour at the top, dissolving into the page background
+                // (light background in light mode, dark background in dark mode).
+                startColor = colors.primary.copy(alpha = 0.85f),
                 endColor = colors.background,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -121,6 +122,8 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                 StudyTopBar(
                     title = "Monthly progress",
                     subtitle = "${goalHours}h monthly goal",
+                    // Transparent so the waves show through the nav bar.
+                    containerColor = Color.Transparent,
                     navigationIcon = {
                         ExpressiveBackButton(onClick = onBack)
                     },
@@ -292,98 +295,64 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 }
 
 /**
- * Compose port of the Flutter [WavyBackgroundPainter].
+ * Soft, tightly-packed, hairline-thin horizontal sine waves with a slight diagonal tilt.
  *
- * Soft, tightly-packed, hairline-thin horizontal sine waves with a slight
- * diagonal tilt. Colour lerps from [startColor] (top) to [endColor] (bottom)
- * and an alpha mask dissolves the texture into the page background so there
- * is no hard edge — exactly the PhonePe header treatment.
+ * Each line's colour is lerped from [startColor] (theme colour, top) to [endColor]
+ * (the page background, so light in light mode and dark in dark mode). By the bottom
+ * of the header the lines are exactly the background colour, so they dissolve with no
+ * hard edge and no overlay is needed.
  */
 @Composable
 private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 6f,          // px
-    wavesPerLine: Float = 4.5f,
-    lineSpacing: Float = 3.3f,       // px
-    strokeWidth: Float = 0.6f,       // px
-    fadeStart: Float = 0.55f,
-    fadeEnd: Float = 1.0f,
+    waveHeight: Float = 7f,          // dp
+    wavesPerLine: Float = 3.5f,
+    lineSpacing: Float = 4f,         // dp
+    strokeWidth: Float = 0.8f,       // dp
 ) {
     val density = LocalDensity.current
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val waveLength = w / wavesPerLine
-        val amp = with(density) { waveHeight.dp.toPx() }  // keep same visual size across densities
+        val amp = with(density) { waveHeight.dp.toPx() }
         val spacing = with(density) { lineSpacing.dp.toPx() }
         val sw = with(density) { strokeWidth.dp.toPx() }
-        val tilt = -0.05f // radians, matches Flutter reference
+        val tilt = -0.05f // radians
+        val step = with(density) { 4.dp.toPx() }
 
-        // Slight diagonal tilt around the centre of the header
         withTransform({
             translate(w / 2f, h / 2f)
             rotate(tilt * (180f / PI.toFloat()))
             translate(-w / 2f, -h / 2f)
         }) {
-            val extra = w * 0.3f
+            val extra = w * 0.15f
             var y = -extra
             while (y < h + extra) {
-                // Colour based on visible y so the lerp runs across the real header
-                val rawT = (y / h).coerceIn(0f, 1f)
-                val lineColor = lerp(startColor, endColor, rawT)
+                val raw = (y / h).coerceIn(0f, 1f)
+                // smoothstep for a gentle, even fade into the background
+                val t = raw * raw * (3f - 2f * raw)
+                val lineColor = lerp(startColor, endColor, t)
 
-                val path = Path()
-                path.moveTo(-extra, y)
-                var x = -extra
-                while (x <= w + extra) {
-                    val dy = sin((x / waveLength) * 2 * PI).toFloat() * amp
-                    path.lineTo(x, y + dy)
-                    x += 6f
+                if (t < 0.999f) {
+                    val path = Path()
+                    var x = -extra
+                    path.moveTo(x, y + sin((x / waveLength) * 2 * PI).toFloat() * amp)
+                    while (x <= w + extra) {
+                        x += step
+                        path.lineTo(x, y + sin((x / waveLength) * 2 * PI).toFloat() * amp)
+                    }
+                    drawPath(
+                        path = path,
+                        color = lineColor,
+                        style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
                 }
-                drawPath(
-                    path = path,
-                    color = lineColor,
-                    style = Stroke(
-                        width = sw,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
                 y += spacing
             }
         }
-
-        // Soft vertical alpha fade so the waves dissolve into the page background
-        // (equivalent to the Flutter dstIn gradient mask).
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to Color.Transparent,
-                    fadeStart to Color.Transparent,
-                    fadeEnd to Color.Black, // used only as mask; we draw with BlendMode
-                ),
-                startY = 0f,
-                endY = h,
-            ),
-            // We already drew the waves; a simple gradient overlay that
-            // darkens is not ideal. Instead we re-draw a transparent-to-
-            // background gradient on top to visually fade the strokes.
-            // For a pure alpha mask we'd need a saveLayer + BlendMode.DstIn.
-            // A practical equivalent that matches the visual result:
-        )
-        // Practical fade: draw a gradient of the page background colour
-        // from transparent → opaque over the lower half of the header.
-        drawRect(
-            brush = Brush.verticalGradient(
-                0.0f to Color.Transparent,
-                fadeStart to Color.Transparent,
-                fadeEnd to endColor,
-                startY = 0f,
-                endY = h,
-            ),
-        )
     }
 }
 
