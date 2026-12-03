@@ -93,7 +93,8 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
-    val headerHeight = 130.dp
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerHeight = statusBarHeight + 72.dp + 50.dp
 
     Box(Modifier.fillMaxSize()) {
         // Solid page background
@@ -109,7 +110,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
             WavyBackground(
                 // Theme colour at the top, dissolving into the page background
                 // (light background in light mode, dark background in dark mode).
-                startColor = colors.primary.copy(alpha = 0.45f),
+                startColor = colors.primary,
                 endColor = colors.background,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -295,61 +296,59 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 }
 
 /**
- * Soft, tightly-packed, hairline-thin horizontal sine waves with a slight diagonal tilt.
- *
- * Each line's colour is lerped from [startColor] (theme colour, top) to [endColor]
- * (the page background, so light in light mode and dark in dark mode). By the bottom
- * of the header the lines are exactly the background colour, so they dissolve with no
- * hard edge and no overlay is needed.
+ * Exact Compose port of the Flutter [WavyBackgroundPainter] (same defaults):
+ * waveHeight 6, 4.5 waves per line, line spacing 3.3, stroke 0.6, tilt -0.05 rad,
+ * colour lerp [startColor] -> [endColor], and an alpha fade from 55% to 100% of the height.
  */
 @Composable
 private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 2f,           // dp
-    wavesPerLine: Float = 5f,
-    lineSpacing: Float = 2.4f,        // dp
-    strokeWidth: Float = 0.7f,       // dp
+    waveHeight: Float = 6f,
+    wavesPerLine: Float = 4.5f,
+    lineSpacing: Float = 3.3f,
+    strokeWidth: Float = 0.6f,
+    fadeStart: Float = 0.55f,
+    fadeEnd: Float = 1.0f,
 ) {
-    val density = LocalDensity.current
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val waveLength = w / wavesPerLine
-        val amp = with(density) { waveHeight.dp.toPx() }
-        val spacing = with(density) { lineSpacing.dp.toPx() }
-        val sw = with(density) { strokeWidth.dp.toPx() }
         val tilt = -0.05f // radians
-        val step = with(density) { 4.dp.toPx() }
+
+        // Flutter logical pixels == dp, so values are converted from dp.
+        val amp = waveHeight.dp.toPx()
+        val spacing = lineSpacing.dp.toPx()
+        val sw = strokeWidth.dp.toPx()
+        val step = 6.dp.toPx()
 
         withTransform({
             translate(w / 2f, h / 2f)
             rotate(tilt * (180f / PI.toFloat()))
             translate(-w / 2f, -h / 2f)
         }) {
-            val extra = w * 0.15f
+            val extra = w * 0.3f
             var y = -extra
             while (y < h + extra) {
-                val raw = (y / h).coerceIn(0f, 1f)
-                // smoothstep for a gentle, even fade into the background
-                val t = raw * raw * (3f - 2f * raw)
-                val lineColor = lerp(startColor, endColor, t)
+                val t = (y / h).coerceIn(0f, 1f)
+                // Alpha mask equivalent (Flutter dstIn gradient), applied per line.
+                val fade = 1f - ((y / h - fadeStart) / (fadeEnd - fadeStart)).coerceIn(0f, 1f)
 
-                if (t < 0.999f) {
-                    // Each line is phase-shifted slightly from the one above, which
-                    // gives the flowing, interleaved PhonePe look.
-                    val phase = y / spacing * 0.35f
+                if (fade > 0.01f) {
+                    val base = lerp(startColor, endColor, t)
                     val path = Path()
                     var x = -extra
-                    path.moveTo(x, y + sin((x / waveLength) * 2 * PI + phase).toFloat() * amp)
+                    path.moveTo(x, y)
                     while (x <= w + extra) {
+                        val dy = sin((x / waveLength) * 2 * PI).toFloat() * amp
+                        path.lineTo(x, y + dy)
                         x += step
-                        path.lineTo(x, y + sin((x / waveLength) * 2 * PI + phase).toFloat() * amp)
                     }
                     drawPath(
                         path = path,
-                        color = lineColor,
+                        color = base.copy(alpha = base.alpha * fade),
                         style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
