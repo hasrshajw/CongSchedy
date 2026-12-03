@@ -110,7 +110,7 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
             WavyBackground(
                 // Soft theme tone (primaryContainer blended toward primary) at the top, dissolving into the page background
                 // (light background in light mode, dark background in dark mode).
-                startColor = lerp(colors.primaryContainer, colors.primary, 0.4f),
+                startColor = lerp(colors.primaryContainer, colors.primary, 0.4f).copy(alpha = 0.7f),
                 endColor = colors.background,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -305,9 +305,9 @@ private fun WavyBackground(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    waveHeight: Float = 0.8f,
-    wavesPerLine: Float = 8f,
-    lineSpacing: Float = 2.6f,
+    waveHeight: Float = 1.5f,
+    wavesPerLine: Float = 6f,
+    lineSpacing: Float = 3.5f,
     strokeWidth: Float = 0.6f,
     fadeStart: Float = 0.55f,
     fadeEnd: Float = 1.0f,
