@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.harsha.myapplication"
+    namespace = "com.harsha.mycongrigation"
     compileSdk {
         // Compose BOM 2026.11.01 / Material3 1.5.0 expect API 37.1
         version = release(37) {
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.harsha.myapplication"
+        applicationId = "com.harsha.mycongrigation"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

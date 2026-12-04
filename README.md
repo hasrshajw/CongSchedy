@@ -40,7 +40,7 @@ Open the folder in a recent Android Studio release and run the `app` configurati
 
 ```
 app/src/main/
-├── java/com/harsha/myapplication/
+├── java/com/harsha/mycongrigation/
 │   ├── MainActivity.kt        # entry point, navigation scaffold, bottom bar
 │   ├── data/                  # repositories & models (notes, folders, people, setup)
 │   ├── scripture/             # scripture detection, book matching, Bible data, JWPUB import
