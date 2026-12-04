@@ -789,25 +789,8 @@ fun MainAppScaffold() {
                                                 contentPadding = innerPadding,
                                             )
                                             2 -> Box(screenInsets) { PeopleScreen() }
-                                            3 -> Box(screenInsets) {
-                                                MeetingsScreen(
-                                                    onSetupClick = { showMeetingSetup = true },
-                                                    onOpenNotesClick = { selectTab(1) },
-                                                )
-                                            }
-                                            4 -> Box(screenInsets) {
-                                                MoreScreen(
-                                                    onOpenSettings = { showSettings = true },
-                                                    onOpenMonthlyProgress = { showMonthlyProgress = true },
-                                                    onOpenBibles = { showBibles = true },
-                                                    onOpenWidgets = { showWidgets = true },
-                                                    onOpenBackup = { showBackup = true },
-                                                    onOpenAppearance = { showAppearance = true },
-                                                    onOpenAbout = { showAbout = true },
-                                                    onOpenTerms = { showTerms = true },
-                                                    onOpenPrivacy = { showPrivacy = true },
-                                                )
-                                            }
+                                            3 -> Box(screenInsets) { MeetingsScreen() }
+                                            4 -> Box(screenInsets) { MoreScreen() }
                                         }
                                     }
                                 }

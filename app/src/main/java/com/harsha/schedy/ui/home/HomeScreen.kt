@@ -98,8 +98,9 @@ import com.harsha.schedy.data.PeopleRepository
 import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.data.PersonRecord
 import com.harsha.schedy.ui.components.StudyTopBar
-import com.harsha.schedy.ui.components.BackupStatusButton
-import com.harsha.schedy.data.BackupRepository
+import com.harsha.schedy.ui.components.BackupStatusAction
+import com.harsha.schedy.ui.components.StudyBarIconButton
+import androidx.compose.material.icons.filled.Settings
 import com.harsha.schedy.ui.people.PersonCard
 import com.harsha.schedy.ui.people.PersonDetailScreen
 import com.harsha.schedy.ui.people.PersonEditScreen
@@ -372,12 +373,14 @@ fun HomeScreen(
             StudyTopBar(
                 title = "Home",
                 scrollBehavior = scrollBehavior,
-                // The cloud button (still showing the backup status) now opens Settings.
+                // Backup cloud first, Settings icon to its right.
                 showBackupStatus = false,
                 actions = {
-                    BackupStatusButton(
-                        status = BackupRepository.syncStatus,
+                    BackupStatusAction()
+                    StudyBarIconButton(
                         onClick = onSettingsClick,
+                        icon = Icons.Default.Settings,
+                        contentDescription = "Settings",
                     )
                 },
             )
