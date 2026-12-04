@@ -1,6 +1,6 @@
 # Architecture
 
-Single-module Android app, package root `com.harsha.mycongrigation`, organised
+Single-module Android app, package root `com.harsha.schedy`, organised
 **by feature** for UI and **by layer** for everything underneath.
 
 ## Layers
@@ -42,4 +42,4 @@ Single-module Android app, package root `com.harsha.mycongrigation`, organised
 - `HomeScreen` currently reaches into `ui.people` (`PersonCard`, detail/edit screens);
   extract shared person UI into `ui/components` to satisfy rule 2.
 - Move to state holders / `ViewModel`s with a DI container as the app grows.
-- Replace the package id `com.harsha.mycongrigation` before a Play Store release (changing `applicationId` creates a new app identity, so do it deliberately).
+- Replace the package id `com.harsha.schedy` before a Play Store release (changing `applicationId` creates a new app identity, so do it deliberately).

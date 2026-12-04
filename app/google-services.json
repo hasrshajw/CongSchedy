@@ -44,35 +44,6 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:642904120818:android:2b786aafcc75eaecd41f6b",
-        "android_client_info": {
-          "package_name": "com.harsha.mycongrigation"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "642904120818-3ohu2dmec44j6nvb6kma4naviulb0ugt.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyA3ecYCGnRVkHegl-ohByE2uooSF3xxDU4"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "642904120818-3ohu2dmec44j6nvb6kma4naviulb0ugt.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:642904120818:android:daaec74d9ca734a3d41f6b",
         "android_client_info": {
           "package_name": "com.harsha.schedy"
@@ -85,6 +56,14 @@
           "android_info": {
             "package_name": "com.harsha.schedy",
             "certificate_hash": "aa8fa356793cfb5347a9fa7cf3189ef48fea0974"
+          }
+        },
+        {
+          "client_id": "642904120818-g260hqvv6iup9u8hipqm8l5vrk89af0t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.harsha.schedy",
+            "certificate_hash": "4f2466c18258b5d1da5f3dc457cd959889b491be"
           }
         },
         {
