@@ -98,6 +98,8 @@ import com.harsha.schedy.data.PeopleRepository
 import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.data.PersonRecord
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.BackupStatusButton
+import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.ui.people.PersonCard
 import com.harsha.schedy.ui.people.PersonDetailScreen
 import com.harsha.schedy.ui.people.PersonEditScreen
@@ -209,6 +211,7 @@ fun HomeScreen(
     daily: List<DailyItem> = rememberDailyItems(),
     onPersonalStudyClick: () -> Unit = {},
     onNotesTabClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     onBibleTabClick: () -> Unit = {},
     onAddNotesClick: () -> Unit = {},
     onAddHoursClick: () -> Unit = {},
@@ -369,6 +372,14 @@ fun HomeScreen(
             StudyTopBar(
                 title = "Home",
                 scrollBehavior = scrollBehavior,
+                // The cloud button (still showing the backup status) now opens Settings.
+                showBackupStatus = false,
+                actions = {
+                    BackupStatusButton(
+                        status = BackupRepository.syncStatus,
+                        onClick = onSettingsClick,
+                    )
+                },
             )
 
             PullToRefreshBox(

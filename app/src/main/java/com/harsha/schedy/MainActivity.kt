@@ -39,10 +39,12 @@ import androidx.compose.material.icons.automirrored.filled.Note
 import androidx.compose.material.icons.automirrored.outlined.Note as NoteOutlined
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -95,6 +97,8 @@ import com.harsha.schedy.ui.bible.ImportBibleScreen
 import com.harsha.schedy.ui.notes.NoteEditorView
 import com.harsha.schedy.ui.notes.NotesScreen
 import com.harsha.schedy.ui.people.PeopleScreen
+import com.harsha.schedy.ui.meetings.MeetingsScreen
+import com.harsha.schedy.ui.more.MoreScreen
 import com.harsha.schedy.ui.legal.PrivacyScreen
 import com.harsha.schedy.ui.profile.ProfileScreen
 import com.harsha.schedy.ui.settings.SettingsScreen
@@ -388,13 +392,13 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
 @Composable
 fun MainAppScaffold() {
-    var selectedScreen by rememberSaveable { mutableIntStateOf(0) } // 0:Home 1:Notes 2:People 3:Settings
+    var selectedScreen by rememberSaveable { mutableIntStateOf(0) } // 0:Home 1:Notes 2:People 3:Meetings 4:More
 
     // Notification tap → People tab so PersonDetail can open
     LaunchedEffect(NotificationNav.requestPeopleTab) {
@@ -458,6 +462,8 @@ fun MainAppScaffold() {
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
     var showWidgets by rememberSaveable { mutableStateOf(false) }
+    // Settings is no longer a tab: it opens from the cloud button on the Home top bar (and from More).
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     // Conventions / Assemblies page opened from the Notes side menu (the NotesEvent name, null = closed).
     var assemblyEvent by rememberSaveable { mutableStateOf<String?>(null) }
     // >= 0: opened from a program card in the Notes list, straight on that program (0 = Branch Representative, 1 = Circuit Overseer).
@@ -492,12 +498,13 @@ fun MainAppScaffold() {
         showMeetingSetup -> SubScreen.MeetingSetup
         showWidgets -> SubScreen.Widgets
         assemblyEvent != null -> SubScreen.AssemblyConvention
+        showSettings -> SubScreen.Settings
         else -> null
     }
 
     // Tell Firebase which screen the user is on, so every crash / handled error shows where it happened.
     LaunchedEffect(selectedScreen, subScreen) {
-        val tab = when (selectedScreen) { 0 -> "Home"; 1 -> "Notes"; 2 -> "People"; 3 -> "Settings"; else -> "Tab$selectedScreen" }
+        val tab = when (selectedScreen) { 0 -> "Home"; 1 -> "Notes"; 2 -> "People"; 3 -> "Meetings"; 4 -> "More"; else -> "Tab$selectedScreen" }
         CrashReporter.setScreen(if (subScreen != null) "$tab > ${subScreen.name}" else tab)
     }
 
@@ -529,6 +536,7 @@ fun MainAppScaffold() {
             SubScreen.Permissions -> showPermissions = false
             SubScreen.MeetingSetup -> showMeetingSetup = false
             SubScreen.Widgets -> showWidgets = false
+            SubScreen.Settings -> showSettings = false
             SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
         }
@@ -680,6 +688,7 @@ fun MainAppScaffold() {
                         showMeetingSetup -> 16
                         showWidgets -> 18
                         assemblyEvent != null -> 17
+                        showSettings -> 19
                         else -> 0
                     },
                     transitionSpec = {
@@ -715,6 +724,7 @@ fun MainAppScaffold() {
                                             0 -> Box(screenInsets) {
                                                 HomeScreen(
                                                     onNotesTabClick = { selectTab(1) },
+                                                    onSettingsClick = { showSettings = true },
                                                     onBibleTabClick = { selectTab(2) },
                                                     onMonthlyProgressClick = { showMonthlyProgress = true },
                                                     onSetupMeetingsClick = { showMeetingSetup = true },
@@ -780,20 +790,22 @@ fun MainAppScaffold() {
                                             )
                                             2 -> Box(screenInsets) { PeopleScreen() }
                                             3 -> Box(screenInsets) {
-                                                SettingsScreen(
+                                                MeetingsScreen(
+                                                    onSetupClick = { showMeetingSetup = true },
+                                                    onOpenNotesClick = { selectTab(1) },
+                                                )
+                                            }
+                                            4 -> Box(screenInsets) {
+                                                MoreScreen(
+                                                    onOpenSettings = { showSettings = true },
+                                                    onOpenMonthlyProgress = { showMonthlyProgress = true },
                                                     onOpenBibles = { showBibles = true },
-                                                    onOpenAppearance = { showAppearance = true },
-                                                    onOpenProfile = { showProfile = true },
-                                                    onOpenGenZMode = { showGenZMode = true },
-                                                    onOpenCustomizeApp = { showCustomizeApp = true },
                                                     onOpenWidgets = { showWidgets = true },
+                                                    onOpenBackup = { showBackup = true },
+                                                    onOpenAppearance = { showAppearance = true },
+                                                    onOpenAbout = { showAbout = true },
                                                     onOpenTerms = { showTerms = true },
                                                     onOpenPrivacy = { showPrivacy = true },
-                                                    onOpenNotifications = { showNotifications = true },
-                                                    onOpenPermissions = { showPermissions = true },
-                                                    onOpenBackup = { showBackup = true },
-                                                    onOpenSecurity = { showSecurity = true },
-                                                    onOpenAbout = { showAbout = true }
                                                 )
                                             }
                                         }
@@ -851,6 +863,22 @@ fun MainAppScaffold() {
                                             15 -> PermissionsScreen(onBack = { showPermissions = false })
                                             16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
                                             18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
+                                            19 -> SettingsScreen(
+                                                onOpenBibles = { showBibles = true },
+                                                onOpenAppearance = { showAppearance = true },
+                                                onOpenProfile = { showProfile = true },
+                                                onOpenGenZMode = { showGenZMode = true },
+                                                onOpenCustomizeApp = { showCustomizeApp = true },
+                                                onOpenWidgets = { showWidgets = true },
+                                                onOpenTerms = { showTerms = true },
+                                                onOpenPrivacy = { showPrivacy = true },
+                                                onOpenNotifications = { showNotifications = true },
+                                                onOpenPermissions = { showPermissions = true },
+                                                onOpenBackup = { showBackup = true },
+                                                onOpenSecurity = { showSecurity = true },
+                                                onOpenAbout = { showAbout = true },
+                                                onClose = { showSettings = false },
+                                            )
                                             17 -> assemblyEvent
                                                 ?.let { name -> com.harsha.schedy.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
                                                 ?.let { event ->
@@ -886,7 +914,8 @@ private val navTabs = listOf(
     NavTab("Home", Icons.Outlined.Home, Icons.Default.Home),
     NavTab("Notes", Icons.AutoMirrored.Outlined.NoteOutlined, Icons.AutoMirrored.Filled.Note),
     NavTab("People", Icons.Outlined.People, Icons.Default.People),
-    NavTab("Settings", Icons.Outlined.Settings, Icons.Default.Settings),
+    NavTab("Meetings", Icons.Outlined.Groups, Icons.Default.Groups),
+    NavTab("More", Icons.Outlined.MoreHoriz, Icons.Default.MoreHoriz),
 )
 
 @Preview(showBackground = true, showSystemUi = true)
