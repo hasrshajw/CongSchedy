@@ -30,7 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.filled.Close
+import com.harsha.schedy.ui.components.ExpressiveBackButton
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
@@ -135,11 +135,7 @@ fun SettingsScreen(
                 title = "Settings",
                 navigationIcon = {
                     if (onClose != null) {
-                        StudyBarIconButton(
-                            onClick = onClose,
-                            icon = Icons.Default.Close,
-                            contentDescription = "Close",
-                        )
+                        ExpressiveBackButton(onClick = onClose)
                     }
                 },
             )
