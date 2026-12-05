@@ -26,6 +26,11 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+  <!-- Chairman mode on the Midweek meeting page: floating timer bubble over JW Library.
+       SYSTEM_ALERT_WINDOW is the user-granted "Display over other apps" permission. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
   <application
     android:name=".MinistryApplication"
     android:allowBackup="true"
@@ -182,6 +187,16 @@
       android:name=".scripture.BibleDownloadService"
       android:exported="false"
       android:foregroundServiceType="dataSync" />
+
+    <!-- Chairman mode floating bubble (meeting timer + switch to JW Library). -->
+    <service
+      android:name=".services.FloatingBubbleService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Floating meeting timer shown over other apps while the user chairs a meeting" />
+    </service>
 
     <!-- Firebase Cloud Messaging -->
     <service

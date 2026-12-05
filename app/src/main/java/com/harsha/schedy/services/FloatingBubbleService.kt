@@ -1,0 +1,393 @@
+package com.harsha.schedy.services
+
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.text.TextUtils
+import android.util.DisplayMetrics
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import com.harsha.schedy.MainActivity
+import com.harsha.schedy.R
+import com.harsha.schedy.ui.meetings.MeetingTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * Floating bubble shown over other apps while chairman mode is on.
+ *
+ *  • Idle            → round app icon only.
+ *  • Timer running   → pill with the time next to the icon (red in overtime), shown only while
+ *                      Schedy itself is in the background (e.g. while reading in JW Library).
+ *  • Tap             → switch between Schedy and JW Library.
+ *  • Drag            → move; snaps to the nearest screen edge, the time always faces inward.
+ *
+ * Reads [MeetingTimer.state] directly (same process), so no broadcasts are needed.
+ * Needs the "Display over other apps" permission (checked by the caller before starting).
+ */
+class FloatingBubbleService : Service() {
+
+    private lateinit var windowManager: WindowManager
+    private lateinit var floatingView: LinearLayout
+    private lateinit var timerText: TextView
+    private lateinit var bubbleIcon: ImageView
+    private lateinit var iconContainer: FrameLayout
+    private lateinit var wlParams: WindowManager.LayoutParams
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var screenWidth = 0
+    private var screenHeight = 0
+
+    /** true → pill on the right half: [ time | icon ];  false → [ icon | time ]. */
+    private var isOnRightSide = true
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                createNotification(),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else 0,
+            )
+        } catch (e: Exception) {
+            // Not allowed to start in the foreground right now (e.g. app already in the background).
+            stopSelf()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        setupFloatingView()
+
+        scope.launch {
+            MeetingTimer.state.collect { render(it) }
+        }
+    }
+
+    // ───────────────────────────── Visual state ─────────────────────────────
+
+    private fun render(s: MeetingTimer.State) {
+        if (!::floatingView.isInitialized) return
+        val show = s.chairmanMode && s.active && s.running && !isSchedyInForeground()
+        if (show) {
+            timerText.text = s.displayTime
+            timerText.setTextColor(if (s.isOverrun) OVERRUN_RED else Color.WHITE)
+            if (timerText.visibility != View.VISIBLE) {
+                timerText.visibility = View.VISIBLE
+                applyLayoutOrder()
+            }
+        } else if (timerText.visibility != View.GONE) {
+            timerText.visibility = View.GONE
+            floatingView.setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+    }
+
+    /** Icon always sits at the screen edge; the time faces the centre. */
+    private fun applyLayoutOrder() {
+        floatingView.removeAllViews()
+        val lp = timerText.layoutParams as LinearLayout.LayoutParams
+        if (isOnRightSide) {
+            lp.marginEnd = dp(10); lp.marginStart = 0
+            floatingView.addView(timerText)
+            floatingView.addView(iconContainer)
+            floatingView.setPadding(dp(20), dp(10), dp(8), dp(10))
+        } else {
+            lp.marginStart = dp(10); lp.marginEnd = 0
+            floatingView.addView(iconContainer)
+            floatingView.addView(timerText)
+            floatingView.setPadding(dp(8), dp(10), dp(20), dp(10))
+        }
+    }
+
+    // ───────────────────────────── View ─────────────────────────────
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupFloatingView() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            screenWidth = bounds.width()
+            screenHeight = bounds.height()
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getMetrics(metrics)
+            screenWidth = metrics.widthPixels
+            screenHeight = metrics.heightPixels
+        }
+
+        // App font (Lexend), falling back to the system bold.
+        val font: Typeface = try {
+            ResourcesCompat.getFont(this, R.font.lexend_bold) ?: Typeface.DEFAULT_BOLD
+        } catch (e: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+
+        timerText = TextView(this).apply {
+            text = "00:00"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = font
+            letterSpacing = -0.011f
+            includeFontPadding = false
+            fontFeatureSettings = "\"tnum\" on"
+            setTextColor(Color.WHITE)
+            visibility = View.GONE
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).also { it.marginEnd = dp(10) }
+        }
+
+        val iconSize = dp(38)
+        val containerSize = iconSize + dp(2) * 2
+
+        bubbleIcon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        iconContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(containerSize, containerSize)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), RING_GREEN)
+            }
+            addView(bubbleIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        }
+
+        floatingView = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(50).toFloat()
+                setColor(PILL_FILL)
+                setStroke(dp(1), PILL_STROKE)
+            }
+            elevation = dp(12).toFloat()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            addView(timerText)
+            addView(iconContainer)
+        }
+        setCircularIcon(iconSize)
+
+        @Suppress("DEPRECATION")
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else WindowManager.LayoutParams.TYPE_PHONE
+
+        // Starts at the right edge, 58 % down (thumb zone); x is fixed once the pill is measured.
+        wlParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = screenWidth
+            y = (screenHeight * 0.58f).toInt()
+        }
+        windowManager.addView(floatingView, wlParams)
+
+        floatingView.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or_: Int, ob: Int) {
+                if (v.width > 0) {
+                    wlParams.x = screenWidth - v.width
+                    windowManager.updateViewLayout(floatingView, wlParams)
+                    v.removeOnLayoutChangeListener(this)
+                }
+            }
+        })
+
+        floatingView.setOnTouchListener(object : View.OnTouchListener {
+            private var initialX = 0
+            private var initialY = 0
+            private var initialTouchX = 0f
+            private var initialTouchY = 0f
+            private var isClick = false
+
+            override fun onTouch(v: View, event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initialX = wlParams.x
+                        initialY = wlParams.y
+                        initialTouchX = event.rawX
+                        initialTouchY = event.rawY
+                        isClick = true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (event.rawX - initialTouchX).toInt()
+                        val dy = (event.rawY - initialTouchY).toInt()
+                        if (abs(dx) > 10 || abs(dy) > 10) isClick = false
+                        wlParams.x = initialX + dx
+                        wlParams.y = initialY + dy
+                        windowManager.updateViewLayout(floatingView, wlParams)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (isClick) {
+                            toggleApps()
+                        } else {
+                            val newRightSide = wlParams.x + floatingView.width / 2 >= screenWidth / 2
+                            if (newRightSide != isOnRightSide) {
+                                isOnRightSide = newRightSide
+                                if (timerText.visibility == View.VISIBLE) applyLayoutOrder()
+                            }
+                            wlParams.x = if (isOnRightSide) screenWidth - floatingView.width else 0
+                            windowManager.updateViewLayout(floatingView, wlParams)
+                        }
+                    }
+                }
+                return true
+            }
+        })
+    }
+
+    private fun setCircularIcon(size: Int) {
+        val drawable = ContextCompat.getDrawable(this, R.mipmap.ic_launcher_round)
+            ?: ContextCompat.getDrawable(this, R.mipmap.ic_launcher)
+            ?: return
+        try {
+            val icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(Canvas(icon))
+
+            val round = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(round)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(icon, 0f, 0f, paint)
+            bubbleIcon.setImageBitmap(round)
+        } catch (e: Exception) {
+            bubbleIcon.setImageDrawable(drawable)
+        }
+    }
+
+    // ───────────────────────────── Helpers ─────────────────────────────
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun isSchedyInForeground(): Boolean {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return am.runningAppProcesses?.any {
+            it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND &&
+                it.processName == packageName
+        } ?: false
+    }
+
+    /** Tap: Schedy in front → open JW Library; otherwise bring Schedy back. */
+    private fun toggleApps() {
+        if (isSchedyInForeground()) {
+            val jw = packageManager.getLaunchIntentForPackage(JW_LIBRARY)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
+            if (jw != null) startActivity(jw)
+            else Toast.makeText(this, "JW Library not found", Toast.LENGTH_SHORT).show()
+        } else {
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                },
+            )
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Meeting bubble", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+    }
+
+    private fun createNotification(): Notification {
+        val pi = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Chairman mode")
+            .setContentText("Tap the bubble to switch between Schedy and JW Library")
+            .setSmallIcon(R.drawable.logo)
+            .setOngoing(true)
+            .setContentIntent(pi)
+            .build()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        if (::floatingView.isInitialized) {
+            try { windowManager.removeView(floatingView) } catch (_: Exception) { }
+        }
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "meeting_bubble"
+        private const val NOTIFICATION_ID = 4107
+        private const val JW_LIBRARY = "org.jw.jwlibrary.mobile"
+
+        private val PILL_FILL = Color.parseColor("#F0002726")
+        private val PILL_STROKE = Color.parseColor("#0A3E3B")
+        private val RING_GREEN = Color.parseColor("#3BBF6C")
+        private val OVERRUN_RED = Color.parseColor("#EF4444")
+
+        fun canShow(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
+        fun start(context: Context) {
+            if (!canShow(context)) return
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, FloatingBubbleService::class.java))
+            } catch (_: Exception) { }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, FloatingBubbleService::class.java))
+        }
+    }
+}

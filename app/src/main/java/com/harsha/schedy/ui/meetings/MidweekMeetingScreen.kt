@@ -2,6 +2,56 @@
 
 package com.harsha.schedy.ui.meetings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.harsha.schedy.services.FloatingBubbleService
+import com.harsha.schedy.ui.theme.rememberAppFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +106,11 @@ import java.util.Locale
 //   … three sections, then concluding comments · song · prayer.
 //
 // Material 3 Expressive only in the finish: rounded section cards, emphasized
-// type, theme surfaces. No dropdowns or extra controls.
+// type, theme surfaces.
+//
+// Chairman mode (top bar): each timed part gets a "▶ 10m" button, a timer bar
+// slides up at the bottom (countdown → overtime, or a free count-up timer), the
+// screen stays awake, and a floating bubble shows the time over JW Library.
 // Names and parts are SAMPLE data until real schedules are wired in.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -159,13 +213,119 @@ private fun weekRange(date: LocalDate): String {
 fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     val week = remember(date) { sampleWeek(date) }
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val view = LocalView.current
+    val feedback = rememberAppFeedback()
+
+    // ── Chairman mode + timer (shared with the floating bubble) ──
+    val timer by MeetingTimer.state.collectAsState()
+    val chairman = timer.chairmanMode
+
+    var canOverlay by remember { mutableStateOf(FloatingBubbleService.canShow(context)) }
+    var bubbleOn by rememberSaveable { mutableStateOf(false) }
+    var bubbleRequested by rememberSaveable { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<MwPart?>(null) } // part waiting on the "timer running" dialog
+
+    // Back from the "Display over other apps" settings page: turn the bubble on if it was just granted.
+    LifecycleResumeEffect(Unit) {
+        canOverlay = FloatingBubbleService.canShow(context)
+        if (bubbleRequested && canOverlay) {
+            bubbleOn = true
+            bubbleRequested = false
+        }
+        onPauseOrDispose { }
+    }
+    // Chairman mode pins the bubble on (when allowed); turning it off closes the bubble.
+    LaunchedEffect(chairman, canOverlay) {
+        if (chairman && canOverlay) bubbleOn = true
+        if (!chairman) bubbleOn = false
+    }
+    LaunchedEffect(bubbleOn) {
+        if (bubbleOn) FloatingBubbleService.start(context) else FloatingBubbleService.stop(context)
+    }
+    // Screen stays awake while chairing.
+    DisposableEffect(chairman) {
+        view.keepScreenOn = chairman
+        onDispose { view.keepScreenOn = false }
+    }
+    // Leaving the page always ends the meeting session.
+    DisposableEffect(Unit) {
+        onDispose {
+            MeetingTimer.stopAll()
+            FloatingBubbleService.stop(context)
+        }
+    }
+
+    fun exit() {
+        MeetingTimer.stopAll()
+        FloatingBubbleService.stop(context)
+        onBack()
+    }
+    fun requestExit() {
+        if (chairman) showExitDialog = true else exit()
+    }
+    BackHandler(enabled = chairman) { showExitDialog = true }
+
+    fun timerLabel(part: MwPart) = part.number?.let { "$it. ${part.title}" } ?: part.title
+    fun onTimePart(part: MwPart) {
+        val mins = part.minutes ?: return
+        feedback.click()
+        if (timer.running && timer.isCountdown && timer.label != timerLabel(part)) pending = part
+        else MeetingTimer.start(timerLabel(part), mins)
+    }
+    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
 
     Scaffold(
         topBar = {
             StudyTopBar(
                 title = "Midweek",
-                navigationIcon = { ExpressiveBackButton(onClick = onBack) },
+                showBackupStatus = false,
+                navigationIcon = { ExpressiveBackButton(onClick = { requestExit() }) },
+                actions = {
+                    ModeChip(
+                        label = "Bubble",
+                        checked = bubbleOn,
+                        locked = chairman && bubbleOn,
+                        onClick = {
+                            feedback.select()
+                            when {
+                                chairman && bubbleOn -> Unit // pinned while chairing
+                                !canOverlay -> {
+                                    bubbleRequested = true
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+                                    )
+                                }
+                                else -> bubbleOn = !bubbleOn
+                            }
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    ModeChip(
+                        label = "Chairman",
+                        checked = chairman,
+                        onClick = {
+                            feedback.select()
+                            MeetingTimer.setChairmanMode(!chairman)
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                },
             )
+        },
+        bottomBar = {
+            AnimatedVisibility(
+                visible = chairman,
+                enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it } + fadeIn(),
+                exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it } + fadeOut(),
+            ) {
+                TimerBar(
+                    state = timer,
+                    onPlayPause = { feedback.click(); MeetingTimer.playPause() },
+                    onReset = { feedback.click(); MeetingTimer.reset() },
+                )
+            }
         },
         containerColor = c.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -185,28 +345,97 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
                 Text(week.chapters, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
             }
 
-            Plain(week.opening, revealIndex = 1)
-            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2) }
-            Plain(week.closing, revealIndex = 5)
+            Plain(week.opening, revealIndex = 1, timing = timing)
+            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing) }
+            Plain(week.closing, revealIndex = 5, timing = timing)
         }
     }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
+            title = { Text("Exit meeting?", textAlign = TextAlign.Center) },
+            text = {
+                Text(
+                    "Chairman mode is on. The timer will stop and the floating bubble will close.",
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showExitDialog = false; exit() },
+                    colors = ButtonDefaults.buttonColors(containerColor = c.error, contentColor = c.onError),
+                ) { Text("Exit") }
+            },
+            dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("Stay") } },
+        )
+    }
+
+    pending?.let { next ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            icon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+            title = { Text("Timer running", textAlign = TextAlign.Center) },
+            text = {
+                Text(
+                    "“${timer.label}” is still running. Start a new timer for “${timerLabel(next)}”?",
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    pending = null
+                    MeetingTimer.start(timerLabel(next), next.minutes)
+                }) { Text("Start new") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep current") } },
+        )
+    }
+}
+
+/** Chairman-mode hooks handed to each line (null when chairman mode is off). */
+private class Timing(
+    val activeLabel: String,
+    val label: (MwPart) -> String,
+    val onTime: (MwPart) -> Unit,
+)
+
+/** Small on/off pill for the top bar (Bubble / Chairman). Shows a lock while pinned on. */
+@Composable
+private fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, locked: Boolean = false) {
+    FilterChip(
+        selected = checked,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelLargeEmphasized) },
+        leadingIcon = if (checked) {
+            {
+                Icon(
+                    if (locked) Icons.Outlined.Lock else Icons.Outlined.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            }
+        } else null,
+        shape = CircleShape,
+    )
 }
 
 /** Opening / closing block: a plain rounded card, no header. */
 @Composable
-private fun Plain(parts: List<MwPart>, revealIndex: Int) {
+private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?) {
     Surface(
         shape = RoundedCornerShape(AppTokens.GroupOuter),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
     ) {
-        PartList(parts, accent = null)
+        PartList(parts, accent = null, timing = timing)
     }
 }
 
 /** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
 @Composable
-private fun Section(section: MwSection, revealIndex: Int) {
+private fun Section(section: MwSection, revealIndex: Int, timing: Timing?) {
     Column(
         Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,13 +458,13 @@ private fun Section(section: MwSection, revealIndex: Int) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            PartList(section.parts, accent = section.color)
+            PartList(section.parts, accent = section.color, timing = timing)
         }
     }
 }
 
 @Composable
-private fun PartList(parts: List<MwPart>, accent: Color?) {
+private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?) {
     Column(Modifier.padding(vertical = 4.dp)) {
         parts.forEachIndexed { i, part ->
             if (i > 0) {
@@ -244,22 +473,33 @@ private fun PartList(parts: List<MwPart>, accent: Color?) {
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            PartLine(part, accent)
+            PartLine(part, accent, timing)
         }
     }
 }
 
 /**
  * One program line, workbook style:
- *   1. Title (10 ని.)
+ *   1. Title (10 ని.)                 [▶ 10m]  ← timer button, chairman mode only
  *      note (scripture / study point)
  *      Assignee
  */
 @Composable
-private fun PartLine(part: MwPart, accent: Color?) {
+private fun PartLine(part: MwPart, accent: Color?, timing: Timing?) {
     val c = MaterialTheme.colorScheme
     val numberColor = accent?.forText() ?: c.primary
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    val isTiming = timing != null && part.minutes != null && timing.activeLabel == timing.label(part)
+    val rowTint by animateColorAsState(
+        if (isTiming) (accent ?: c.primary).copy(alpha = 0.10f) else Color.Transparent,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "mwTimingRow",
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(rowTint)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
         // Fixed-width lead so titles line up: part number, music note for songs, nothing otherwise.
         Row(Modifier.width(28.dp)) {
             when {
@@ -291,6 +531,144 @@ private fun PartLine(part: MwPart, accent: Color?) {
             if (part.assignee.isNotBlank()) {
                 Spacer(Modifier.size(2.dp))
                 Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = numberColor)
+            }
+        }
+        if (timing != null && part.minutes != null) {
+            Spacer(Modifier.width(8.dp))
+            PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
+        }
+    }
+}
+
+/** "▶ 10m" pill on each timed part in chairman mode; filled while that part is being timed. */
+@Composable
+private fun PartTimerButton(minutes: Int, active: Boolean, accent: Color, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (active) accent else c.surfaceContainerHighest,
+        contentColor = if (active) Color.White else c.onSurface,
+    ) {
+        Row(
+            Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                if (active) Icons.Outlined.Timer else Icons.Filled.PlayArrow,
+                contentDescription = "Start timer",
+                modifier = Modifier.size(16.dp),
+            )
+            Text("${minutes}m", style = MaterialTheme.typography.labelLargeEmphasized)
+        }
+    }
+}
+
+// ───────────────────────────── Timer bar ─────────────────────────────
+
+private val CountUpGreen = Color(0xFF3BBF6C)
+private val OverrunRed = Color(0xFFEF4444)
+
+/**
+ * Bottom timer bar (chairman mode): status + part on the left, big time in the middle,
+ * reset and play/pause on the right. A wavy progress line runs along the top for parts.
+ *   READY    → nothing picked (play starts a free count-up timer)
+ *   TIMING   → part countdown
+ *   OVERTIME → part ran over; counts up in red
+ *   FREE     → free timer counting up
+ */
+@Composable
+private fun TimerBar(state: MeetingTimer.State, onPlayPause: () -> Unit, onReset: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val accent = when {
+        state.isOverrun -> OverrunRed
+        state.isFree -> CountUpGreen
+        else -> c.inversePrimary
+    }
+    val idle = c.inverseOnSurface.copy(alpha = 0.45f)
+    val pulse = rememberInfiniteTransition(label = "mwOverrun")
+    val pulseAlpha by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+        label = "mwOverrunAlpha",
+    )
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = c.inverseSurface,
+        contentColor = c.inverseOnSurface,
+        border = BorderStroke(1.5.dp, accent.copy(alpha = if (state.isOverrun && state.running) pulseAlpha else 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = AppTokens.ScreenMargin, vertical = 10.dp),
+    ) {
+        Column {
+            if (state.isCountdown) {
+                LinearWavyProgressIndicator(
+                    progress = { state.progress },
+                    color = accent,
+                    trackColor = c.inverseOnSurface.copy(alpha = 0.15f),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            state.isOverrun -> "OVERTIME"
+                            state.isFree -> "FREE"
+                            state.active -> "TIMING"
+                            else -> "READY"
+                        },
+                        style = MaterialTheme.typography.labelSmallEmphasized,
+                        color = if (state.active) accent else idle,
+                    )
+                    Text(
+                        state.label.ifBlank { "—" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.active) c.inverseOnSurface.copy(alpha = 0.8f) else idle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    state.displayTime,
+                    style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                    color = when {
+                        !state.active -> idle
+                        state.isOverrun || state.isFree -> accent
+                        else -> c.inverseOnSurface
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                FilledTonalIconButton(
+                    onClick = onReset,
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = c.inverseOnSurface.copy(alpha = 0.12f),
+                        contentColor = c.inverseOnSurface,
+                    ),
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Reset")
+                }
+                Spacer(Modifier.width(4.dp))
+                FilledIconButton(
+                    onClick = onPlayPause,
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = Color.Black),
+                    modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+                ) {
+                    Icon(
+                        if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (state.running) "Pause" else "Play",
+                    )
+                }
             }
         }
     }
