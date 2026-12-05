@@ -3,6 +3,10 @@
 package com.harsha.schedy.ui.meetings
 
 import android.content.Intent
+import android.widget.Toast
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -124,7 +128,8 @@ import java.util.Locale
 // type, theme surfaces.
 //
 // Normal mode: number, title and name only; tap a part to open its dropdown
-// (scriptures, study point, material links, reader, roving). Links open in
+// (scriptures, study point, material links, reader, roving) and a Notes button
+// (future: opens that part's note page, like Assembly notes). Links open in
 // JW Library when installed, otherwise the browser.
 //
 // Chairman mode (top bar): every dropdown is open, each timed part gets a "▶ 10m" button, a timer bar
@@ -273,7 +278,14 @@ private fun weekRange(date: LocalDate): String {
 
 /** Opened from the Midweek meeting row on the Meetings tab: the program for [date]. */
 @Composable
-fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
+fun MidweekMeetingScreen(
+    date: LocalDate = LocalDate.now(),
+    onBack: () -> Unit,
+    // Future: open the part's note page (like Assembly notes). Null = not built yet → "coming soon".
+    onOpenNotes: ((noteTitle: String) -> Unit)? = null,
+    // Future: titles that already have a note, so those parts show a dot.
+    notedTitles: Set<String> = emptySet(),
+) {
     val week = remember(date) { sampleWeek(date) }
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -338,12 +350,21 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
         else MeetingTimer.start(timerLabel(part), mins)
     }
     val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
-    val openLink: (String) -> Unit = { url ->
-        feedback.click()
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) { }
-    }
+    val actions = MwActions(
+        openLink = { url ->
+            feedback.click()
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        },
+        openNotes = { part ->
+            feedback.click()
+            val title = midweekNoteTitle(date, part)
+            if (onOpenNotes != null) onOpenNotes(title)
+            else Toast.makeText(context, "Meeting notes are coming soon", Toast.LENGTH_SHORT).show()
+        },
+        hasNote = { part -> midweekNoteTitle(date, part) in notedTitles },
+    )
 
     Scaffold(
         topBar = {
@@ -414,9 +435,9 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
                 Text(week.chapters, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
             }
 
-            Plain(week.opening, revealIndex = 1, timing = timing, openLink = openLink)
-            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, openLink = openLink) }
-            Plain(week.closing, revealIndex = 5, timing = timing, openLink = openLink)
+            Plain(week.opening, revealIndex = 1, timing = timing, actions = actions)
+            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, actions = actions) }
+            Plain(week.closing, revealIndex = 5, timing = timing, actions = actions)
         }
     }
 
@@ -463,6 +484,44 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
     }
 }
 
+/** Link / notes callbacks handed down to every line. */
+private class MwActions(
+    val openLink: (String) -> Unit,
+    val openNotes: (MwPart) -> Unit,
+    val hasNote: (MwPart) -> Boolean,
+)
+
+/**
+ * Title of a part's note, stable per week (like Assembly notes use the talk title):
+ * "Midweek 2026-12-07 · 1. Talk title". The Monday of the week keeps it the same all week.
+ */
+private fun midweekNoteTitle(date: LocalDate, part: MwPart): String {
+    val mon = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return "Midweek $mon · ${part.number?.let { "$it. " } ?: ""}${part.title}"
+}
+
+/** "Notes" pill at the bottom of a part's dropdown; future: opens that part's note page. */
+@Composable
+private fun NotesButton(hasNote: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = c.secondaryContainer,
+        contentColor = c.onSecondaryContainer,
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(if (hasNote) "Open notes" else "Take notes", style = MaterialTheme.typography.labelLargeEmphasized)
+        }
+    }
+}
+
 /** Chairman-mode hooks handed to each line (null when chairman mode is off). */
 private class Timing(
     val activeLabel: String,
@@ -492,19 +551,19 @@ private fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, locke
 
 /** Opening / closing block: a plain rounded card, no header. */
 @Composable
-private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, openLink: (String) -> Unit) {
+private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, actions: MwActions) {
     Surface(
         shape = RoundedCornerShape(AppTokens.GroupOuter),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
     ) {
-        PartList(parts, accent = null, timing = timing, openLink = openLink)
+        PartList(parts, accent = null, timing = timing, actions = actions)
     }
 }
 
 /** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
 @Composable
-private fun Section(section: MwSection, revealIndex: Int, timing: Timing?, openLink: (String) -> Unit) {
+private fun Section(section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions) {
     Column(
         Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -527,13 +586,13 @@ private fun Section(section: MwSection, revealIndex: Int, timing: Timing?, openL
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            PartList(section.parts, accent = section.color, timing = timing, openLink = openLink)
+            PartList(section.parts, accent = section.color, timing = timing, actions = actions)
         }
     }
 }
 
 @Composable
-private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, openLink: (String) -> Unit) {
+private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, actions: MwActions) {
     Column(Modifier.padding(vertical = 4.dp)) {
         parts.forEachIndexed { i, part ->
             if (i > 0) {
@@ -542,7 +601,7 @@ private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, openL
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            PartLine(part, accent, timing, openLink)
+            PartLine(part, accent, timing, actions)
         }
     }
 }
@@ -556,11 +615,13 @@ private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, openL
  * JW Library or the browser. In chairman mode every dropdown is open.
  */
 @Composable
-private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, openLink: (String) -> Unit) {
+private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwActions) {
     val c = MaterialTheme.colorScheme
     val feedback = rememberAppFeedback()
     val numberColor = accent?.forText() ?: c.primary
-    val hasDetails = part.details.isNotEmpty()
+    // Numbered parts always get a dropdown: it holds the Notes button even when there are no details.
+    val canNote = part.number != null
+    val hasDetails = part.details.isNotEmpty() || canNote
     val chairman = timing != null
     var open by rememberSaveable(part.title, part.number) { mutableStateOf(false) }
     val expanded = hasDetails && (chairman || open)
@@ -616,6 +677,13 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, openLink: (S
                 if (part.assignee.isNotBlank()) {
                     Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = numberColor)
                 }
+                if (canNote && actions.hasNote(part)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = MaterialShapes.Cookie9Sided.toShape(), color = c.primary, modifier = Modifier.size(10.dp)) {}
+                        Spacer(Modifier.width(6.dp))
+                        Text("Notes", style = MaterialTheme.typography.labelSmall, color = c.primary)
+                    }
+                }
             }
             if (timing != null && part.minutes != null) {
                 Spacer(Modifier.width(8.dp))
@@ -640,7 +708,8 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, openLink: (S
                 Modifier.padding(start = 28.dp, top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                part.details.forEach { DetailLink(it, openLink) }
+                part.details.forEach { DetailLink(it, actions.openLink) }
+                if (canNote) NotesButton(hasNote = actions.hasNote(part)) { actions.openNotes(part) }
             }
         }
     }
@@ -648,7 +717,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, openLink: (S
 
 /** A dropdown line: tappable link (underlined, opens JW Library / browser) or a plain person line. */
 @Composable
-private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
+private fun DetailLink(detail: MwDetail, actions: MwActions) {
     val c = MaterialTheme.colorScheme
     val icon = when (detail.kind) {
         DetailKind.Scripture -> Icons.AutoMirrored.Outlined.MenuBook
