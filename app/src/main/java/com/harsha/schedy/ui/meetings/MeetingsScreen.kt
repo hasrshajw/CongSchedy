@@ -383,13 +383,13 @@ private fun weekLabel(start: LocalDate): String {
 /**
  * Meetings tab: "Meetings" heading with the week range under it and a ‹ calendar › button group on the right,
  * then the same grouped-list rows as Settings / Customize App.
- * Rows are intentionally inert for now (click feedback only); wire the callbacks later.
+ * Tapping a meeting row opens that meeting's page for the date shown in the row.
  */
 @Composable
 fun MeetingsScreen(
-    onMidweekClick: () -> Unit = {},
-    onFieldServiceClick: () -> Unit = {},
-    onSundayClick: () -> Unit = {},
+    onMidweekClick: (LocalDate) -> Unit = {},
+    onFieldServiceClick: (LocalDate) -> Unit = {},
+    onSundayClick: (LocalDate) -> Unit = {},
 ) {
     val feedback = rememberAppFeedback()
 
@@ -470,7 +470,7 @@ fun MeetingsScreen(
                             subtitle = dateHeader(slot.date),
                             showChevron = true,
                             leading = { MeetingKindWell(kind) },
-                            onClick = { feedback.click(); actions[index]() },
+                            onClick = { feedback.click(); actions[index](slot.date) },
                         )
                         is WeekSlot.Off -> ExpressiveListRow(
                             pos = pos,

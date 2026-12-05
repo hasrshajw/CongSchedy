@@ -461,7 +461,8 @@ fun MainAppScaffold() {
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
-    // Pages opened from the Meetings tab rows (blank for now, top bar only).
+    // Pages opened from the Meetings tab rows; [meetingDateDay] is the tapped meeting's date (epoch day).
+    var meetingDateDay by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toEpochDay()) }
     var showMidweekMeeting by rememberSaveable { mutableStateOf(false) }
     var showFieldServiceMeeting by rememberSaveable { mutableStateOf(false) }
     var showSundayMeeting by rememberSaveable { mutableStateOf(false) }
@@ -804,9 +805,9 @@ fun MainAppScaffold() {
                                             2 -> Box(screenInsets) { PeopleScreen() }
                                             3 -> Box(screenInsets) {
                                                 MeetingsScreen(
-                                                    onMidweekClick = { showMidweekMeeting = true },
-                                                    onFieldServiceClick = { showFieldServiceMeeting = true },
-                                                    onSundayClick = { showSundayMeeting = true },
+                                                    onMidweekClick = { meetingDateDay = it.toEpochDay(); showMidweekMeeting = true },
+                                                    onFieldServiceClick = { meetingDateDay = it.toEpochDay(); showFieldServiceMeeting = true },
+                                                    onSundayClick = { meetingDateDay = it.toEpochDay(); showSundayMeeting = true },
                                                 )
                                             }
                                             4 -> Box(screenInsets) { MoreScreen() }
@@ -865,9 +866,9 @@ fun MainAppScaffold() {
                                             15 -> PermissionsScreen(onBack = { showPermissions = false })
                                             16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
                                             18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
-                                            20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(onBack = { showMidweekMeeting = false })
-                                            21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(onBack = { showFieldServiceMeeting = false })
-                                            22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(onBack = { showSundayMeeting = false })
+                                            20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showMidweekMeeting = false })
+                                            21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
+                                            22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
                                             19 -> SettingsScreen(
                                                 onOpenBibles = { showBibles = true },
                                                 onOpenAppearance = { showAppearance = true },
