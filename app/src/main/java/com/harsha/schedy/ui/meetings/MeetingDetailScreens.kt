@@ -18,19 +18,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Checkbox
@@ -66,7 +60,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Meeting program pages opened from the three rows on the Meetings tab.
+// Field Service and Sunday pages opened from the Meetings tab (Midweek lives in MidweekMeetingScreen.kt).
 // Program parts and names are SAMPLE data (same as the Assignments list on the
 // Meetings tab); start times come from the user's Meeting setup when available.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -226,7 +220,7 @@ private fun DetailList(header: String, rows: List<Triple<ImageVector, String, St
 }
 
 /** "Thursday, December 10" */
-private fun fullDate(date: LocalDate): String {
+internal fun fullDate(date: LocalDate): String {
     val locale = Locale.getDefault()
     return "${date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)}, " +
         "${date.month.getDisplayName(TextStyle.FULL, locale)} ${date.dayOfMonth}"
@@ -237,80 +231,11 @@ private fun totalMinutes(sections: List<ProgramSection>) = sections.sumOf { s ->
 private fun timeRange(start: Int, length: Int) = "${formatTime(start % 1440)} – ${formatTime((start + length) % 1440)}"
 
 /** Picks a sample name that changes from week to week so pages don't all look identical. */
-private fun pick(names: List<String>, date: LocalDate, salt: Int): String =
+internal fun pick(names: List<String>, date: LocalDate, salt: Int): String =
     names[Math.floorMod(Math.floorDiv(date.toEpochDay(), 7L).toInt() + salt, names.size)]
 
-private val Brothers = listOf("Bro. Suresh Kumar", "Bro. Daniel Raju", "Bro. Prakash Rao", "Bro. John Paul", "Bro. Kiran Babu", "Bro. Samuel Reddy")
-private val Sisters = listOf("Sis. Anita", "Sis. Grace", "Sis. Lydia", "Sis. Priya", "Sis. Ruth", "Sis. Esther")
-
-// ───────────────────────────── Midweek ─────────────────────────────
-
-private fun midweekProgram(date: LocalDate): List<ProgramSection> = listOf(
-    ProgramSection(
-        "Opening",
-        listOf(
-            ProgramPart(Icons.Outlined.VolunteerActivism, "Song and Prayer", 5, pick(Brothers, date, 1)),
-            ProgramPart(Icons.Outlined.Gavel, "Opening Comments", 1, pick(Brothers, date, 0) + " (Chairman)"),
-        ),
-    ),
-    ProgramSection(
-        "Treasures from God's Word",
-        listOf(
-            ProgramPart(Icons.Outlined.Mic, "Talk", 10, pick(Brothers, date, 2)),
-            ProgramPart(Icons.Outlined.AutoAwesome, "Spiritual Gems", 10, pick(Brothers, date, 3)),
-            ProgramPart(Icons.AutoMirrored.Outlined.MenuBook, "Bible Reading", 4, pick(Brothers, date, 4)),
-        ),
-    ),
-    ProgramSection(
-        "Apply Yourself to the Field Ministry",
-        listOf(
-            ProgramPart(Icons.Outlined.ChatBubbleOutline, "Starting a Conversation", 3, "${pick(Sisters, date, 0)} & ${pick(Sisters, date, 1)}"),
-            ProgramPart(Icons.Outlined.Refresh, "Following Up", 4, "${pick(Sisters, date, 2)} & ${pick(Sisters, date, 3)}"),
-            ProgramPart(Icons.Outlined.School, "Making Disciples", 5, "${pick(Sisters, date, 4)} & ${pick(Sisters, date, 5)}"),
-        ),
-    ),
-    ProgramSection(
-        "Living as Christians",
-        listOf(
-            ProgramPart(Icons.Outlined.VolunteerActivism, "Song", 3),
-            ProgramPart(Icons.Outlined.Mic, "Local Needs", 15, pick(Brothers, date, 5)),
-            ProgramPart(Icons.Outlined.Book, "Congregation Bible Study", 30, pick(Brothers, date, 1) + " · Reader: " + pick(Brothers, date, 3)),
-        ),
-    ),
-    ProgramSection(
-        "Concluding",
-        listOf(
-            ProgramPart(Icons.Outlined.Gavel, "Concluding Comments", 3, pick(Brothers, date, 0)),
-            ProgramPart(Icons.Outlined.VolunteerActivism, "Song and Prayer", 5, pick(Brothers, date, 4)),
-        ),
-    ),
-)
-
-/** Opened from the Midweek meeting row on the Meetings tab: the full program for [date]. */
-@Composable
-fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
-    val context = LocalContext.current
-    remember(context) { MeetingRepository.init(context); true }
-    val start = MeetingRepository.prefs.midweekMinutes
-    val program = remember(date) { midweekProgram(date) }
-    val total = totalMinutes(program)
-    val c = MaterialTheme.colorScheme
-    val accent = Accent(c.secondaryContainer, c.onSecondaryContainer)
-
-    MeetingPage("Midweek Meeting", onBack) {
-        Box(Modifier.revealOnEnter(index = 0, playOnceKey = "mw-hero")) {
-            MeetingHero(
-                icon = Icons.Outlined.Event,
-                accent = accent,
-                title = "Life and Ministry",
-                date = date,
-                timeRange = timeRange(start, total),
-                facts = listOf("$total min", "${program.sumOf { it.parts.size }} parts"),
-            )
-        }
-        ProgramList(program, start, accent, revealFrom = 1, key = "mw")
-    }
-}
+internal val Brothers = listOf("Bro. Suresh Kumar", "Bro. Daniel Raju", "Bro. Prakash Rao", "Bro. John Paul", "Bro. Kiran Babu", "Bro. Samuel Reddy")
+internal val Sisters = listOf("Sis. Anita", "Sis. Grace", "Sis. Lydia", "Sis. Priya", "Sis. Ruth", "Sis. Esther")
 
 // ───────────────────────────── Field Service ─────────────────────────────
 
