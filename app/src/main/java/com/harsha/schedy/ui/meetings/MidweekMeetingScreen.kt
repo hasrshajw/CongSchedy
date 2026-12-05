@@ -3,6 +3,9 @@
 package com.harsha.schedy.ui.meetings
 
 import android.content.Intent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.VolunteerActivism
+import androidx.compose.material.icons.outlined.Gavel
 import android.widget.Toast
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.MaterialShapes
@@ -164,6 +167,7 @@ private data class MwPart(
     val details: List<MwDetail> = emptyList(),
     val number: Int? = null,
     val song: Boolean = false,
+    val icon: ImageVector? = null, // lead icon for un-numbered lines (chairman, prayer)
 )
 
 private data class MwSection(val title: String, val color: Color, val parts: List<MwPart>)
@@ -218,7 +222,9 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     return MwWeek(
         chapters = books[w],
         opening = listOf(
-            MwPart("పాట ${song(1)}, ప్రార్థన", assignee = pick(Brothers, date, 1), song = true),
+            MwPart("చైర్మన్", assignee = chairman, icon = Icons.Outlined.Gavel),
+            MwPart("పాట ${song(1)}", song = true),
+            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 1), icon = Icons.Outlined.VolunteerActivism),
             MwPart("ఆరంభ మాటలు", 1, chairman),
         ),
         sections = listOf(
@@ -657,8 +663,8 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                         style = MaterialTheme.typography.titleMediumEmphasized,
                         color = numberColor,
                     )
-                    part.song -> Icon(
-                        Icons.Outlined.MusicNote,
+                    part.song || part.icon != null -> Icon(
+                        part.icon ?: Icons.Outlined.MusicNote,
                         contentDescription = null,
                         tint = numberColor,
                         modifier = Modifier.size(18.dp),
