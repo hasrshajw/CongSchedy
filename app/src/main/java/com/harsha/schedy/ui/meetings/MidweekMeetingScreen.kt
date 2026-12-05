@@ -717,7 +717,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
 
 /** A dropdown line: tappable link (underlined, opens JW Library / browser) or a plain person line. */
 @Composable
-private fun DetailLink(detail: MwDetail, actions: MwActions) {
+private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val icon = when (detail.kind) {
         DetailKind.Scripture -> Icons.AutoMirrored.Outlined.MenuBook
