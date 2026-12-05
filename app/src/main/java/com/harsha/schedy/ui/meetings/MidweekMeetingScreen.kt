@@ -3,6 +3,21 @@
 package com.harsha.schedy.ui.meetings
 
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextDecoration
+import java.time.temporal.IsoFields
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -108,7 +123,11 @@ import java.util.Locale
 // Material 3 Expressive only in the finish: rounded section cards, emphasized
 // type, theme surfaces.
 //
-// Chairman mode (top bar): each timed part gets a "▶ 10m" button, a timer bar
+// Normal mode: number, title and name only; tap a part to open its dropdown
+// (scriptures, study point, material links, reader, roving). Links open in
+// JW Library when installed, otherwise the browser.
+//
+// Chairman mode (top bar): every dropdown is open, each timed part gets a "▶ 10m" button, a timer bar
 // slides up at the bottom (countdown → overtime, or a free count-up timer), the
 // screen stays awake, and a floating bubble shows the time over JW Library.
 // Names and parts are SAMPLE data until real schedules are wired in.
@@ -124,12 +143,20 @@ private fun Color.forText(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) lerp(this, Color.White, 0.38f)
     else lerp(this, Color.Black, 0.22f)
 
-/** One line of the program. [note] = scriptures / study point / reader, shown small under the title. */
+/**
+ * One detail line inside a part's dropdown. [url] opens in JW Library when it is installed
+ * (it handles jw.org / wol.jw.org links), otherwise in the browser. People (reader, roving) have no url.
+ */
+private data class MwDetail(val kind: DetailKind, val text: String, val url: String? = null)
+
+private enum class DetailKind { Scripture, Study, Material, Person }
+
+/** One line of the program: number + title + assignee always; [details] in the dropdown. */
 private data class MwPart(
     val title: String,
     val minutes: Int? = null,
     val assignee: String = "",
-    val note: String = "",
+    val details: List<MwDetail> = emptyList(),
     val number: Int? = null,
     val song: Boolean = false,
 )
@@ -143,9 +170,30 @@ private data class MwWeek(
     val closing: List<MwPart>,
 )
 
+// ── Links (Telugu: wtlocale TU, WOL r146/lp-tu) ──
+
+/** Bible passage share link, e.g. Proverbs 3:1-18 → book 20, chapter 3, verses 1-18. Opens in JW Library. */
+private fun bibleLink(book: Int, chapter: Int, from: Int, to: Int): String {
+    fun code(v: Int) = "%02d%03d%03d".format(book, chapter, v)
+    return "https://www.jw.org/finder?srcid=jwlshare&wtlocale=TU&prefer=lang&pub=nwtsty&bible=${code(from)}-${code(to)}"
+}
+
+/** "Apply Yourself to Reading and Teaching" brochure (th) study points. */
+private const val STUDY_POINTS_LINK = "https://wol.jw.org/te/wol/publication/r146/lp-tu/th"
+
+/** This week's meeting page (workbook material) on the Online Library. */
+private fun weekMaterialLink(date: LocalDate): String {
+    val mon = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return "https://wol.jw.org/te/wol/meetings/r146/lp-tu/${mon.get(IsoFields.WEEK_BASED_YEAR)}/${mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+}
+
 private fun sampleWeek(date: LocalDate): MwWeek {
     val books = listOf("సామెతలు 1-3", "సామెతలు 4-6", "కీర్తనలు 90-91", "యెషయా 40-41", "మత్తయి 5-6")
     val readings = listOf("సామె 3:1-18", "సామె 4:10-27", "కీర్త 91:1-16", "యెష 40:21-31", "మత్త 6:1-15")
+    val readingLinks = listOf(
+        bibleLink(20, 3, 1, 18), bibleLink(20, 4, 10, 27), bibleLink(19, 91, 1, 16),
+        bibleLink(23, 40, 21, 31), bibleLink(40, 6, 1, 15),
+    )
     val talks = listOf(
         "యెహోవా మీద పూర్తి నమ్మకం ఉంచండి",
         "మీ హృదయాన్ని కాపాడుకోండి",
@@ -157,6 +205,9 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     val w = Math.floorMod(weekNo, books.size)
     fun song(salt: Int) = 1 + Math.floorMod(weekNo * 7 + salt * 37, 158)
     fun sisters(a: Int, b: Int) = "${pick(Sisters, date, a)} / ${pick(Sisters, date, b)}"
+    fun study(n: Int) = MwDetail(DetailKind.Study, "పని చేస్తున్న అంశం: పాఠం $n", STUDY_POINTS_LINK)
+    fun person(label: String, name: String) = MwDetail(DetailKind.Person, "$label: $name")
+    val material = MwDetail(DetailKind.Material, "ఈ వారపు కార్యక్రమం (వర్క్‌బుక్)", weekMaterialLink(date))
     val chairman = pick(Brothers, date, 0)
 
     return MwWeek(
@@ -169,17 +220,25 @@ private fun sampleWeek(date: LocalDate): MwWeek {
             MwSection(
                 "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal,
                 listOf(
-                    MwPart(talks[w], 10, pick(Brothers, date, 2), number = 1),
-                    MwPart("దేవుని వాక్యంలో రత్నాలు", 10, pick(Brothers, date, 3), number = 2),
-                    MwPart("బైబిలు పఠనం", 4, pick(Brothers, date, 4), "${readings[w]} (పాఠం ${1 + Math.floorMod(w * 3, 20)})", number = 3),
+                    MwPart(talks[w], 10, pick(Brothers, date, 2), listOf(material), number = 1),
+                    MwPart(
+                        "దేవుని వాక్యంలో రత్నాలు", 10, pick(Brothers, date, 3),
+                        listOf(MwDetail(DetailKind.Scripture, books[w], readingLinks[w]), material, person("రోవింగ్", pick(Brothers, date, 5))),
+                        number = 2,
+                    ),
+                    MwPart(
+                        "బైబిలు పఠనం", 4, pick(Brothers, date, 4),
+                        listOf(MwDetail(DetailKind.Scripture, readings[w], readingLinks[w]), study(1 + Math.floorMod(w * 3, 20))),
+                        number = 3,
+                    ),
                 ),
             ),
             MwSection(
                 "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber,
                 listOf(
-                    MwPart("సంభాషణ మొదలుపెట్టడం", 3, sisters(0, 1), "ఇంటింటి పరిచర్య (పాఠం 1)", number = 4),
-                    MwPart("మళ్లీ కలవడం", 4, sisters(2, 3), "అనియత సాక్ష్యం (పాఠం 9)", number = 5),
-                    MwPart("శిష్యుల్ని చేయడం", 5, sisters(4, 5), "(పాఠం 12)", number = 6),
+                    MwPart("సంభాషణ మొదలుపెట్టడం", 3, sisters(0, 1), listOf(MwDetail(DetailKind.Material, "ఇంటింటి పరిచర్య", weekMaterialLink(date)), study(1)), number = 4),
+                    MwPart("మళ్లీ కలవడం", 4, sisters(2, 3), listOf(MwDetail(DetailKind.Material, "అనియత సాక్ష్యం", weekMaterialLink(date)), study(9)), number = 5),
+                    MwPart("శిష్యుల్ని చేయడం", 5, sisters(4, 5), listOf(material, study(12)), number = 6),
                 ),
             ),
             MwSection(
@@ -187,7 +246,11 @@ private fun sampleWeek(date: LocalDate): MwWeek {
                 listOf(
                     MwPart("పాట ${song(2)}", song = true),
                     MwPart("స్థానిక అవసరాలు", 15, pick(Brothers, date, 5), number = 7),
-                    MwPart("సంఘ బైబిలు అధ్యయనం", 30, pick(Brothers, date, 1), "చదివేవారు: ${pick(Brothers, date, 3)}", number = 8),
+                    MwPart(
+                        "సంఘ బైబిలు అధ్యయనం", 30, pick(Brothers, date, 1),
+                        listOf(material, person("చదివేవారు", pick(Brothers, date, 3)), person("రోవింగ్", pick(Brothers, date, 4))),
+                        number = 8,
+                    ),
                 ),
             ),
         ),
@@ -275,6 +338,12 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
         else MeetingTimer.start(timerLabel(part), mins)
     }
     val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
+    val openLink: (String) -> Unit = { url ->
+        feedback.click()
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { }
+    }
 
     Scaffold(
         topBar = {
@@ -345,9 +414,9 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
                 Text(week.chapters, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
             }
 
-            Plain(week.opening, revealIndex = 1, timing = timing)
-            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing) }
-            Plain(week.closing, revealIndex = 5, timing = timing)
+            Plain(week.opening, revealIndex = 1, timing = timing, openLink = openLink)
+            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, openLink = openLink) }
+            Plain(week.closing, revealIndex = 5, timing = timing, openLink = openLink)
         }
     }
 
@@ -423,19 +492,19 @@ private fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, locke
 
 /** Opening / closing block: a plain rounded card, no header. */
 @Composable
-private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?) {
+private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, openLink: (String) -> Unit) {
     Surface(
         shape = RoundedCornerShape(AppTokens.GroupOuter),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
     ) {
-        PartList(parts, accent = null, timing = timing)
+        PartList(parts, accent = null, timing = timing, openLink = openLink)
     }
 }
 
 /** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
 @Composable
-private fun Section(section: MwSection, revealIndex: Int, timing: Timing?) {
+private fun Section(section: MwSection, revealIndex: Int, timing: Timing?, openLink: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -458,13 +527,13 @@ private fun Section(section: MwSection, revealIndex: Int, timing: Timing?) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            PartList(section.parts, accent = section.color, timing = timing)
+            PartList(section.parts, accent = section.color, timing = timing, openLink = openLink)
         }
     }
 }
 
 @Composable
-private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?) {
+private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, openLink: (String) -> Unit) {
     Column(Modifier.padding(vertical = 4.dp)) {
         parts.forEachIndexed { i, part ->
             if (i > 0) {
@@ -473,69 +542,140 @@ private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?) {
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            PartLine(part, accent, timing)
+            PartLine(part, accent, timing, openLink)
         }
     }
 }
 
 /**
- * One program line, workbook style:
- *   1. Title (10 ని.)                 [▶ 10m]  ← timer button, chairman mode only
- *      note (scripture / study point)
- *      Assignee
+ * One program line, workbook style. Always shown:
+ *        ┌ Title (10 ని.)              [▶ 10m] ⌄
+ *   1.   ┤                                       ← number centred on the title + name block
+ *        └ Assignee
+ * Tap to open the dropdown (scriptures, study point, material, reader, roving); links open in
+ * JW Library or the browser. In chairman mode every dropdown is open.
  */
 @Composable
-private fun PartLine(part: MwPart, accent: Color?, timing: Timing?) {
+private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, openLink: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val feedback = rememberAppFeedback()
     val numberColor = accent?.forText() ?: c.primary
+    val hasDetails = part.details.isNotEmpty()
+    val chairman = timing != null
+    var open by rememberSaveable(part.title, part.number) { mutableStateOf(false) }
+    val expanded = hasDetails && (chairman || open)
     val isTiming = timing != null && part.minutes != null && timing.activeLabel == timing.label(part)
     val rowTint by animateColorAsState(
         if (isTiming) (accent ?: c.primary).copy(alpha = 0.10f) else Color.Transparent,
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "mwTimingRow",
     )
-    Row(
+    val arrow by animateFloatAsState(
+        if (expanded) 180f else 0f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "mwArrow",
+    )
+
+    Column(
         Modifier
             .fillMaxWidth()
             .background(rowTint)
+            .then(
+                if (hasDetails && !chairman) {
+                    Modifier.clickable { feedback.select(); open = !open }
+                } else Modifier,
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        // Fixed-width lead so titles line up: part number, music note for songs, nothing otherwise.
-        Row(Modifier.width(28.dp)) {
-            when {
-                part.number != null -> Text(
-                    "${part.number}.",
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Fixed-width lead, vertically centred on the part: number, music note for songs, or empty.
+            Box(Modifier.width(28.dp)) {
+                when {
+                    part.number != null -> Text(
+                        "${part.number}.",
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        color = numberColor,
+                    )
+                    part.song -> Icon(
+                        Icons.Outlined.MusicNote,
+                        contentDescription = null,
+                        tint = numberColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    buildString {
+                        append(part.title)
+                        if (part.minutes != null) append(" (${part.minutes} ని.)")
+                    },
                     style = MaterialTheme.typography.titleSmallEmphasized,
-                    color = numberColor,
+                    color = c.onSurface,
                 )
-                part.song -> Icon(
-                    Icons.Outlined.MusicNote,
-                    contentDescription = null,
-                    tint = numberColor,
-                    modifier = Modifier.padding(top = 1.dp).size(18.dp),
+                if (part.assignee.isNotBlank()) {
+                    Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = numberColor)
+                }
+            }
+            if (timing != null && part.minutes != null) {
+                Spacer(Modifier.width(8.dp))
+                PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
+            }
+            if (hasDetails && !chairman) {
+                Icon(
+                    Icons.Outlined.ExpandMore,
+                    contentDescription = if (expanded) "Hide details" else "Show details",
+                    tint = c.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).size(22.dp).rotate(arrow),
                 )
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                buildString {
-                    append(part.title)
-                    if (part.minutes != null) append(" (${part.minutes} ని.)")
-                },
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                color = c.onSurface,
-            )
-            if (part.note.isNotBlank()) {
-                Text(part.note, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            }
-            if (part.assignee.isNotBlank()) {
-                Spacer(Modifier.size(2.dp))
-                Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = numberColor)
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(
+                Modifier.padding(start = 28.dp, top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                part.details.forEach { DetailLink(it, openLink) }
             }
         }
-        if (timing != null && part.minutes != null) {
-            Spacer(Modifier.width(8.dp))
-            PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
+    }
+}
+
+/** A dropdown line: tappable link (underlined, opens JW Library / browser) or a plain person line. */
+@Composable
+private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val icon = when (detail.kind) {
+        DetailKind.Scripture -> Icons.AutoMirrored.Outlined.MenuBook
+        DetailKind.Study -> Icons.Outlined.School
+        DetailKind.Material -> Icons.Outlined.Link
+        DetailKind.Person -> Icons.Outlined.Person
+    }
+    val url = detail.url
+    val color = if (url != null) c.primary else c.onSurfaceVariant
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .then(if (url != null) Modifier.clickable { openLink(url) } else Modifier)
+            .padding(vertical = 4.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            detail.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            textDecoration = if (url != null) TextDecoration.Underline else TextDecoration.None,
+        )
+        if (url != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open", tint = color, modifier = Modifier.size(14.dp))
         }
     }
 }
