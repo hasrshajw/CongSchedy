@@ -2,6 +2,22 @@
 
 package com.harsha.schedy.ui.meetings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -85,15 +101,19 @@ private fun Color.readable(): Color =
 private data class MwSong(val number: String, val title: String = "", val scripture: String = "")
 
 private sealed interface MwRow {
-    /** Numbered part. [lines] are shown under the title (names, roving, etc.). */
+    /** Numbered part: title + assignee always visible; the rest opens in a dropdown. */
     data class Part(
         val number: Int,
         val title: String,
         val minutes: Int?,
-        val lines: List<String>,
-        val detail: String = "",      // scriptures / description
-        val counsel: String = "",     // counsel point
-    ) : MwRow
+        val assignee: String,
+        val detail: String = "",      // scriptures / description  (dropdown)
+        val counsel: String = "",     // counsel point             (dropdown)
+        val roving: String = "",      // roving mic                (dropdown)
+        val reader: String = "",      // reader                    (dropdown)
+    ) : MwRow {
+        val hasDetails: Boolean get() = detail.isNotBlank() || counsel.isNotBlank() || roving.isNotBlank() || reader.isNotBlank()
+    }
     data class Song(val label: String, val song: MwSong) : MwRow
 }
 
@@ -130,10 +150,10 @@ private fun sampleMidweek(date: LocalDate): MidweekWeek {
         MwSection(
             "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal, Icons.Outlined.AutoStories,
             listOf(
-                MwRow.Part(++n, talks[w], 10, listOf(pick(Brothers, date, 2))),
-                MwRow.Part(++n, "దేవుని వాక్యంలో రత్నాలు", 10, listOf(pick(Brothers, date, 3), "రోవింగ్: ${pick(Brothers, date, 5)}")),
+                MwRow.Part(++n, talks[w], 10, pick(Brothers, date, 2)),
+                MwRow.Part(++n, "దేవుని వాక్యంలో రత్నాలు", 10, pick(Brothers, date, 3), roving = pick(Brothers, date, 5)),
                 MwRow.Part(
-                    ++n, "చదవాల్సిన బైబిలు భాగం", 4, listOf(pick(Brothers, date, 4)),
+                    ++n, "చదవాల్సిన బైబిలు భాగం", 4, pick(Brothers, date, 4),
                     detail = readings[w], counsel = "పాఠం ${1 + Math.floorMod(w * 3, 20)}",
                 ),
             ),
@@ -141,19 +161,19 @@ private fun sampleMidweek(date: LocalDate): MidweekWeek {
         MwSection(
             "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber, Icons.AutoMirrored.Outlined.DirectionsWalk,
             listOf(
-                MwRow.Part(++n, "సంభాషణ మొదలుపెట్టడం", 3, listOf(sisters(0, 1)), detail = "ఇంటింటి పరిచర్య", counsel = "పాఠం 1"),
-                MwRow.Part(++n, "ఆసక్తి చూపించిన వాళ్లను మళ్లీ కలవడం", 4, listOf(sisters(2, 3)), detail = "అనియత సాక్ష్యం", counsel = "పాఠం 9"),
-                MwRow.Part(++n, "శిష్యుల్ని చేయడం", 5, listOf(sisters(4, 5)), counsel = "పాఠం 12"),
+                MwRow.Part(++n, "సంభాషణ మొదలుపెట్టడం", 3, sisters(0, 1), detail = "ఇంటింటి పరిచర్య", counsel = "పాఠం 1"),
+                MwRow.Part(++n, "ఆసక్తి చూపించిన వాళ్లను మళ్లీ కలవడం", 4, sisters(2, 3), detail = "అనియత సాక్ష్యం", counsel = "పాఠం 9"),
+                MwRow.Part(++n, "శిష్యుల్ని చేయడం", 5, sisters(4, 5), counsel = "పాఠం 12"),
             ),
         ),
         MwSection(
             "మన క్రైస్తవ జీవితం", SectionCrimson, Icons.Outlined.Groups,
             listOf(
                 MwRow.Song("మధ్య పాట", song(2)),
-                MwRow.Part(++n, "స్థానిక అవసరాలు", 15, listOf(pick(Brothers, date, 5))),
+                MwRow.Part(++n, "స్థానిక అవసరాలు", 15, pick(Brothers, date, 5)),
                 MwRow.Part(
-                    ++n, "సంఘ బైబిలు అధ్యయనం", 30,
-                    listOf("${pick(Brothers, date, 1)} & ${pick(Brothers, date, 3)}", "రోవింగ్: ${pick(Brothers, date, 4)}"),
+                    ++n, "సంఘ బైబిలు అధ్యయనం", 30, pick(Brothers, date, 1),
+                    reader = pick(Brothers, date, 3), roving = pick(Brothers, date, 4),
                 ),
             ),
         ),
@@ -188,6 +208,8 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
         topBar = {
             StudyTopBar(
                 title = "Midweek",
+                subtitle = fullDate(date),
+                keepTitleInPlace = true,
                 navigationIcon = { ExpressiveBackButton(onClick = onBack) },
             )
         },
@@ -209,16 +231,10 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        fullDate(date),
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        color = c.onSurface,
-                        modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp),
-                    )
                     Surface(shape = CircleShape, color = c.primaryContainer, contentColor = c.onPrimaryContainer) {
                         Row(
                             Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
@@ -271,15 +287,21 @@ fun MidweekMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) 
 
 /** Connected group card: corners follow [pos] and morph while pressed; slight scale on press. */
 @Composable
-private fun GroupCard(pos: GroupPos, accent: Color?, content: @Composable () -> Unit) {
+private fun GroupCard(
+    pos: GroupPos,
+    accent: Color?,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     val feedback = rememberAppFeedback()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Surface(
-        onClick = { feedback.click() },
+        onClick = onClick ?: { feedback.click() },
         shape = rememberGroupShape(pos, pressed),
-        color = c.surfaceContainerLow,
+        color = container,
         interactionSource = interaction,
         modifier = Modifier
             .fillMaxWidth()
@@ -312,9 +334,9 @@ private fun SectionBanner(title: String, color: Color, icon: ImageVector) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
@@ -325,7 +347,7 @@ private fun SectionBanner(title: String, color: Color, icon: ImageVector) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
                 }
             }
-            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center)
         }
     }
 }
@@ -333,55 +355,109 @@ private fun SectionBanner(title: String, color: Color, icon: ImageVector) {
 @Composable
 private fun PartCard(pos: GroupPos, part: MwRow.Part, color: Color) {
     val c = MaterialTheme.colorScheme
+    val feedback = rememberAppFeedback()
     val tint = color.readable()
-    GroupCard(pos, color) {
-        Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
+    var expanded by rememberSaveable(part.number) { mutableStateOf(false) }
+    val arrow by animateFloatAsState(
+        if (expanded) 180f else 0f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "mwPartArrow",
+    )
+    val container by animateColorAsState(
+        if (expanded) c.surfaceContainerHigh else c.surfaceContainerLow,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "mwPartContainer",
+    )
+
+    GroupCard(
+        pos = pos,
+        accent = color,
+        container = container,
+        onClick = if (part.hasDetails) {
+            { feedback.select(); expanded = !expanded }
+        } else null,
+    ) {
+        Column(
+            Modifier
+                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = BadgeShapes[(part.number - 1) % BadgeShapes.size].toShape(),
-                    color = color.copy(alpha = 0.16f),
-                    contentColor = tint,
-                    modifier = Modifier.size(32.dp),
+                    color = color,
+                    contentColor = Color.White,
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("${part.number}", style = MaterialTheme.typography.labelLargeEmphasized)
+                        Text("${part.number}", style = MaterialTheme.typography.titleSmallEmphasized)
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    part.title,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                    color = tint,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(part.title, style = MaterialTheme.typography.titleSmallEmphasized, color = tint)
+                    if (part.assignee.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+                    }
+                }
                 if (part.minutes != null) {
-                    Surface(shape = CircleShape, color = c.surfaceContainerHighest, modifier = Modifier.padding(start = 8.dp)) {
+                    Surface(shape = CircleShape, color = color.copy(alpha = 0.14f), modifier = Modifier.padding(start = 8.dp)) {
                         Text(
                             "${part.minutes} ని.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            color = tint,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
+                if (part.hasDetails) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (expanded) color.copy(alpha = 0.16f) else c.surfaceContainerHighest,
+                        modifier = Modifier.padding(start = 6.dp).size(28.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.ExpandMore,
+                                contentDescription = if (expanded) "Hide details" else "Show details",
+                                tint = if (expanded) tint else c.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp).rotate(arrow),
+                            )
+                        }
+                    }
+                }
             }
-            Column(Modifier.padding(start = 44.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (part.detail.isNotBlank()) {
-                    Text(part.detail, style = MaterialTheme.typography.bodyMedium, color = c.primary)
-                }
-                if (part.counsel.isNotBlank()) {
-                    Text("పని చేస్తున్న అంశం : ${part.counsel}", style = MaterialTheme.typography.bodyMedium, color = c.primary)
-                }
-                if (part.detail.isNotBlank() || part.counsel.isNotBlank()) Spacer(Modifier.height(4.dp))
-                part.lines.forEachIndexed { i, line ->
-                    Text(
-                        line,
-                        style = if (i == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
-                        color = if (i == 0) c.onSurface else c.onSurfaceVariant,
-                    )
+
+            // Dropdown: scriptures / description, counsel point, reader, roving.
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = color.copy(alpha = 0.08f),
+                    modifier = Modifier.fillMaxWidth().padding(start = 54.dp, top = 12.dp),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (part.detail.isNotBlank()) DetailLine(Icons.AutoMirrored.Outlined.MenuBook, part.detail, c.primary)
+                        if (part.counsel.isNotBlank()) DetailLine(Icons.Outlined.School, "పని చేస్తున్న అంశం : ${part.counsel}", c.primary)
+                        if (part.reader.isNotBlank()) DetailLine(Icons.Outlined.RecordVoiceOver, "చదివేవారు: ${part.reader}", c.onSurfaceVariant)
+                        if (part.roving.isNotBlank()) DetailLine(Icons.Outlined.Mic, "రోవింగ్: ${part.roving}", c.onSurfaceVariant)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DetailLine(icon: ImageVector, text: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
