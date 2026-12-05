@@ -7,6 +7,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
+import com.harsha.schedy.notifications.AppNotifications
 import com.harsha.schedy.telemetry.CrashReporter
 
 class MinistryApplication : Application() {
@@ -34,11 +35,23 @@ class MinistryApplication : Application() {
         remoteConfig.fetchAndActivate()
             .addOnFailureListener { CrashReporter.record("RemoteConfig", it, "fetchAndActivate failed") }
 
+        // Push channel must exist before a push arrives while the app is closed (else "Miscellaneous" is used).
+        AppNotifications.ensureChannel(this)
+
         // FCM: request token so the device is registered (token available via MessagingService).
         FirebaseMessaging.getInstance().token
             .addOnCompleteListener { task ->
                 // Token is ready when successful; a failure means push messages won't arrive.
                 task.exception?.let { CrashReporter.record("FCM", it, "Could not get FCM token") }
             }
+
+        // Admin broadcasts (see /admin) are sent to this topic. Only this app subscribes to it, so
+        // other apps in the same Firebase project (e.g. com.harsha.myapplication) never receive them.
+        FirebaseMessaging.getInstance().subscribeToTopic(ADMIN_BROADCAST_TOPIC)
+            .addOnFailureListener { CrashReporter.record("FCM", it, "Could not subscribe to $ADMIN_BROADCAST_TOPIC") }
+    }
+
+    private companion object {
+        const val ADMIN_BROADCAST_TOPIC = "all_users"
     }
 }

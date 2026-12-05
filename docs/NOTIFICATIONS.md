@@ -40,3 +40,12 @@ same path. An alarm for a meeting that was moved or removed since is ignored (`M
 - Turning off "Alarms & reminders" or the notification permission / channel in system settings.
 - `USE_EXACT_ALARM` (auto-granted) is restricted by Google Play to alarm-clock and calendar apps, so this app uses
   `SCHEDULE_EXACT_ALARM` plus the prompt above.
+
+## Admin push notifications (FCM)
+
+A browser admin panel in `admin/` (hosted on Vercel) sends a push to the FCM topic `all_users`.
+`MinistryApplication` subscribes this app (`com.harsha.schedy`) to that topic; other apps in the same Firebase project do
+not, so they never receive these messages. The message carries a `notification` payload, so the system tray shows it when
+the app is closed, and `MyFirebaseMessagingService` shows it when the app is open. The `fcm_default` channel is created at
+startup (`AppNotifications.ensureChannel`). Android 13+ users still need to allow the notification permission.
+See `admin/README.md` for deployment.
