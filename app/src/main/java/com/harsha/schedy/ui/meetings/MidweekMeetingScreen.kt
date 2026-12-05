@@ -49,8 +49,8 @@ import java.util.Locale
 //   DECEMBER 8-14
 //   సామెతలు 1-3                       ← week header
 //   ┌ Song · Prayer · Opening comments ┐
-//   ┌█████ దేవుని వాక్యంలో ఉన్న సంపద █████┐  ← solid colour bar
-//   │ 1. Talk title (10 ని.)            │
+//   (█████ దేవుని వాక్యంలో ఉన్న సంపద █████)  ← separate solid colour bar
+//   ┌ 1. Talk title (10 ని.)            ┐  ← parts card below it
 //   │    Assignee                       │
 //   └───────────────────────────────────┘
 //   … three sections, then concluding comments · song · prayer.
@@ -204,23 +204,31 @@ private fun Plain(parts: List<MwPart>, revealIndex: Int) {
     }
 }
 
-/** Workbook section: solid colour bar with the centred title, parts listed underneath. */
+/** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
 @Composable
 private fun Section(section: MwSection, revealIndex: Int) {
-    Surface(
-        shape = RoundedCornerShape(AppTokens.GroupOuter),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
+    Column(
+        Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column {
-            Surface(color = section.color, contentColor = Color.White, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    section.title,
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            }
+        Surface(
+            shape = RoundedCornerShape(AppTokens.GroupOuter),
+            color = section.color,
+            contentColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                section.title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(AppTokens.GroupOuter),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             PartList(section.parts, accent = section.color)
         }
     }
