@@ -392,7 +392,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings
+    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -461,6 +461,10 @@ fun MainAppScaffold() {
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
+    // Pages opened from the Meetings tab rows (blank for now, top bar only).
+    var showMidweekMeeting by rememberSaveable { mutableStateOf(false) }
+    var showFieldServiceMeeting by rememberSaveable { mutableStateOf(false) }
+    var showSundayMeeting by rememberSaveable { mutableStateOf(false) }
     var showWidgets by rememberSaveable { mutableStateOf(false) }
     // Settings is no longer a tab: it opens from the cloud button on the Home top bar (and from More).
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -497,6 +501,9 @@ fun MainAppScaffold() {
         showPermissions -> SubScreen.Permissions
         showMeetingSetup -> SubScreen.MeetingSetup
         showWidgets -> SubScreen.Widgets
+        showMidweekMeeting -> SubScreen.MidweekMeeting
+        showFieldServiceMeeting -> SubScreen.FieldServiceMeeting
+        showSundayMeeting -> SubScreen.SundayMeeting
         assemblyEvent != null -> SubScreen.AssemblyConvention
         showSettings -> SubScreen.Settings
         else -> null
@@ -536,6 +543,9 @@ fun MainAppScaffold() {
             SubScreen.Permissions -> showPermissions = false
             SubScreen.MeetingSetup -> showMeetingSetup = false
             SubScreen.Widgets -> showWidgets = false
+            SubScreen.MidweekMeeting -> showMidweekMeeting = false
+            SubScreen.FieldServiceMeeting -> showFieldServiceMeeting = false
+            SubScreen.SundayMeeting -> showSundayMeeting = false
             SubScreen.Settings -> showSettings = false
             SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
@@ -689,6 +699,9 @@ fun MainAppScaffold() {
                         showWidgets -> 18
                         assemblyEvent != null -> 17
                         showSettings -> 19
+                        showMidweekMeeting -> 20
+                        showFieldServiceMeeting -> 21
+                        showSundayMeeting -> 22
                         else -> 0
                     },
                     transitionSpec = {
@@ -789,7 +802,13 @@ fun MainAppScaffold() {
                                                 contentPadding = innerPadding,
                                             )
                                             2 -> Box(screenInsets) { PeopleScreen() }
-                                            3 -> Box(screenInsets) { MeetingsScreen() }
+                                            3 -> Box(screenInsets) {
+                                                MeetingsScreen(
+                                                    onMidweekClick = { showMidweekMeeting = true },
+                                                    onFieldServiceClick = { showFieldServiceMeeting = true },
+                                                    onSundayClick = { showSundayMeeting = true },
+                                                )
+                                            }
                                             4 -> Box(screenInsets) { MoreScreen() }
                                         }
                                     }
@@ -846,6 +865,9 @@ fun MainAppScaffold() {
                                             15 -> PermissionsScreen(onBack = { showPermissions = false })
                                             16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
                                             18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
+                                            20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(onBack = { showMidweekMeeting = false })
+                                            21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(onBack = { showFieldServiceMeeting = false })
+                                            22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(onBack = { showSundayMeeting = false })
                                             19 -> SettingsScreen(
                                                 onOpenBibles = { showBibles = true },
                                                 onOpenAppearance = { showAppearance = true },
