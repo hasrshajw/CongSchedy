@@ -610,14 +610,14 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
             if (signedIn) {
                 Surface(
                     shape = CircleShape,
-                    color = colors.secondaryContainer,
+                    color = colors.surfaceContainerHighest,
                     modifier = Modifier.size(56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             initials,
                             style = typography.titleMediumEmphasized,
-                            color = colors.onSecondaryContainer,
+                            color = colors.onSurfaceVariant,
                         )
                         // Google account photo covers the initials once loaded (initials stay as fallback).
                         prefs.drivePhoto?.takeIf { it.isNotBlank() }?.let { photo ->
@@ -658,6 +658,8 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
                 ExpressiveIconWell(
                     icon = Icons.Outlined.Person,
                     size = 56.dp,
+                    containerColor = colors.surfaceContainerHighest,
+                    contentColor = colors.onSurfaceVariant,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -726,8 +728,8 @@ private fun SettingsListItem(
     val pressed by interaction.collectIsPressedAsState()
     val shape = rememberGroupShape(pos, pressed)
     // One tile colour for every row: icons read as a family, colour is reserved for Gen-Z.
-    val tileColor = colors.secondaryContainer
-    val tileContent = colors.onSecondaryContainer
+    val tileColor = colors.surfaceContainerHighest   // neutral grey, not the green theme
+    val tileContent = colors.onSurfaceVariant
 
     val container by animateColorAsState(
         targetValue = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
@@ -770,8 +772,8 @@ private fun SettingsListItem(
                     SpinningShapeTile(
                         icon = leadingIcon,
                         shape = MaterialShapes.Sunny.toShape(),
-                        container = colors.tertiaryContainer,
-                        content = colors.onTertiaryContainer,
+                        container = tileColor,
+                        content = tileContent,
                         clockwise = false,
                         periodMillis = 30_000,
                         size = RowTileSize,
