@@ -742,7 +742,7 @@ private fun SheetSectionTitle(title: String, topGap: Dp) {
     )
 }
 
-// ── Action buttons (M3 tonal / filled) ──────────────────────────────────────
+// ── Action buttons: three equal tonal containers (primary / secondary / tertiary), none dominant ──────────────────────────────────────
 @Composable
 private fun ActionButtons(
     onAddNotesClick: () -> Unit,
@@ -759,24 +759,24 @@ private fun ActionButtons(
         ActionChip(
             label = "Notes",
             icon = Icons.Default.Edit,
-            container = colors.surfaceContainerHigh,
-            content = colors.onSurface,
+            container = colors.primaryContainer,
+            content = colors.onPrimaryContainer,
             onClick = onAddNotesClick,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Hours",
             icon = Icons.Default.MoreTime,
-            container = colors.surfaceContainerHigh,
-            content = colors.onSurface,
+            container = colors.secondaryContainer,
+            content = colors.onSecondaryContainer,
             onClick = onAddHoursClick,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Person",
             icon = Icons.Default.PersonAdd,
-            container = colors.primary,
-            content = colors.onPrimary,
+            container = colors.tertiaryContainer,
+            content = colors.onTertiaryContainer,
             onClick = onAddPersonClick,
             modifier = Modifier.weight(1f),
         )
