@@ -56,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -742,14 +743,22 @@ private fun SheetSectionTitle(title: String, topGap: Dp) {
     )
 }
 
-// ── Action buttons: three equal tonal containers (primary / secondary / tertiary), none dominant ──────────────────────────────────────
+// ── Action buttons: three equal, fixed-colour tonal buttons, none dominant ──────────────────────────────────────
 @Composable
 private fun ActionButtons(
     onAddNotesClick: () -> Unit,
     onAddHoursClick: () -> Unit,
     onAddPersonClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    // Fixed Google-style tonal colours (yellow / blue / green), independent of the app theme, so the
+    // three buttons stay colourful and equally important however the theme changes.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val notesBg = if (dark) Color(0xFF5B4A00) else Color(0xFFFFE9A8)
+    val notesFg = if (dark) Color(0xFFFFE9A8) else Color(0xFF3B2F00)
+    val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD3E3FD)
+    val hoursFg = if (dark) Color(0xFFD3E3FD) else Color(0xFF041E49)
+    val personBg = if (dark) Color(0xFF0F5223) else Color(0xFFC4EED0)
+    val personFg = if (dark) Color(0xFFC4EED0) else Color(0xFF072711)
     Row(
         Modifier
             .fillMaxWidth()
@@ -759,24 +768,24 @@ private fun ActionButtons(
         ActionChip(
             label = "Notes",
             icon = Icons.Default.Edit,
-            container = colors.primaryContainer,
-            content = colors.onPrimaryContainer,
+            container = notesBg,
+            content = notesFg,
             onClick = onAddNotesClick,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Hours",
             icon = Icons.Default.MoreTime,
-            container = colors.secondaryContainer,
-            content = colors.onSecondaryContainer,
+            container = hoursBg,
+            content = hoursFg,
             onClick = onAddHoursClick,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Person",
             icon = Icons.Default.PersonAdd,
-            container = colors.tertiaryContainer,
-            content = colors.onTertiaryContainer,
+            container = personBg,
+            content = personFg,
             onClick = onAddPersonClick,
             modifier = Modifier.weight(1f),
         )
