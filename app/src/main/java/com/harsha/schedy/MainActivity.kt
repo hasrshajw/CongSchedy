@@ -593,7 +593,11 @@ fun MainAppScaffold() {
             modifier = Modifier.fillMaxSize(),
             state = navSuiteState,
             navigationSuiteColors = NavigationSuiteDefaults.colors(
-                navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                navigationBarContainerColor = if (selectedScreen == 3) {
+                    MaterialTheme.colorScheme.surface // Settings: bar matches the screen background
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+                },
             ),
             navigationSuiteItems = {
                 navTabs.forEachIndexed { i, tab ->

@@ -51,6 +51,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -230,23 +231,6 @@ private fun SettingsScreenBody(
     }
 
     Scaffold(
-        topBar = {
-            StudyTopBar(
-                title = "Settings",
-                scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                showBackupStatus = false,   // keep the close button as the right-most item
-                // Close (X) at the top-right, exactly where the profile avatar sits on Home.
-                actions = {
-                    if (onClose != null) {
-                        StudyBarIconButton(
-                            onClick = { feedback.click(); onClose() },
-                            icon = Icons.Default.Close,
-                            contentDescription = "Close",
-                        )
-                    }
-                },
-            )
-        },
         containerColor = colors.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
@@ -258,6 +242,14 @@ private fun SettingsScreenBody(
                 .padding(horizontal = ScreenMargin)
                 .padding(top = 8.dp, bottom = 32.dp)
         ) {
+            if (onClose != null) {
+                StudyBarIconButton(
+                    onClick = onClose,
+                    icon = Icons.Default.Close,
+                    contentDescription = "Close",
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             // ── Profile: compact + quiet (neutral surface) ──
             ProfileSignInCard(
                 onClick = go(onOpenProfile),
@@ -620,6 +612,14 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
                             style = typography.titleMediumEmphasized,
                             color = colors.onSecondaryContainer,
                         )
+                        // Google account photo covers the initials once loaded (initials stay as fallback).
+                        prefs.drivePhoto?.takeIf { it.isNotBlank() }?.let { photo ->
+                            com.harsha.schedy.ui.components.RemoteImage(
+                                url = photo,
+                                contentDescription = "Profile photo",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            )
+                        }
                     }
                 }
                 Column(
