@@ -245,6 +245,15 @@ class FloatingBubbleService : Service() {
         }
         setCircularIcon(iconSize)
 
+        // The pill's width changes when it expands/collapses, but its x position doesn't, so a
+        // collapsed circle would be left floating where the pill's inner edge was. Re-snap to the
+        // screen edge whenever the width changes.
+        floatingView.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
+            if (r - l != or - ol && ::wlParams.isInitialized && v.isAttachedToWindow) {
+                v.post { snapToEdge() }
+            }
+        }
+
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -321,6 +330,15 @@ class FloatingBubbleService : Service() {
                 return true
             }
         })
+    }
+
+    private fun snapToEdge() {
+        if (!::wlParams.isInitialized || !floatingView.isAttachedToWindow) return
+        val x = if (isOnRightSide) screenWidth - floatingView.width else 0
+        if (wlParams.x != x) {
+            wlParams.x = x
+            try { windowManager.updateViewLayout(floatingView, wlParams) } catch (_: Exception) { }
+        }
     }
 
     private fun setCircularIcon(size: Int) {
