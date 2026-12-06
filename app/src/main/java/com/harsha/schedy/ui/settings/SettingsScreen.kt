@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.WorkspacePremium
 import com.harsha.schedy.ui.components.ExpressiveBackButton
 import androidx.compose.material.icons.outlined.Backup
@@ -192,9 +193,14 @@ private fun SettingsScreenBody(
             StudyTopBar(
                 title = "Settings",
                 scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                navigationIcon = {
+                // Close (X) at the top-right, exactly where the profile avatar sits on Home.
+                actions = {
                     if (onClose != null) {
-                        ExpressiveBackButton(onClick = onClose)
+                        StudyBarIconButton(
+                            onClick = { feedback.click(); onClose() },
+                            icon = Icons.Default.Close,
+                            contentDescription = "Close",
+                        )
                     }
                 },
             )
