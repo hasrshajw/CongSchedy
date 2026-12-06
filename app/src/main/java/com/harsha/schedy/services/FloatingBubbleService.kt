@@ -130,9 +130,9 @@ class FloatingBubbleService : Service() {
             }
         } else if (timerText.visibility != View.GONE) {
             timerText.visibility = View.GONE
-            floatingView.setPadding(dp(8), dp(8), dp(8), dp(8))
-            pillBackground.setColor(PILL_FILL)
-            pillBackground.setStroke(dp(1), PILL_STROKE)
+            floatingView.setPadding(0, 0, 0, 0)
+            pillBackground.setColor(Color.TRANSPARENT)
+            pillBackground.setStroke(0, Color.TRANSPARENT)
         }
     }
 
@@ -144,12 +144,12 @@ class FloatingBubbleService : Service() {
             lp.marginEnd = dp(10); lp.marginStart = 0
             floatingView.addView(timerText)
             floatingView.addView(iconContainer)
-            floatingView.setPadding(dp(16), dp(8), dp(8), dp(8))
+            floatingView.setPadding(dp(18), dp(4), dp(4), dp(4))
         } else {
             lp.marginStart = dp(10); lp.marginEnd = 0
             floatingView.addView(iconContainer)
             floatingView.addView(timerText)
-            floatingView.setPadding(dp(8), dp(8), dp(16), dp(8))
+            floatingView.setPadding(dp(4), dp(4), dp(18), dp(4))
         }
     }
 
@@ -193,7 +193,7 @@ class FloatingBubbleService : Service() {
             ).also { it.marginEnd = dp(10) }
         }
 
-        val iconSize = dp(30)
+        val iconSize = dp(44)
         val containerSize = iconSize
 
         bubbleIcon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -208,12 +208,12 @@ class FloatingBubbleService : Service() {
             pillBackground = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(50).toFloat()
-                setColor(PILL_FILL)
-                setStroke(dp(1), PILL_STROKE)
+                setColor(Color.TRANSPARENT)
+                setStroke(0, Color.TRANSPARENT)
             }
             background = pillBackground
             elevation = dp(12).toFloat()
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(0, 0, 0, 0)
             addView(timerText)
             addView(iconContainer)
         }
