@@ -85,6 +85,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -451,7 +453,12 @@ fun MidweekMeetingScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppTokens.ScreenMargin)
                 // The bar's height is added here so the last part can still scroll fully above it.
-                .padding(top = 4.dp, bottom = 40.dp + padding.calculateBottomPadding()),
+                .padding(
+                    top = 4.dp,
+                    // Timer bar height (it already includes the nav-bar inset); without the bar, the nav inset.
+                    bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
+                    else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Week header, as printed at the top of each workbook week.

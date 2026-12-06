@@ -228,6 +228,9 @@ class MainActivity : FragmentActivity() {
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.isAppearanceLightStatusBars = !darkTheme
                 controller.isAppearanceLightNavigationBars = !darkTheme
+                // 3-button navigation: no grey contrast scrim, so the bar behind it (e.g. the Midweek
+                // timer bar) shows its own colour all the way down.
+                if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             }
 
             // No Crossfade / key() around the app here: that would re-create MainAppScaffold on every
@@ -656,7 +659,13 @@ fun MainAppScaffold() {
                 top = statusBarPadding.calculateTopPadding(),
                 end = statusBarPadding.calculateEndPadding(layoutDirection),
                 // The Conventions / Assemblies pages keep the bottom bar, so they follow the animated value.
-                bottom = if (subScreen == SubScreen.AssemblyConvention) bottomPadding.coerceAtLeast(0.dp) else navInset,   // the spring can overshoot below 0
+                bottom = when (subScreen) {
+                    SubScreen.AssemblyConvention -> bottomPadding.coerceAtLeast(0.dp)
+                    // Midweek handles the nav-bar inset itself so its timer bar can paint behind the
+                    // system navigation bar (same colour as the bar, no mismatched strip below it).
+                    SubScreen.MidweekMeeting -> 0.dp
+                    else -> navInset
+                },   // the spring can overshoot below 0
             )
             val subScreenInsets = Modifier
                 .fillMaxSize()
