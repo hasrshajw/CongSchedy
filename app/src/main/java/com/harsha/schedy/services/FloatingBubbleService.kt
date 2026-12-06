@@ -31,6 +31,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -125,7 +126,6 @@ class FloatingBubbleService : Service() {
 
             // Pill turns a deep red in overtime.
             pillBackground.setColor(if (s.isOverrun) PILL_FILL_OVERRUN else PILL_FILL)
-            pillBackground.setStroke(dp(1), if (s.isOverrun) OVERRUN_RED else PILL_STROKE)
             // Expressive wavy ring around the logo: fills with the part's progress (full for the free timer).
             ring.update(
                 progress = if (s.isFree || s.isOverrun) 1f else s.progress,
@@ -137,14 +137,15 @@ class FloatingBubbleService : Service() {
                 setExpanded(true)
                 applyLayoutOrder()
                 // Gentle pop-in
-                floatingView.scaleX = 0.92f; floatingView.scaleY = 0.92f
-                floatingView.animate().scaleX(1f).scaleY(1f).setDuration(220).start()
+                floatingView.scaleX = 0.85f; floatingView.scaleY = 0.85f
+                floatingView.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(OvershootInterpolator(1.6f)).start()
             }
         } else if (timerText.visibility != View.GONE) {
             timerText.visibility = View.GONE
             setExpanded(false)
             floatingView.setPadding(0, 0, 0, 0)
-            pillBackground.setColor(Color.TRANSPARENT)
+            pillBackground.setColor(PILL_FILL)
             pillBackground.setStroke(0, Color.TRANSPARENT)
         }
     }
@@ -202,7 +203,7 @@ class FloatingBubbleService : Service() {
 
         timerText = TextView(this).apply {
             text = "00:00"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = font
             letterSpacing = -0.011f
             includeFontPadding = false
@@ -234,11 +235,10 @@ class FloatingBubbleService : Service() {
             pillBackground = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(50).toFloat()
-                setColor(Color.TRANSPARENT)
-                setStroke(0, Color.TRANSPARENT)
+                setColor(PILL_FILL)
             }
             background = pillBackground
-            elevation = dp(12).toFloat()
+            elevation = dp(8).toFloat()
             setPadding(0, 0, 0, 0)
             addView(timerText)
             addView(iconContainer)
@@ -289,6 +289,7 @@ class FloatingBubbleService : Service() {
                         initialTouchX = event.rawX
                         initialTouchY = event.rawY
                         isClick = true
+                        floatingView.animate().scaleX(0.92f).scaleY(0.92f).setDuration(120).start()
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (event.rawX - initialTouchX).toInt()
@@ -298,7 +299,12 @@ class FloatingBubbleService : Service() {
                         wlParams.y = initialY + dy
                         windowManager.updateViewLayout(floatingView, wlParams)
                     }
+                    MotionEvent.ACTION_CANCEL ->
+                        floatingView.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                            .setInterpolator(OvershootInterpolator(2f)).start()
                     MotionEvent.ACTION_UP -> {
+                        floatingView.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                            .setInterpolator(OvershootInterpolator(2f)).start()
                         if (isClick) {
                             toggleApps()
                         } else {
@@ -405,12 +411,12 @@ class FloatingBubbleService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val JW_LIBRARY = "org.jw.jwlibrary.mobile"
 
-        private val PILL_FILL = Color.parseColor("#F0002726")
+        private val PILL_FILL = Color.parseColor("#F0102A28")
         private val PILL_STROKE = Color.parseColor("#0A3E3B")
         private val RING_GREEN = Color.parseColor("#3BBF6C")
         private val OVERRUN_RED = Color.parseColor("#EF4444")
         private val OVERRUN_TEXT = Color.parseColor("#FF8A80")
-        private val PILL_FILL_OVERRUN = Color.parseColor("#F03A0F0F")
+        private val PILL_FILL_OVERRUN = Color.parseColor("#F0420F0F")
         private val RING_TRACK = Color.parseColor("#33FFFFFF")
 
         fun canShow(context: Context): Boolean =
