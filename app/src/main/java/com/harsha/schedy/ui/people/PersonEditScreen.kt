@@ -135,6 +135,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harsha.schedy.LocalSetBottomBarHidden
+import com.harsha.schedy.ui.components.rememberPeekBackModifier
 import com.harsha.schedy.LocalSetBottomInsetHandled
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.AppTokens
@@ -207,7 +208,8 @@ fun PersonEditScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    BackHandler(onBack = onDismiss)
+    // Predictive back: the screen peeks (shrinks) while swiping, the screen underneath shows through.
+    val peekBack = rememberPeekBackModifier(onBack = onDismiss)
 
     // Hide the bottom navigation bar while this screen is shown (from Home or People).
     val setBottomBarHidden = LocalSetBottomBarHidden.current
@@ -302,7 +304,7 @@ fun PersonEditScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = peekBack.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = colors.surface,
         // Top + sides only: the bottom inset belongs to the save bar (it paints behind the nav bar).
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),

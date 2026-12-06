@@ -95,6 +95,7 @@ import com.harsha.schedy.data.timeFormat
 import com.harsha.schedy.ui.components.StudyBarIconButton
 import com.harsha.schedy.ui.components.ExpressiveBackButton
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.rememberPeekBackModifier
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -144,13 +145,14 @@ fun PersonDetailScreen(
         editingLogId = null
     }
 
-    BackHandler {
+    // Predictive back: peek while swiping; commits the same step as before (log form -> details -> close).
+    val peekBack = rememberPeekBackModifier(onBack = {
         when {
             showLogForm -> closeLogForm()
             showDetails -> showDetails = false
             else -> onDismiss()
         }
-    }
+    })
 
     val current = record
     val scroll = rememberScrollState()
@@ -160,7 +162,7 @@ fun PersonDetailScreen(
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = peekBack.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = colors.surface,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {

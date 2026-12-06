@@ -313,3 +313,48 @@ fun Modifier.predictiveBackPeek(
         shadowElevation = 16.dp.toPx() * p
     }
 }
+
+// ============================================================================
+//  One-liner for full-screen overlays: live peek + animated cancel
+// ============================================================================
+
+/**
+ * Registers a predictive-back handler and returns the Modifier that draws the Android-14-style peek
+ * (shrinks, rounds its corners and slides a little while the finger drags; the screen underneath is
+ * visible). Cancelling springs back, committing runs [onBack].
+ *
+ * Put the returned modifier FIRST on the overlay's root:
+ *
+ *     val peek = rememberPeekBackModifier(onBack = onDismiss)
+ *     Scaffold(modifier = peek.nestedScroll(...)) { ... }
+ */
+@Composable
+fun rememberPeekBackModifier(
+    enabled: Boolean = true,
+    onBack: () -> Unit,
+): Modifier {
+    val progress = remember { Animatable(0f) }
+    var edge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    val scope = rememberCoroutineScope()
+    val latestOnBack by androidx.compose.runtime.rememberUpdatedState(onBack)
+
+    PredictiveBackHandler(enabled = enabled) { events ->
+        try {
+            events.collect { event ->
+                edge = event.swipeEdge
+                progress.snapTo(event.progress)
+            }
+            latestOnBack()                       // committed
+            // If the screen stays (an inner level was closed), restore it; if it is gone this is cancelled.
+            scope.launch { progress.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+        } catch (e: CancellationException) {
+            scope.launch { progress.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) }
+            throw e
+        }
+    }
+
+    return Modifier.predictiveBackPeek(
+        progress = { progress.value },
+        edgeSign = { if (edge == BackEventCompat.EDGE_LEFT) 1f else -1f },
+    )
+}
