@@ -1027,7 +1027,7 @@ private fun BkRow(
 
 /** Loads a remote image (e.g. the Google profile photo) without extra dependencies. */
 @Composable
-private fun rememberRemoteImage(url: String?): ImageBitmap? {
+internal fun rememberRemoteImage(url: String?): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, url) {
         value = if (url.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {

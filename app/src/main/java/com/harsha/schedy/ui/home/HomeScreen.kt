@@ -2,6 +2,15 @@
 
 package com.harsha.schedy.ui.home
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.layout.ContentScale
+import com.harsha.schedy.data.BackupRepository
+import com.harsha.schedy.ui.settings.rememberRemoteImage
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -100,6 +109,7 @@ import com.harsha.schedy.data.PersonRecord
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.components.BackupStatusAction
 import com.harsha.schedy.ui.components.StudyBarIconButton
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import com.harsha.schedy.ui.people.PersonCard
 import com.harsha.schedy.ui.people.PersonDetailScreen
@@ -375,15 +385,11 @@ fun HomeScreen(
                 scrollBehavior = scrollBehavior,
                 containerColor = Color.White,
                 scrolledContainerColor = Color.White,   // stays white when content scrolls under it
-                // Backup cloud first, Settings icon to its right.
+                // Backup cloud first, Google account avatar (opens Settings) to its right.
                 showBackupStatus = false,
                 actions = {
                     BackupStatusAction()
-                    StudyBarIconButton(
-                        onClick = onSettingsClick,
-                        icon = Icons.Default.Settings,
-                        contentDescription = "Settings",
-                    )
+                    AccountAvatarButton(onClick = onSettingsClick)
                 },
             )
 
@@ -2008,6 +2014,56 @@ private fun DailyDownloadRowActions(
                 contentDescription = "Remove $name",
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+/**
+ * Top-bar account button, like the Google apps: the signed-in Google profile photo in a circle
+ * (first letter of the email while the photo loads, a person icon when signed out). Tapping opens
+ * Settings, which is where the account lives.
+ */
+@Composable
+private fun AccountAvatarButton(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = BackupRepository.prefs
+    val photo = rememberRemoteImage(prefs.drivePhoto)
+    val initial = prefs.driveAccount?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+
+    // 48dp touch target around a 36dp avatar (same footprint as the other top-bar buttons).
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick, role = androidx.compose.ui.semantics.Role.Button),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(if (photo != null) colors.surfaceContainerHighest else colors.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                photo != null -> Image(
+                    bitmap = photo,
+                    contentDescription = "Account and settings",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                initial != null -> Text(
+                    initial,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onPrimaryContainer,
+                )
+                else -> Icon(
+                    Icons.Default.Person,
+                    contentDescription = "Account and settings",
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
