@@ -243,7 +243,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
                     MwPart(talks[w], 10, pick(Brothers, date, 2), emptyList(), number = 1),
                     MwPart(
                         "దేవుని వాక్యంలో రత్నాలు", 10, pick(Brothers, date, 3),
-                        listOf(MwDetail(DetailKind.Question, questions[w]), MwDetail(DetailKind.Scripture, books[w], readingLinks[w]), material, person("రోవింగ్", pick(Brothers, date, 5))),
+                        listOf(MwDetail(DetailKind.Question, questions[w]), MwDetail(DetailKind.Scripture, books[w], readingLinks[w]), person("రోవింగ్", pick(Brothers, date, 5))),
                         number = 2,
                     ),
                     MwPart(
@@ -749,9 +749,10 @@ private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
             .clip(RoundedCornerShape(8.dp))
             .then(if (url != null) Modifier.clickable { openLink(url) } else Modifier)
             .padding(vertical = 4.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        // Icon stays beside the first line only (long questions wrap underneath, not beside it).
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = 2.dp).size(16.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             detail.text,
@@ -761,7 +762,7 @@ private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
         )
         if (url != null) {
             Spacer(Modifier.width(4.dp))
-            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open", tint = color, modifier = Modifier.size(14.dp))
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open", tint = color, modifier = Modifier.padding(top = 3.dp).size(14.dp))
         }
     }
 }
