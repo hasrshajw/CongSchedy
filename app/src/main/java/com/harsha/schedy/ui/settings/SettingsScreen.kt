@@ -98,8 +98,66 @@ private val ProfileCorner = AppTokens.ProfileCorner
 @Composable
 internal fun Modifier.pressScale(source: MutableInteractionSource): Modifier = themePressScale(source)
 
+/** Settings page palette: soft lavender-grey page, pure white cards and buttons (light mode only). */
+private val SettingsPageColor = Color(0xFFEEEDF3)
+private val SettingsCardColor = Color(0xFFFFFFFF)
+
 @Composable
 fun SettingsScreen(
+    onOpenBibles: () -> Unit,
+    onOpenAppearance: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenGenZMode: () -> Unit = {},
+    onOpenCustomizeApp: () -> Unit = {},
+    onOpenWidgets: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenPermissions: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onClose: (() -> Unit)? = null
+) {
+    val base = MaterialTheme.colorScheme
+    val scheme = if (base.background.luminance() > 0.5f) {
+        base.copy(
+            background = SettingsPageColor,
+            surface = SettingsPageColor,
+            surfaceDim = SettingsPageColor,
+            surfaceContainerLowest = SettingsCardColor,
+            surfaceContainerLow = SettingsCardColor,
+            surfaceContainer = SettingsCardColor,
+            surfaceContainerHigh = SettingsCardColor,
+        )
+    } else base
+    MaterialExpressiveTheme(
+        colorScheme = scheme,
+        motionScheme = MaterialTheme.motionScheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+    ) {
+        SettingsScreenBody(
+            onOpenBibles = onOpenBibles,
+            onOpenAppearance = onOpenAppearance,
+            onOpenProfile = onOpenProfile,
+            onOpenGenZMode = onOpenGenZMode,
+            onOpenCustomizeApp = onOpenCustomizeApp,
+            onOpenWidgets = onOpenWidgets,
+            onOpenNotifications = onOpenNotifications,
+            onOpenPermissions = onOpenPermissions,
+            onOpenBackup = onOpenBackup,
+            onOpenSecurity = onOpenSecurity,
+            onOpenTerms = onOpenTerms,
+            onOpenPrivacy = onOpenPrivacy,
+            onOpenAbout = onOpenAbout,
+            onClose = onClose
+        )
+    }
+}
+
+@Composable
+private fun SettingsScreenBody(
     onOpenBibles: () -> Unit,
     onOpenAppearance: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
@@ -133,6 +191,7 @@ fun SettingsScreen(
         topBar = {
             StudyTopBar(
                 title = "Settings",
+                scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 navigationIcon = {
                     if (onClose != null) {
                         ExpressiveBackButton(onClick = onClose)
