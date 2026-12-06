@@ -193,6 +193,7 @@ private fun SettingsScreenBody(
             StudyTopBar(
                 title = "Settings",
                 scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                showBackupStatus = false,   // keep the close button as the right-most item
                 // Close (X) at the top-right, exactly where the profile avatar sits on Home.
                 actions = {
                     if (onClose != null) {
