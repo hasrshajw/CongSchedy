@@ -243,11 +243,16 @@ private fun SettingsScreenBody(
                 .padding(top = 8.dp, bottom = 32.dp)
         ) {
             if (onClose != null) {
-                StudyBarIconButton(
-                    onClick = onClose,
-                    icon = Icons.Default.Close,
-                    contentDescription = "Close",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    StudyBarIconButton(
+                        onClick = onClose,
+                        icon = Icons.Default.Close,
+                        contentDescription = "Close",
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
             }
             // ── Profile: compact + quiet (neutral surface) ──
