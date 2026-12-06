@@ -794,108 +794,147 @@ private fun PartTimerButton(minutes: Int, active: Boolean, accent: Color, onClic
 
 // ───────────────────────────── Timer bar ─────────────────────────────
 
-private val CountUpGreen = Color(0xFF3BBF6C)
-private val OverrunRed = Color(0xFFEF4444)
-
 /**
- * Bottom timer bar (chairman mode): status + part on the left, big time in the middle,
- * reset and play/pause on the right. A wavy progress line runs along the top for parts.
- *   READY    → nothing picked (play starts a free count-up timer)
- *   TIMING   → part countdown
- *   OVERTIME → part ran over; counts up in red
- *   FREE     → free timer counting up
+ * Bottom timer panel (chairman mode), Material 3 Expressive:
+ *  • The whole panel takes the state's tonal colour and animates between states:
+ *      READY → neutral · TIMING → primary · FREE → tertiary · OVERTIME → error (pulsing dot).
+ *  • Top row: status chip + what is being timed.
+ *  • Middle row: the time is the hero (large, tabular digits), with Reset (tonal) and a wide
+ *    Play/Pause button whose shape morphs when pressed.
+ *  • Wavy progress runs under it for part countdowns.
  */
 @Composable
 private fun TimerBar(state: MeetingTimer.State, onPlayPause: () -> Unit, onReset: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val accent = when {
-        state.isOverrun -> OverrunRed
-        state.isFree -> CountUpGreen
-        else -> c.inversePrimary
-    }
-    val idle = c.inverseOnSurface.copy(alpha = 0.45f)
-    val pulse = rememberInfiniteTransition(label = "mwOverrun")
-    val pulseAlpha by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
-        label = "mwOverrunAlpha",
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val container by animateColorAsState(
+        when {
+            state.isOverrun -> c.errorContainer
+            state.isFree -> c.tertiaryContainer
+            state.active -> c.primaryContainer
+            else -> c.surfaceContainerHigh
+        },
+        effects, label = "timerContainer",
     )
+    val content by animateColorAsState(
+        when {
+            state.isOverrun -> c.onErrorContainer
+            state.isFree -> c.onTertiaryContainer
+            state.active -> c.onPrimaryContainer
+            else -> c.onSurfaceVariant
+        },
+        effects, label = "timerContent",
+    )
+    val accent by animateColorAsState(
+        when {
+            state.isOverrun -> c.error
+            state.isFree -> c.tertiary
+            state.active -> c.primary
+            else -> c.outline
+        },
+        effects, label = "timerAccent",
+    )
+    val onAccent = when {
+        state.isOverrun -> c.onError
+        state.isFree -> c.onTertiary
+        state.active -> c.onPrimary
+        else -> c.surface
+    }
+    val pulse = rememberInfiniteTransition(label = "timerPulse")
+    val dotAlpha by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "timerDot",
+    )
+    val status = when {
+        state.isOverrun -> "OVERTIME"
+        state.isFree -> if (state.running) "FREE TIMER" else "PAUSED"
+        state.active -> if (state.running) "TIMING" else "PAUSED"
+        else -> "READY"
+    }
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = c.inverseSurface,
-        contentColor = c.inverseOnSurface,
-        border = BorderStroke(1.5.dp, accent.copy(alpha = if (state.isOverrun && state.running) pulseAlpha else 0.35f)),
+        shape = RoundedCornerShape(32.dp),
+        color = container,
+        contentColor = content,
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = AppTokens.ScreenMargin, vertical = 10.dp),
     ) {
-        Column {
-            if (state.isCountdown) {
-                LinearWavyProgressIndicator(
-                    progress = { state.progress },
-                    color = accent,
-                    trackColor = c.inverseOnSurface.copy(alpha = 0.15f),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp),
+        Column(Modifier.padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
+            // Status chip + what is being timed
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = CircleShape, color = accent.copy(alpha = 0.18f)) {
+                    Row(
+                        Modifier.padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = accent.copy(alpha = if (state.running) dotAlpha else 0.5f),
+                            modifier = Modifier.size(8.dp),
+                        ) {}
+                        Spacer(Modifier.width(6.dp))
+                        Text(status, style = MaterialTheme.typography.labelMediumEmphasized, color = content)
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (state.active) state.label else "Pick a part, or press play for a free timer",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = content.copy(alpha = if (state.active) 0.9f else 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when {
-                            state.isOverrun -> "OVERTIME"
-                            state.isFree -> "FREE"
-                            state.active -> "TIMING"
-                            else -> "READY"
-                        },
-                        style = MaterialTheme.typography.labelSmallEmphasized,
-                        color = if (state.active) accent else idle,
-                    )
-                    Text(
-                        state.label.ifBlank { "—" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.active) c.inverseOnSurface.copy(alpha = 0.8f) else idle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+
+            // Hero time + controls
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    state.displayTime,
-                    style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
-                    color = when {
-                        !state.active -> idle
-                        state.isOverrun || state.isFree -> accent
-                        else -> c.inverseOnSurface
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    (if (state.isOverrun) "+" else "") + state.displayTime,
+                    style = MaterialTheme.typography.displayMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                    color = if (state.active) content else content.copy(alpha = 0.5f),
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
                 )
                 FilledTonalIconButton(
                     onClick = onReset,
                     shapes = IconButtonDefaults.shapes(),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = c.inverseOnSurface.copy(alpha = 0.12f),
-                        contentColor = c.inverseOnSurface,
+                        containerColor = content.copy(alpha = 0.12f),
+                        contentColor = content,
                     ),
+                    modifier = Modifier.size(52.dp),
                 ) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Reset")
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(8.dp))
                 FilledIconButton(
                     onClick = onPlayPause,
                     shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = Color.Black),
-                    modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = onAccent),
+                    modifier = Modifier.size(width = 84.dp, height = 60.dp),
                 ) {
                     Icon(
                         if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (state.running) "Pause" else "Play",
+                        modifier = Modifier.size(32.dp),
                     )
                 }
+            }
+
+            // Part countdown progress (not for the free timer)
+            if (state.isCountdown) {
+                LinearWavyProgressIndicator(
+                    progress = { if (state.isOverrun) 1f else state.progress },
+                    color = accent,
+                    trackColor = content.copy(alpha = 0.15f),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
             }
         }
     }
