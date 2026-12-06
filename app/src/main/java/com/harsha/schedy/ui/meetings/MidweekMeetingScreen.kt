@@ -445,10 +445,13 @@ fun MidweekMeetingScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                // Only the top is inset: the list runs BEHIND the curved timer bar, so the bar's
+                // rounded top corners are transparent (they show the list, not a flat background).
+                .padding(top = padding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppTokens.ScreenMargin)
-                .padding(top = 4.dp, bottom = 40.dp),
+                // The bar's height is added here so the last part can still scroll fully above it.
+                .padding(top = 4.dp, bottom = 40.dp + padding.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Week header, as printed at the top of each workbook week.
