@@ -176,6 +176,7 @@ object BackupRepository {
         "hours_prefs",
         "note_folders",
         "setup_prefs",
+        "theme_prefs",
         "notification_prefs",
         "home_layout_prefs",
         "app_icon_prefs",

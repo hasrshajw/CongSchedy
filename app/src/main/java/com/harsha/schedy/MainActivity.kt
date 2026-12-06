@@ -193,6 +193,7 @@ class MainActivity : FragmentActivity() {
         com.harsha.schedy.data.DailyTextRepository.init(applicationContext)
         NotesRepository.init(applicationContext)
         // Load the saved theme BEFORE the first frame so there is no flash of the wrong theme.
+        com.harsha.schedy.ui.theme.ThemeModeRepository.init(applicationContext)
         FeedbackRepository.init(applicationContext)
         SetupRepository.init(applicationContext)
         HoursRepository.init(applicationContext)
@@ -216,8 +217,8 @@ class MainActivity : FragmentActivity() {
         BackupRepository.runAutoBackupIfDue(applicationContext)
         enableEdgeToEdge()
         setContent {
-            // One theme; light/dark follows the system setting.
-            val darkTheme = isSystemInDarkTheme()
+            // One palette; light/dark is the user's choice in Settings (System / Light / Dark).
+            val darkTheme = com.harsha.schedy.ui.theme.ThemeModeRepository.mode.isDark(isSystemInDarkTheme())
 
             // Status / navigation bar icon colours must follow the IN-APP theme, not the system one
             // (kept in sync with the theme). Only the icon appearance is

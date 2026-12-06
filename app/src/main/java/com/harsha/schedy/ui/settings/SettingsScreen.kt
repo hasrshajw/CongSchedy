@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Security
@@ -74,6 +75,10 @@ import com.harsha.schedy.ui.theme.pressScale as themePressScale
 import com.harsha.schedy.ui.theme.rememberAppFeedback
 import com.harsha.schedy.ui.theme.revealOnEnter
 import com.harsha.schedy.ui.components.StudyBarIconButton
+import com.harsha.schedy.ui.theme.ThemeMode
+import com.harsha.schedy.ui.theme.ThemeModeRepository
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.components.ExpressiveGroupedList
 import com.harsha.schedy.ui.components.ExpressiveIconWell
@@ -185,6 +190,44 @@ private fun SettingsScreenBody(
         "Last backup ${backupPrefs.lastBackupLabel()}"
     }
 
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text("Theme") },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { option ->
+                        val selected = ThemeModeRepository.mode == option
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        feedback.click()
+                                        ThemeModeRepository.set(option)
+                                        showThemeDialog = false
+                                    },
+                                )
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Spacer(Modifier.width(16.dp))
+                            Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+            shape = MaterialTheme.shapes.extraLargeIncreased,
+        )
+    }
+
     Scaffold(
         topBar = {
             StudyTopBar(
@@ -257,6 +300,7 @@ private fun SettingsScreenBody(
                 title = "App",
                 modifier = Modifier.revealOnEnter(index = 3, playOnceKey = "settings-app"),
                 items = listOf(
+                    RowItem(Icons.Outlined.DarkMode, "Theme", ThemeModeRepository.mode.label, go { showThemeDialog = true }),
                     RowItem(Icons.Outlined.Notifications, "Notifications", onClick = go(onOpenNotifications)),
                     RowItem(Icons.Outlined.Tune, "Customize App", onClick = go(onOpenCustomizeApp)),
                     RowItem(Icons.Outlined.Widgets, "Widgets", "Home screen tiles", go(onOpenWidgets)),
