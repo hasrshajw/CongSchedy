@@ -601,7 +601,8 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = 84.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -609,7 +610,7 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
                 Surface(
                     shape = CircleShape,
                     color = colors.secondaryContainer,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
@@ -653,9 +654,11 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
                     modifier = Modifier.size(22.dp),
                 )
             } else {
-                ExpressiveIconWell(
-                    icon = Icons.Outlined.Person,
-                    size = 48.dp,
+                Icon(
+                    Icons.Outlined.Person,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -723,9 +726,6 @@ private fun SettingsListItem(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val shape = rememberGroupShape(pos, pressed)
-    // One tile colour for every row: icons read as a family, colour is reserved for Gen-Z.
-    val tileColor = colors.secondaryContainer
-    val tileContent = colors.onSecondaryContainer
 
     val container by animateColorAsState(
         targetValue = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
@@ -764,22 +764,13 @@ private fun SettingsListItem(
                 }
             },
             leadingContent = {
-                if (accent) {
-                    SpinningShapeTile(
-                        icon = leadingIcon,
-                        shape = MaterialShapes.Sunny.toShape(),
-                        container = colors.tertiaryContainer,
-                        content = colors.onTertiaryContainer,
-                        clockwise = false,
-                        periodMillis = 30_000,
-                    )
-                } else {
-                    ExpressiveIconWell(
-                        icon = leadingIcon,
-                        containerColor = tileColor,
-                        contentColor = tileContent,
-                    )
-                }
+                // No background shape: just the icon (About keeps the tertiary tint).
+                Icon(
+                    leadingIcon,
+                    contentDescription = null,
+                    tint = if (accent) colors.tertiary else if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
             },
             trailingContent = {
                 when {
