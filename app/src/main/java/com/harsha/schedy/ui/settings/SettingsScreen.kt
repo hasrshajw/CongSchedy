@@ -106,7 +106,6 @@ private val SettingsCardColor = Color(0xFFFFFFFF)
 @Composable
 fun SettingsScreen(
     onOpenBibles: () -> Unit,
-    onOpenAppearance: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenGenZMode: () -> Unit = {},
     onOpenCustomizeApp: () -> Unit = {},
@@ -140,7 +139,6 @@ fun SettingsScreen(
     ) {
         SettingsScreenBody(
             onOpenBibles = onOpenBibles,
-            onOpenAppearance = onOpenAppearance,
             onOpenProfile = onOpenProfile,
             onOpenGenZMode = onOpenGenZMode,
             onOpenCustomizeApp = onOpenCustomizeApp,
@@ -160,7 +158,6 @@ fun SettingsScreen(
 @Composable
 private fun SettingsScreenBody(
     onOpenBibles: () -> Unit,
-    onOpenAppearance: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenGenZMode: () -> Unit = {},
     onOpenCustomizeApp: () -> Unit = {},
@@ -260,7 +257,6 @@ private fun SettingsScreenBody(
                 title = "App",
                 modifier = Modifier.revealOnEnter(index = 3, playOnceKey = "settings-app"),
                 items = listOf(
-                    RowItem(Icons.Outlined.Palette, "Appearance", onClick = go(onOpenAppearance)),
                     RowItem(Icons.Outlined.Notifications, "Notifications", onClick = go(onOpenNotifications)),
                     RowItem(Icons.Outlined.Tune, "Customize App", onClick = go(onOpenCustomizeApp)),
                     RowItem(Icons.Outlined.Widgets, "Widgets", "Home screen tiles", go(onOpenWidgets)),

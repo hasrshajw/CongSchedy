@@ -86,7 +86,6 @@ import com.harsha.schedy.data.NotesRepository
 import com.harsha.schedy.scripture.BibleData
 import com.harsha.schedy.ui.about.AboutScreen
 import com.harsha.schedy.notifications.AppNotifications
-import com.harsha.schedy.ui.settings.AppearanceSettingsScreen
 import com.harsha.schedy.ui.settings.CustomizeAppScreen
 import com.harsha.schedy.ui.home.DailyTextScreen
 import com.harsha.schedy.ui.settings.GenZModeScreen
@@ -119,7 +118,6 @@ import com.harsha.schedy.ui.components.AppSharedTransitionHost
 import com.harsha.schedy.ui.components.LocalSharedBoundsEnabled
 import com.harsha.schedy.ui.components.ProvideAnimatedVisibilityScope
 import com.harsha.schedy.ui.components.predictiveBackPeek
-import com.harsha.schedy.ui.theme.AppearanceRepository
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.MotionTransitions
 import com.harsha.schedy.ui.theme.rememberAppFeedback
@@ -195,7 +193,6 @@ class MainActivity : FragmentActivity() {
         com.harsha.schedy.data.DailyTextRepository.init(applicationContext)
         NotesRepository.init(applicationContext)
         // Load the saved theme BEFORE the first frame so there is no flash of the wrong theme.
-        AppearanceRepository.init(applicationContext)
         FeedbackRepository.init(applicationContext)
         SetupRepository.init(applicationContext)
         HoursRepository.init(applicationContext)
@@ -219,15 +216,11 @@ class MainActivity : FragmentActivity() {
         BackupRepository.runAutoBackupIfDue(applicationContext)
         enableEdgeToEdge()
         setContent {
-            // ---- Appearance settings ----
-            // Saved choices (theme mode, palette, dynamic colour, pure black) live in
-            // AppearanceRepository; this is Compose state, so changing them in the Appearance
-            // screen re-themes the whole app live.
-            val appearance = AppearanceRepository.prefs
-            val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
+            // One theme; light/dark follows the system setting.
+            val darkTheme = isSystemInDarkTheme()
 
             // Status / navigation bar icon colours must follow the IN-APP theme, not the system one
-            // (e.g. user forces Light while the phone is in Dark). Only the icon appearance is
+            // (kept in sync with the theme). Only the icon appearance is
             // touched; enableEdgeToEdge() is NOT called again, so the window is left alone.
             val view = LocalView.current
             SideEffect {
@@ -239,12 +232,7 @@ class MainActivity : FragmentActivity() {
             // No Crossfade / key() around the app here: that would re-create MainAppScaffold on every
             // theme change and reset navigation to Home. MyApplicationTheme animates the colours
             // in place instead.
-            MyApplicationTheme(
-                darkTheme = darkTheme,
-                palette = appearance.palette,
-                dynamicColor = appearance.dynamicColor,
-                pureBlack = appearance.pureBlack,
-            ) {
+            MyApplicationTheme(darkTheme = darkTheme) {
                 // Wizard -> app: a short cross-fade (240ms, with a tiny 96% -> 100% settle).
                 // It used to be a slow spring (stiffness 300 + 500ms hold), which felt laggy while
                 // Home was composing its first frame. Tweens are cheap and always finish on time.
@@ -392,7 +380,7 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Appearance, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting
+    Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -449,7 +437,6 @@ fun MainAppScaffold() {
         }
     }
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showGenZMode by rememberSaveable { mutableStateOf(false) }
     var showCustomizeApp by rememberSaveable { mutableStateOf(false) }
@@ -489,7 +476,6 @@ fun MainAppScaffold() {
         showDailyText -> SubScreen.DailyText
         showNoteEditor -> SubScreen.NoteEditor
         showAbout -> SubScreen.About
-        showAppearance -> SubScreen.Appearance
         showProfile -> SubScreen.Profile
         showGenZMode -> SubScreen.GenZMode
         showCustomizeApp -> SubScreen.CustomizeApp
@@ -531,7 +517,6 @@ fun MainAppScaffold() {
             SubScreen.DailyText -> showDailyText = false
             SubScreen.NoteEditor -> showNoteEditor = false
             SubScreen.About -> showAbout = false
-            SubScreen.Appearance -> showAppearance = false
             SubScreen.Profile -> showProfile = false
             SubScreen.GenZMode -> showGenZMode = false
             SubScreen.CustomizeApp -> showCustomizeApp = false
@@ -685,7 +670,6 @@ fun MainAppScaffold() {
                         showDailyText -> 2
                         showNoteEditor -> 3
                         showAbout -> 4
-                        showAppearance -> 5
                         showProfile -> 6
                         showGenZMode -> 7
                         showCustomizeApp -> 8
@@ -853,7 +837,6 @@ fun MainAppScaffold() {
                                                 }
                                             )
                                             4 -> AboutScreen(onBack = { showAbout = false })
-                                            5 -> AppearanceSettingsScreen(onBack = { showAppearance = false })
                                             6 -> ProfileScreen(onBack = { showProfile = false })
                                             7 -> GenZModeScreen(onBack = { showGenZMode = false })
                                             8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
@@ -871,7 +854,6 @@ fun MainAppScaffold() {
                                             22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
                                             19 -> SettingsScreen(
                                                 onOpenBibles = { showBibles = true },
-                                                onOpenAppearance = { showAppearance = true },
                                                 onOpenProfile = { showProfile = true },
                                                 onOpenGenZMode = { showGenZMode = true },
                                                 onOpenCustomizeApp = { showCustomizeApp = true },

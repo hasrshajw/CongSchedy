@@ -85,7 +85,6 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.schedy.*
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
-import com.harsha.schedy.ui.theme.AppearanceRepository
 import com.harsha.schedy.ui.theme.AppShapes
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.ThemeShapes
@@ -180,38 +179,17 @@ private data class HomeCardColors(
     val track: Color,        // unfilled ring track
 )
 
-/**
- * Colors for the Monthly progress and Daily text cards.
- * - "Study" (brand) palette: the original deep green look.
- * - Every other palette (incl. Dynamic): derived from the active ColorScheme, so the cards
- *   change together with the selected palette and in-app theme mode.
- */
+/** Colors for the Monthly progress and Daily text cards: the deep green look, light or dark. */
 @Composable
 private fun rememberHomeCardColors(): HomeCardColors {
-    val scheme = MaterialTheme.colorScheme
-    val prefs = AppearanceRepository.prefs
-    val dark = prefs.themeMode.isDark(isSystemInDarkTheme())
-
-    return remember(scheme, prefs.palette, dark) {
-        if (prefs.palette.isBrand) {
-            HomeCardColors(
-                container = if (dark) StudyDeepGreenDarkMode else StudyDeepGreen,
-                onContainer = Color.White,
-                accent = StudyEmerald,
-                track = StudyGreenTrack,
-            )
-        } else {
-            // Light: very dark tinted card (same idea as the deep green). Dark: neutral raised surface.
-            val container = if (dark) scheme.surfaceContainerHigh else scheme.onPrimaryContainer
-            // The card is dark in both modes, so the accent must be light enough to read on it.
-            val accent = if (dark) scheme.primary else lerpColor(scheme.primary, Color.White, 0.35f)
-            HomeCardColors(
-                container = container,
-                onContainer = Color.White,
-                accent = accent,
-                track = lerpColor(container, accent, 0.25f),
-            )
-        }
+    val dark = isSystemInDarkTheme()
+    return remember(dark) {
+        HomeCardColors(
+            container = if (dark) StudyDeepGreenDarkMode else StudyDeepGreen,
+            onContainer = Color.White,
+            accent = StudyEmerald,
+            track = StudyGreenTrack,
+        )
     }
 }
 
