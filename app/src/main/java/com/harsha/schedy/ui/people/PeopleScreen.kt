@@ -394,6 +394,7 @@ private fun FilterPill(
 internal fun PersonCard(
     record: PersonRecord,
     modifier: Modifier = Modifier,
+    containerColor: androidx.compose.ui.graphics.Color? = null,   // Home passes a tone; null = default
     onClick: () -> Unit,   // last, so `PersonCard(record) { ... }` trailing-lambda calls keep working
 ) {
     val kind = PersonKind.of(record.type)
@@ -413,7 +414,7 @@ internal fun PersonCard(
     val typography = MaterialTheme.typography
 
     // Like the Settings cards: no outline by default, only a highlight when something is due.
-    val border = when (due) {
+    val border = if (containerColor != null) null else when (due) {
         DueState.Overdue -> BorderStroke(1.dp, colors.error.copy(alpha = 0.5f))
         DueState.Today -> BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.6f))
         DueState.None -> null
@@ -434,7 +435,7 @@ internal fun PersonCard(
             .fillMaxWidth()
             .pressScale(interaction, pressedScale = 0.98f),
         shape = RoundedCornerShape(corner),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = containerColor ?: colors.surfaceContainerLow),
         border = border,
         interactionSource = interaction,
     ) {

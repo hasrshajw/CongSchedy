@@ -153,14 +153,17 @@ private data class BadgeSpec(
 @Composable
 private fun EmptyBadge(state: HomeSheetEmpty) {
     val colors = MaterialTheme.colorScheme
+    val blue = homeTone(HomeToneKind.Blue)
+    val yellow = homeTone(HomeToneKind.Yellow)
+    val green = homeTone(HomeToneKind.Green)
     val spec = when (state) {
         HomeSheetEmpty.NoPeople -> BadgeSpec(
             Icons.Default.Groups, Icons.Default.Add,
-            colors.secondaryContainer, colors.onSecondaryContainer,
+            yellow.container, yellow.onContainer,
         )
         is HomeSheetEmpty.AllClear -> BadgeSpec(
             Icons.Default.EventAvailable, Icons.Default.Check,
-            colors.tertiaryContainer, colors.onTertiaryContainer,
+            green.container, green.onContainer,
         )
     }
 
@@ -177,7 +180,7 @@ private fun EmptyBadge(state: HomeSheetEmpty) {
     Box(Modifier.size(120.dp)) {
         Surface(
             shape = MaterialShapes.Cookie9Sided.toShape(),
-            color = colors.primaryContainer,
+            color = blue.container,
             modifier = Modifier
                 .size(96.dp)
                 .align(Alignment.Center)
@@ -192,7 +195,7 @@ private fun EmptyBadge(state: HomeSheetEmpty) {
                 Icon(
                     spec.icon,
                     contentDescription = null,
-                    tint = colors.onPrimaryContainer,
+                    tint = blue.onContainer,
                     modifier = Modifier.size(40.dp),
                 )
             }
