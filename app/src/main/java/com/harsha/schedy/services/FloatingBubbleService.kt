@@ -17,7 +17,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -68,7 +67,6 @@ class FloatingBubbleService : Service() {
     private lateinit var timerText: TextView
     private lateinit var bubbleIcon: ImageView
     private lateinit var iconContainer: FrameLayout
-    private lateinit var ring: ProgressRing
     private lateinit var pillBackground: GradientDrawable
     private lateinit var wlParams: WindowManager.LayoutParams
 
@@ -120,14 +118,9 @@ class FloatingBubbleService : Service() {
             timerText.setTextColor(if (s.isOverrun) OVERRUN_TEXT else Color.WHITE)
             timerText.alpha = if (s.running) 1f else 0.55f   // dimmed while paused
 
-            // Pill turns a deep red in overtime; the ring shows part progress.
+            // Pill turns a deep red in overtime.
             pillBackground.setColor(if (s.isOverrun) PILL_FILL_OVERRUN else PILL_FILL)
             pillBackground.setStroke(dp(1), if (s.isOverrun) OVERRUN_RED else PILL_STROKE)
-            when {
-                s.isOverrun -> ring.set(1f, OVERRUN_RED, OVERRUN_RED)
-                s.isCountdown -> ring.set(s.progress, RING_GREEN, RING_TRACK)
-                else -> ring.set(1f, RING_GREEN, RING_GREEN) // free timer
-            }
             if (timerText.visibility != View.VISIBLE) {
                 timerText.visibility = View.VISIBLE
                 applyLayoutOrder()
@@ -137,10 +130,9 @@ class FloatingBubbleService : Service() {
             }
         } else if (timerText.visibility != View.GONE) {
             timerText.visibility = View.GONE
-            floatingView.setPadding(dp(10), dp(10), dp(10), dp(10))
+            floatingView.setPadding(dp(8), dp(8), dp(8), dp(8))
             pillBackground.setColor(PILL_FILL)
             pillBackground.setStroke(dp(1), PILL_STROKE)
-            ring.set(1f, RING_GREEN, RING_GREEN)
         }
     }
 
@@ -152,12 +144,12 @@ class FloatingBubbleService : Service() {
             lp.marginEnd = dp(10); lp.marginStart = 0
             floatingView.addView(timerText)
             floatingView.addView(iconContainer)
-            floatingView.setPadding(dp(20), dp(10), dp(8), dp(10))
+            floatingView.setPadding(dp(16), dp(8), dp(8), dp(8))
         } else {
             lp.marginStart = dp(10); lp.marginEnd = 0
             floatingView.addView(iconContainer)
             floatingView.addView(timerText)
-            floatingView.setPadding(dp(8), dp(10), dp(20), dp(10))
+            floatingView.setPadding(dp(8), dp(8), dp(16), dp(8))
         }
     }
 
@@ -201,14 +193,12 @@ class FloatingBubbleService : Service() {
             ).also { it.marginEnd = dp(10) }
         }
 
-        val iconSize = dp(36)
-        val containerSize = dp(46)
+        val iconSize = dp(30)
+        val containerSize = iconSize
 
         bubbleIcon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        ring = ProgressRing(this, dp(3).toFloat())
         iconContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(containerSize, containerSize)
-            addView(ring, FrameLayout.LayoutParams(containerSize, containerSize))
             addView(bubbleIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
 
@@ -223,12 +213,11 @@ class FloatingBubbleService : Service() {
             }
             background = pillBackground
             elevation = dp(12).toFloat()
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             addView(timerText)
             addView(iconContainer)
         }
         setCircularIcon(iconSize)
-        ring.set(1f, RING_GREEN, RING_GREEN)
 
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -384,37 +373,6 @@ class FloatingBubbleService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    /** Round progress ring around the app icon: a track plus an arc from 12 o'clock. */
-    private class ProgressRing(context: Context, private val stroke: Float) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val oval = RectF()
-        private var progress = 1f
-        private var arcColor = Color.GREEN
-        private var trackColor = Color.GREEN
-
-        fun set(progress: Float, arcColor: Int, trackColor: Int) {
-            this.progress = progress.coerceIn(0f, 1f)
-            this.arcColor = arcColor
-            this.trackColor = trackColor
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val inset = stroke / 2f
-            oval.set(inset, inset, width - inset, height - inset)
-            paint.color = trackColor
-            canvas.drawOval(oval, paint)
-            if (progress > 0f && arcColor != trackColor) {
-                paint.color = arcColor
-                canvas.drawArc(oval, -90f, 360f * progress, false, paint)
-            }
-        }
-    }
 
     companion object {
         private const val CHANNEL_ID = "meeting_bubble"
