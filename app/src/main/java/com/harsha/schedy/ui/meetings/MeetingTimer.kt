@@ -1,8 +1,14 @@
 package com.harsha.schedy.ui.meetings
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import com.harsha.schedy.services.MeetingTimeUpReceiver
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -72,6 +78,41 @@ object MeetingTimer {
     /** Gives the timer a context so it can vibrate at zero, even with the screen off. */
     fun attach(context: Context) { appContext = context.applicationContext }
 
+    private fun alarmIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 7001, Intent(ctx, MeetingTimeUpReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * Phones in Doze (screen locked for a while) pause our coroutine, so the zero moment is also
+     * handed to the system alarm clock, which wakes the device exactly on time.
+     */
+    private fun scheduleTimeUpAlarm(remainingMillis: Long) {
+        val ctx = appContext ?: return
+        if (remainingMillis <= 0) return
+        try {
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val show = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
+                PendingIntent.getActivity(ctx, 7002, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            } ?: alarmIntent(ctx)
+            am.setAlarmClock(
+                AlarmManager.AlarmClockInfo(System.currentTimeMillis() + remainingMillis, show),
+                alarmIntent(ctx),
+            )
+        } catch (_: Exception) { }
+    }
+
+    private fun cancelTimeUpAlarm() {
+        val ctx = appContext ?: return
+        try { (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(ctx)) } catch (_: Exception) { }
+    }
+
+    /** Called by [MeetingTimeUpReceiver] when the alarm fires. */
+    fun onTimeUpAlarm(context: Context) {
+        appContext = context.applicationContext
+        if (!timeUpAlerted) { timeUpAlerted = true; vibrateTimeUp() }
+    }
+
     /** Strong, long pattern at max amplitude: buzz-buzz-long. */
     private fun vibrateTimeUp() {
         val ctx = appContext ?: return
@@ -84,7 +125,13 @@ object MeetingTimer {
             val timings = longArrayOf(0, 700, 150, 700, 150, 1100)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val amps = intArrayOf(0, 255, 0, 255, 0, 255)
-                vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
+                val effect = VibrationEffect.createWaveform(timings, amps, -1)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+                }
             } else {
                 @Suppress("DEPRECATION") vibrator.vibrate(timings, -1)
             }
@@ -101,7 +148,9 @@ object MeetingTimer {
         tickJob?.cancel()
         bankedMillis = 0L
         timeUpAlerted = false
+        cancelTimeUpAlarm()
         startedAt = now()
+        if (minutes != null) scheduleTimeUpAlarm(minutes * 60_000L)
         _state.update { it.copy(label = label, durationMinutes = minutes, running = true, elapsedSeconds = 0) }
         tick()
     }
@@ -109,6 +158,7 @@ object MeetingTimer {
     fun pause() {
         if (!_state.value.running) return
         tickJob?.cancel()
+        cancelTimeUpAlarm()
         bankedMillis += now() - startedAt
         _state.update { it.copy(running = false, elapsedSeconds = (bankedMillis / 1000).toInt()) }
     }
@@ -117,6 +167,7 @@ object MeetingTimer {
         val s = _state.value
         if (s.running || !s.active) return
         startedAt = now()
+        if (s.isCountdown) scheduleTimeUpAlarm(s.totalSeconds * 1000L - bankedMillis)
         _state.update { it.copy(running = true) }
         tick()
     }
@@ -135,6 +186,7 @@ object MeetingTimer {
         tickJob?.cancel()
         bankedMillis = 0L
         timeUpAlerted = false
+        cancelTimeUpAlarm()
         _state.update { it.copy(label = "", durationMinutes = null, running = false, elapsedSeconds = 0) }
     }
 

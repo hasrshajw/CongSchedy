@@ -183,6 +183,10 @@
       </intent-filter>
     </receiver>
 
+    <receiver
+      android:name=".services.MeetingTimeUpReceiver"
+      android:exported="false" />
+
     <service
       android:name=".scripture.BibleDownloadService"
       android:exported="false"
