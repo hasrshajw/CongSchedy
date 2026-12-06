@@ -590,12 +590,11 @@ fun HomeScreen(
                                 }
 
                                 if (hasOverdue) {
-                                    SheetSectionTitle("Overdue", topGap = SheetFirstGap, tone = HomeToneKind.Red)
+                                    SheetSectionTitle("Overdue", topGap = SheetFirstGap)
                                     // A long backlog must not push Today/Upcoming off screen: collapse to the
                                     // most overdue few, with a toggle for the rest.
                                     Column(Modifier.animateContentSize(Motion.spatialDefault<IntSize>())) {
                                         DueCards(
-                                            tone = HomeToneKind.Red,
                                             people = if (overdueExpanded) overdue else overdue.take(OverdueCollapsedCount),
                                             onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                         )
@@ -617,10 +616,8 @@ fun HomeScreen(
                                     SheetSectionTitle(
                                         "Today",
                                         topGap = if (hasOverdue) SheetSectionGap else SheetFirstGap,
-                                        tone = HomeToneKind.Blue,
                                     )
                                     DueCards(
-                                        tone = HomeToneKind.Blue,
                                         people = dueToday,
                                         onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                     )
@@ -630,10 +627,8 @@ fun HomeScreen(
                                     SheetSectionTitle(
                                         "Upcoming",
                                         topGap = if (hasOverdue || hasToday) SheetSectionGap else SheetFirstGap,
-                                        tone = HomeToneKind.Green,
                                     )
                                     DueCards(
-                                        tone = HomeToneKind.Green,
                                         people = upcoming,
                                         onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                     )
@@ -653,9 +648,8 @@ fun HomeScreen(
                                         HomeSheetEmptyState(state = emptyState)
                                         // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
                                         emptyState.spotlight?.let { person ->
-                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp, tone = HomeToneKind.Green)
+                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)
                                             DueCards(
-                                                tone = HomeToneKind.Green,
                                                 people = listOf(person),
                                                 onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                             )
@@ -738,11 +732,11 @@ private fun SectionTitle(title: String, icon: ImageVector? = null) {
 }
 
 @Composable
-private fun SheetSectionTitle(title: String, topGap: Dp, tone: HomeToneKind) {
+private fun SheetSectionTitle(title: String, topGap: Dp) {
     Text(
         title,
         style = MaterialTheme.typography.titleMediumEmphasized,
-        color = homeTone(tone).accent,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .padding(start = ScreenMargin, end = ScreenMargin, top = topGap, bottom = SheetTitleToContent)
             .semantics { heading() },
@@ -847,17 +841,15 @@ private fun ActionChip(
 @Composable
 private fun DueCards(
     people: List<PersonRecord>,
-    tone: HomeToneKind,
     onPersonClick: (String) -> Unit,
 ) {
     if (people.isEmpty()) return
-    val cardColor = homeTone(tone).container
     Column(
         Modifier.padding(horizontal = ScreenMargin),
         verticalArrangement = Arrangement.spacedBy(SheetCardGap),
     ) {
         people.forEach { record ->
-            PersonCard(record, containerColor = cardColor) { onPersonClick(record.id) }   // shared with PeopleScreen
+            PersonCard(record) { onPersonClick(record.id) }   // shared with PeopleScreen
         }
     }
 }

@@ -50,7 +50,7 @@ private fun MeetingProblemStyleCard(
     onClick: (() -> Unit)? = null,
     action: @Composable () -> Unit,
 ) {
-    val tone = homeTone(HomeToneKind.Yellow)
+    val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val body: @Composable () -> Unit = {
         Row(
@@ -62,11 +62,11 @@ private fun MeetingProblemStyleCard(
         ) {
             Surface(
                 shape = MaterialShapes.Cookie6Sided.toShape(),
-                color = tone.accent,
+                color = colors.primary,
                 modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Groups, contentDescription = null, tint = tone.container, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.Groups, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(22.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -74,7 +74,7 @@ private fun MeetingProblemStyleCard(
                 Text(
                     message,
                     style = typography.bodySmall,
-                    color = tone.onContainer.copy(alpha = 0.8f)
+                    color = colors.onPrimaryContainer.copy(alpha = 0.8f)
                 )
             }
             action()
@@ -86,9 +86,9 @@ private fun MeetingProblemStyleCard(
         .fillMaxWidth()
         .then(if (onClick != null) Modifier.pressScale(interaction, pressedScale = 0.98f) else Modifier)
     if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = tone.container, contentColor = tone.onContainer, interactionSource = interaction, modifier = m, content = body)
+        Surface(onClick = onClick, shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, interactionSource = interaction, modifier = m, content = body)
     } else {
-        Surface(shape = shape, color = tone.container, contentColor = tone.onContainer, modifier = m, content = body)
+        Surface(shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, modifier = m, content = body)
     }
 }
 
@@ -98,7 +98,7 @@ internal fun MeetingSetupCard(
     onSetup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tone = homeTone(HomeToneKind.Yellow)
+    val colors = MaterialTheme.colorScheme
     MeetingProblemStyleCard(
         title = "Set up meetings",
         message = "Get a reminder before each meeting",
@@ -108,8 +108,8 @@ internal fun MeetingSetupCard(
             onClick = onSetup,
             shapes = ButtonDefaults.shapes(),
             colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = tone.accent,
-                contentColor = tone.container
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary
             ),
             contentPadding = PaddingValues(horizontal = 16.dp)
         ) { Text("Setup", style = MaterialTheme.typography.labelLargeEmphasized) }
@@ -123,7 +123,7 @@ internal fun MeetingDayCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tone = homeTone(HomeToneKind.Yellow)
+    val colors = MaterialTheme.colorScheme
     MeetingProblemStyleCard(
         title = "Meeting today",
         message = "Tap to open your meeting notes",
@@ -134,8 +134,8 @@ internal fun MeetingDayCard(
             onClick = onClick,
             shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = tone.accent,
-                contentColor = tone.container,
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
             ),
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Open meeting notes")
