@@ -3,6 +3,7 @@
 package com.harsha.schedy.ui.meetings
 
 import android.content.Intent
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.Gavel
@@ -157,7 +158,7 @@ private fun Color.forText(): Color =
  */
 private data class MwDetail(val kind: DetailKind, val text: String, val url: String? = null)
 
-private enum class DetailKind { Scripture, Study, Material, Person }
+private enum class DetailKind { Scripture, Study, Material, Person, Question }
 
 /** One line of the program: number + title + assignee always; [details] in the dropdown. */
 private data class MwPart(
@@ -203,6 +204,14 @@ private fun sampleWeek(date: LocalDate): MwWeek {
         bibleLink(20, 3, 1, 18), bibleLink(20, 4, 10, 27), bibleLink(19, 91, 1, 16),
         bibleLink(23, 40, 21, 31), bibleLink(40, 6, 1, 15),
     )
+    // Treasures question for the week (SAMPLE until real data is wired in).
+    val questions = listOf(
+        "ప్రశ్న: యెహోవా మీద నమ్మకం ఉంచడం గురించి ఈ వచనాల నుండి మీరు ఏమి నేర్చుకున్నారు?",
+        "ప్రశ్న: హృదయాన్ని కాపాడుకోవడం అంటే ఏమిటి?",
+        "ప్రశ్న: యెహోవా మనకు ఎలా ఆశ్రయంగా ఉంటాడు?",
+        "ప్రశ్న: యెహోవా మనకు ఎలా బలం ఇస్తాడు?",
+        "ప్రశ్న: రాజ్యానికి మొదటి స్థానం ఇవ్వడానికి మీరు ఏమి చేయవచ్చు?",
+    )
     val talks = listOf(
         "యెహోవా మీద పూర్తి నమ్మకం ఉంచండి",
         "మీ హృదయాన్ని కాపాడుకోండి",
@@ -222,19 +231,19 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     return MwWeek(
         chapters = books[w],
         opening = listOf(
-            MwPart("చైర్మన్", assignee = chairman, icon = Icons.Outlined.Gavel),
+            MwPart("చైర్మన్", assignee = chairman),
             MwPart("పాట ${song(1)}", song = true),
-            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 1), icon = Icons.Outlined.VolunteerActivism),
+            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 1)),
             MwPart("ఆరంభ మాటలు", 1, chairman),
         ),
         sections = listOf(
             MwSection(
                 "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal,
                 listOf(
-                    MwPart(talks[w], 10, pick(Brothers, date, 2), listOf(material), number = 1),
+                    MwPart(talks[w], 10, pick(Brothers, date, 2), emptyList(), number = 1),
                     MwPart(
                         "దేవుని వాక్యంలో రత్నాలు", 10, pick(Brothers, date, 3),
-                        listOf(MwDetail(DetailKind.Scripture, books[w], readingLinks[w]), material, person("రోవింగ్", pick(Brothers, date, 5))),
+                        listOf(MwDetail(DetailKind.Question, questions[w]), MwDetail(DetailKind.Scripture, books[w], readingLinks[w]), material, person("రోవింగ్", pick(Brothers, date, 5))),
                         number = 2,
                     ),
                     MwPart(
@@ -267,7 +276,8 @@ private fun sampleWeek(date: LocalDate): MwWeek {
         ),
         closing = listOf(
             MwPart("ముగింపు మాటలు", 3, chairman),
-            MwPart("పాట ${song(3)}, ప్రార్థన", assignee = pick(Brothers, date, 2), song = true),
+            MwPart("పాట ${song(3)}", song = true),
+            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 2)),
         ),
     )
 }
@@ -730,6 +740,7 @@ private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
         DetailKind.Study -> Icons.Outlined.School
         DetailKind.Material -> Icons.Outlined.Link
         DetailKind.Person -> Icons.Outlined.Person
+        DetailKind.Question -> Icons.AutoMirrored.Outlined.HelpOutline
     }
     val url = detail.url
     val color = if (url != null) c.primary else c.onSurfaceVariant
