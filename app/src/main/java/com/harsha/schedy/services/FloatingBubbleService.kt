@@ -14,6 +14,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.animation.ValueAnimator
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -47,6 +49,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Floating bubble shown over other apps while chairman mode is on.
@@ -67,6 +71,7 @@ class FloatingBubbleService : Service() {
     private lateinit var timerText: TextView
     private lateinit var bubbleIcon: ImageView
     private lateinit var iconContainer: FrameLayout
+    private lateinit var ring: WavyRingView
     private lateinit var pillBackground: GradientDrawable
     private lateinit var wlParams: WindowManager.LayoutParams
 
@@ -121,8 +126,15 @@ class FloatingBubbleService : Service() {
             // Pill turns a deep red in overtime.
             pillBackground.setColor(if (s.isOverrun) PILL_FILL_OVERRUN else PILL_FILL)
             pillBackground.setStroke(dp(1), if (s.isOverrun) OVERRUN_RED else PILL_STROKE)
+            // Expressive wavy ring around the logo: fills with the part's progress (full for the free timer).
+            ring.update(
+                progress = if (s.isFree || s.isOverrun) 1f else s.progress,
+                color = if (s.isOverrun) OVERRUN_RED else RING_GREEN,
+                running = s.running,
+            )
             if (timerText.visibility != View.VISIBLE) {
                 timerText.visibility = View.VISIBLE
+                setExpanded(true)
                 applyLayoutOrder()
                 // Gentle pop-in
                 floatingView.scaleX = 0.92f; floatingView.scaleY = 0.92f
@@ -130,10 +142,22 @@ class FloatingBubbleService : Service() {
             }
         } else if (timerText.visibility != View.GONE) {
             timerText.visibility = View.GONE
+            setExpanded(false)
             floatingView.setPadding(0, 0, 0, 0)
             pillBackground.setColor(Color.TRANSPARENT)
             pillBackground.setStroke(0, Color.TRANSPARENT)
         }
+    }
+
+    /** Expanded: logo shrinks inside a wavy progress ring. Idle: logo fills the whole circle. */
+    private fun setExpanded(expanded: Boolean) {
+        val container = if (expanded) dp(54) else dp(44)
+        val logo = if (expanded) dp(40) else dp(44)
+        iconContainer.layoutParams = LinearLayout.LayoutParams(container, container)
+        bubbleIcon.layoutParams = FrameLayout.LayoutParams(logo, logo, Gravity.CENTER)
+        ring.visibility = if (expanded) View.VISIBLE else View.GONE
+        if (!expanded) ring.update(0f, RING_GREEN, false)
+        iconContainer.requestLayout()
     }
 
     /** Icon always sits at the screen edge; the time faces the centre. */
@@ -144,12 +168,12 @@ class FloatingBubbleService : Service() {
             lp.marginEnd = dp(10); lp.marginStart = 0
             floatingView.addView(timerText)
             floatingView.addView(iconContainer)
-            floatingView.setPadding(dp(18), dp(4), dp(4), dp(4))
+            floatingView.setPadding(dp(16), dp(3), dp(3), dp(3))
         } else {
             lp.marginStart = dp(10); lp.marginEnd = 0
             floatingView.addView(iconContainer)
             floatingView.addView(timerText)
-            floatingView.setPadding(dp(4), dp(4), dp(18), dp(4))
+            floatingView.setPadding(dp(3), dp(3), dp(16), dp(3))
         }
     }
 
@@ -200,6 +224,8 @@ class FloatingBubbleService : Service() {
         iconContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(containerSize, containerSize)
             addView(bubbleIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+            ring = WavyRingView(this@FloatingBubbleService).apply { visibility = View.GONE }
+            addView(ring, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
 
         floatingView = LinearLayout(this).apply {
@@ -400,5 +426,72 @@ class FloatingBubbleService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingBubbleService::class.java))
         }
+    }
+}
+
+/**
+ * Material 3 Expressive "wavy" circular progress for the bubble (the View-system twin of
+ * CircularWavyProgressIndicator used on the Bible download screen): a muted track plus a wavy,
+ * round-capped arc that fills clockwise from the top. The wave drifts while the timer runs.
+ */
+private class WavyRingView(context: Context) : View(context) {
+
+    private val density = resources.displayMetrics.density
+    private val stroke = 3f * density
+    private val amplitude = 1.6f * density
+    private val waves = 8
+
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = stroke; color = Color.parseColor("#33FFFFFF")
+    }
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val path = Path()
+    private var progress = 0f
+    private var phase = 0f
+
+    private val animator = ValueAnimator.ofFloat(0f, (2 * Math.PI).toFloat()).apply {
+        duration = 2200
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener { phase = it.animatedValue as Float; invalidate() }
+    }
+
+    fun update(progress: Float, color: Int, running: Boolean) {
+        this.progress = progress.coerceIn(0f, 1f)
+        arcPaint.color = color
+        arcPaint.alpha = if (running) 255 else 140
+        if (running && visibility == VISIBLE) { if (!animator.isStarted) animator.start() }
+        else animator.cancel()
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = minOf(width, height) / 2f - stroke / 2f - amplitude
+        canvas.drawCircle(cx, cy, r, trackPaint)
+        if (progress <= 0f) return
+
+        val sweep = 360f * progress
+        path.reset()
+        val steps = maxOf(2, (sweep / 2f).toInt())
+        for (i in 0..steps) {
+            val deg = -90f + sweep * i / steps
+            val rad = Math.toRadians(deg.toDouble())
+            val wave = amplitude * sin(waves * (rad + Math.PI / 2) + phase)
+            val rr = r + wave.toFloat()
+            val x = cx + rr * cos(rad).toFloat()
+            val y = cy + rr * sin(rad).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        if (progress >= 1f) path.close()
+        canvas.drawPath(path, arcPaint)
     }
 }
