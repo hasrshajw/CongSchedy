@@ -98,6 +98,7 @@ private val GroupOuter = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
 private val PressedCorner = AppTokens.PressedCorner
 private val ProfileCorner = AppTokens.ProfileCorner
+private val RowTileSize = 40.dp
 
 /**
  * Kept for screens that still call `Modifier.pressScale(source)` from this package; it now shares the
@@ -773,10 +774,13 @@ private fun SettingsListItem(
                         content = colors.onTertiaryContainer,
                         clockwise = false,
                         periodMillis = 30_000,
+                        size = RowTileSize,
                     )
                 } else {
                     ExpressiveIconWell(
                         icon = leadingIcon,
+                        size = RowTileSize,
+                        iconSize = 22.dp,
                         containerColor = tileColor,
                         contentColor = tileContent,
                     )
@@ -797,7 +801,10 @@ private fun SettingsListItem(
                 supportingColor = secondary,
                 trailingIconColor = secondary,
             ),
-            modifier = Modifier.fillMaxWidth()
+            // Slightly tighter than the Material defaults (56/72dp + 44dp tile): 56dp one-line, 64dp two-line.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (subtitle != null) 64.dp else 56.dp),
         )
     }
 }
