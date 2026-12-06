@@ -312,6 +312,7 @@ fun MidweekMeetingScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val feedback = rememberAppFeedback()
+    LaunchedEffect(Unit) { MeetingTimer.attach(context) }   // lets the timer vibrate at zero
 
     // ── Chairman mode + timer (shared with the floating bubble) ──
     val timer by MeetingTimer.state.collectAsState()
