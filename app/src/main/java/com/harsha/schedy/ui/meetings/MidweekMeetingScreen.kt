@@ -805,7 +805,7 @@ private fun PartTimerButton(minutes: Int, active: Boolean, accent: Color, onClic
  * 56dp (medium) buttons. The state colour only tints the accents (chip, time, progress, play):
  *   READY → neutral · TIMING → primary · FREE → tertiary · OVERTIME → error.
  *
- *   ● TIMING · 3. Bible reading          ← chip + part
+ *   ● TIMING                             ← status only
  *   04:32            [ ⟲ ]  [ ⏸ Pause ]  ← time, reset, play/pause (56dp)
  *   ~~~~~~~~~~~~~~~~~~~~~~~~~            ← wavy progress for part countdowns
  */
@@ -872,14 +872,6 @@ private fun TimerBar(state: MeetingTimer.State, onPlayPause: () -> Unit, onReset
                         ) {}
                         Spacer(Modifier.width(6.dp))
                         Text(status, style = MaterialTheme.typography.labelMediumEmphasized, color = accent)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (state.active) state.label else "Pick a part or press start",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                     Text(
                         (if (state.isOverrun) "+" else "") + state.displayTime,
