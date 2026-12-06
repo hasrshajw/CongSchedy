@@ -373,6 +373,8 @@ fun HomeScreen(
             StudyTopBar(
                 title = "Home",
                 scrollBehavior = scrollBehavior,
+                containerColor = Color.White,
+                scrolledContainerColor = Color.White,   // stays white when content scrolls under it
                 // Backup cloud first, Settings icon to its right.
                 showBackupStatus = false,
                 actions = {
