@@ -521,6 +521,12 @@ fun MainAppScaffold() {
     val scope = rememberCoroutineScope()
     val backProgress = remember { Animatable(0f) }
     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    // True while a back swipe is dragging a sub-screen away: the tab page underneath is shown then.
+    var backGestureActive by remember { mutableStateOf(false) }
+    // Same, for a tab -> Home back swipe.
+    val tabBackProgress = remember { Animatable(0f) }
+    var tabBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var tabBackActive by remember { mutableStateOf(false) }
 
     fun closeSubScreen() {
         when (subScreen) {
@@ -554,12 +560,17 @@ fun MainAppScaffold() {
     PredictiveBackHandler(enabled = subScreen != null) { progressFlow ->
         try {
             progressFlow.collect { event ->
+                backGestureActive = true
                 backEdge = event.swipeEdge
                 backProgress.snapTo(event.progress)
             }
+            backGestureActive = false  // the real tabs take over now
             closeSubScreen()          // committed
         } catch (e: CancellationException) {
-            scope.launch { backProgress.animateTo(0f, Motion.spatialDefault) }
+            scope.launch {
+                backProgress.animateTo(0f, Motion.spatialDefault)
+                backGestureActive = false
+            }
             throw e
         }
     }
@@ -576,7 +587,25 @@ fun MainAppScaffold() {
 
     // On a tab other than Home, back returns to Home (animated by the tab fade-through)
     // instead of closing the app.
-    BackHandler(enabled = subScreen == null && selectedScreen != 0) { selectedScreen = 0 }
+    // (predictive: the tab shrinks while you swipe and Home shows underneath)
+    PredictiveBackHandler(enabled = subScreen == null && selectedScreen != 0) { progressFlow ->
+        try {
+            progressFlow.collect { event ->
+                tabBackActive = true
+                tabBackEdge = event.swipeEdge
+                tabBackProgress.snapTo(event.progress)
+            }
+            tabBackActive = false
+            selectedScreen = 0
+            tabBackProgress.snapTo(0f)
+        } catch (e: CancellationException) {
+            scope.launch {
+                tabBackProgress.animateTo(0f, Motion.spatialDefault)
+                tabBackActive = false
+            }
+            throw e
+        }
+    }
 
     val haptics = LocalHapticFeedback.current
     val feedback = rememberAppFeedback()
@@ -682,6 +711,89 @@ fun MainAppScaffold() {
                 .padding(subScreenPadding)
                 .consumeWindowInsets(subScreenPadding)
 
+            // The tab pages (Home / Notes / People / Settings). A lambda so the same pages can also be drawn
+            // BEHIND a sub-screen while the predictive-back gesture is dragging it away.
+            val tabContent: @Composable (Int) -> Unit = { screen ->
+                when (screen) {
+                                                0 -> Box(screenInsets) {
+                                                    HomeScreen(
+                                                        onNotesTabClick = { selectTab(1) },
+                                                        onSettingsClick = { showSettings = true },
+                                                        onBibleTabClick = { selectTab(2) },
+                                                        onMonthlyProgressClick = { showMonthlyProgress = true },
+                                                        onSetupMeetingsClick = { showMeetingSetup = true },
+                                                        onMeetingCardClick = {
+                                                            // Opens today's meeting note: titled automatically and not editable,
+                                                            // like the Daily Text note. Tapping again re-opens the same note.
+                                                            val meetingPrefs = com.harsha.schedy.data.MeetingRepository.prefs
+                                                            val meeting = com.harsha.schedy.notifications.MeetingLogic
+                                                                .meetingsToday(meetingPrefs.meetings).firstOrNull()
+                                                            if (meeting != null) {
+                                                                val title = NotesRepository.meetingNoteTitle(
+                                                                    meeting.slot.label.substringBefore(' '),
+                                                                    java.time.LocalDate.now(),
+                                                                )
+                                                                val existing = NotesRepository.notes.firstOrNull { it.title == title }
+                                                                editingNoteId = existing?.id
+                                                                newNoteFolder = meetingPrefs.folder
+                                                                lockedNoteTitle = if (existing == null) title else null
+                                                                showNoteEditor = true
+                                                            }
+                                                        },
+                                                        onDailyTextClick = { index ->
+                                                            selectedDayIndex = index
+                                                            showDailyText = true
+                                                        },
+                                                        onAddNotesClick = {
+                                                            editingNoteId = null
+                                                            newNoteFolder = null
+                                                            lockedNoteTitle = null
+                                                            showNoteEditor = true
+                                                        }
+                                                    )
+                                                }
+                                                1 -> NotesScreen(
+                                                    notes = NotesRepository.notes,
+                                                    searchQuery = searchQuery,
+                                                    onSearchQueryChange = { searchQuery = it },
+                                                    onAddNoteClick = { folder ->
+                                                        editingNoteId = null
+                                                        newNoteFolder = folder
+                                                        lockedNoteTitle = null
+                                                        showNoteEditor = true
+                                                    },
+                                                    onNoteClick = { note ->
+                                                        editingNoteId = note.id
+                                                        lockedNoteTitle = null
+                                                        showNoteEditor = true
+                                                    },
+                                                    onEventClick = { event ->
+                                                        // Conventions / Assemblies open their own page; "Others" has none yet.
+                                                        if (event != com.harsha.schedy.ui.notes.NotesEvent.Others) {
+                                                            assemblyDirect = -1
+                                                            assemblyEvent = event.name
+                                                        }
+                                                    },
+                                                    onProgramGroupClick = {
+                                                        assemblyDirect = it
+                                                        assemblyEvent = com.harsha.schedy.ui.notes.NotesEvent.Assemblies.name
+                                                    },
+                                                    onDrawerOpenChange = { notesDrawerOpen = it },
+                                                    onImportClick = { showBackup = true },
+                                                    contentPadding = innerPadding,
+                                                )
+                                                2 -> Box(screenInsets) { PeopleScreen() }
+                                                3 -> Box(screenInsets) {
+                                                    MeetingsScreen(
+                                                        onMidweekClick = { meetingDateDay = it.toEpochDay(); showMidweekMeeting = true },
+                                                        onFieldServiceClick = { meetingDateDay = it.toEpochDay(); showFieldServiceMeeting = true },
+                                                        onSundayClick = { meetingDateDay = it.toEpochDay(); showSundayMeeting = true },
+                                                    )
+                                                }
+                                                4 -> Box(screenInsets) { MoreScreen() }
+                                            }
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 // ---- Navigation transitions ----
                 //  tabs  ↔ Daily text / Note editor : container fade (Daily text also morphs from the
@@ -736,90 +848,30 @@ fun MainAppScaffold() {
                         if (state == 0) {
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides !tabsReturning) {
                                 // ---- Tabs: siblings → Material fade-through (fade + 92% → 100% scale) ----
-                                AnimatedContent(
+                                Box(Modifier.fillMaxSize()) {
+                                    // Going back to Home from another tab: Home is visible underneath while the swipe shrinks this tab.
+                                    if (tabBackActive && selectedScreen != 0) {
+                                        CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
+                                            Box(Modifier.fillMaxSize()) { tabContent(0) }
+                                        }
+                                    }
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .predictiveBackPeek(
+                                                progress = { tabBackProgress.value },
+                                                edgeSign = { if (tabBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
+                                            )
+                                    ) {
+                                    AnimatedContent(
                                     targetState = selectedScreen,
                                     transitionSpec = { MotionTransitions.fadeThrough() },
                                     label = "tabs"
                                 ) { screen ->
                                     tabStateHolder.SaveableStateProvider(screen) {
-                                        when (screen) {
-                                            0 -> Box(screenInsets) {
-                                                HomeScreen(
-                                                    onNotesTabClick = { selectTab(1) },
-                                                    onSettingsClick = { showSettings = true },
-                                                    onBibleTabClick = { selectTab(2) },
-                                                    onMonthlyProgressClick = { showMonthlyProgress = true },
-                                                    onSetupMeetingsClick = { showMeetingSetup = true },
-                                                    onMeetingCardClick = {
-                                                        // Opens today's meeting note: titled automatically and not editable,
-                                                        // like the Daily Text note. Tapping again re-opens the same note.
-                                                        val meetingPrefs = com.harsha.schedy.data.MeetingRepository.prefs
-                                                        val meeting = com.harsha.schedy.notifications.MeetingLogic
-                                                            .meetingsToday(meetingPrefs.meetings).firstOrNull()
-                                                        if (meeting != null) {
-                                                            val title = NotesRepository.meetingNoteTitle(
-                                                                meeting.slot.label.substringBefore(' '),
-                                                                java.time.LocalDate.now(),
-                                                            )
-                                                            val existing = NotesRepository.notes.firstOrNull { it.title == title }
-                                                            editingNoteId = existing?.id
-                                                            newNoteFolder = meetingPrefs.folder
-                                                            lockedNoteTitle = if (existing == null) title else null
-                                                            showNoteEditor = true
-                                                        }
-                                                    },
-                                                    onDailyTextClick = { index ->
-                                                        selectedDayIndex = index
-                                                        showDailyText = true
-                                                    },
-                                                    onAddNotesClick = {
-                                                        editingNoteId = null
-                                                        newNoteFolder = null
-                                                        lockedNoteTitle = null
-                                                        showNoteEditor = true
-                                                    }
-                                                )
-                                            }
-                                            1 -> NotesScreen(
-                                                notes = NotesRepository.notes,
-                                                searchQuery = searchQuery,
-                                                onSearchQueryChange = { searchQuery = it },
-                                                onAddNoteClick = { folder ->
-                                                    editingNoteId = null
-                                                    newNoteFolder = folder
-                                                    lockedNoteTitle = null
-                                                    showNoteEditor = true
-                                                },
-                                                onNoteClick = { note ->
-                                                    editingNoteId = note.id
-                                                    lockedNoteTitle = null
-                                                    showNoteEditor = true
-                                                },
-                                                onEventClick = { event ->
-                                                    // Conventions / Assemblies open their own page; "Others" has none yet.
-                                                    if (event != com.harsha.schedy.ui.notes.NotesEvent.Others) {
-                                                        assemblyDirect = -1
-                                                        assemblyEvent = event.name
-                                                    }
-                                                },
-                                                onProgramGroupClick = {
-                                                    assemblyDirect = it
-                                                    assemblyEvent = com.harsha.schedy.ui.notes.NotesEvent.Assemblies.name
-                                                },
-                                                onDrawerOpenChange = { notesDrawerOpen = it },
-                                                onImportClick = { showBackup = true },
-                                                contentPadding = innerPadding,
-                                            )
-                                            2 -> Box(screenInsets) { PeopleScreen() }
-                                            3 -> Box(screenInsets) {
-                                                MeetingsScreen(
-                                                    onMidweekClick = { meetingDateDay = it.toEpochDay(); showMidweekMeeting = true },
-                                                    onFieldServiceClick = { meetingDateDay = it.toEpochDay(); showFieldServiceMeeting = true },
-                                                    onSundayClick = { meetingDateDay = it.toEpochDay(); showSundayMeeting = true },
-                                                )
-                                            }
-                                            4 -> Box(screenInsets) { MoreScreen() }
-                                        }
+                                        tabContent(screen)
+                                    }
+                                }
                                     }
                                 }
                             } // CompositionLocalProvider(LocalSharedBoundsEnabled)
@@ -828,6 +880,12 @@ fun MainAppScaffold() {
                             // Closing a sub-screen (subScreen == null): skip the card morph so Home does not
                             // shrink back / move up and settle. Opening still morphs.
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides (subScreen != null)) {
+                                // The screen you are going back to, visible while the swipe shrinks this one.
+                                if (backGestureActive && subScreen != null) {
+                                    CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
+                                        Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
+                                    }
+                                }
                                 Box(subScreenInsets) {
                                     Box(
                                         Modifier
