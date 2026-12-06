@@ -382,6 +382,12 @@ private fun AdaptiveContentFrame(content: @Composable () -> Unit) {
  */
 val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
+/**
+ * A full-screen editor calls this with true when it draws its own bottom bar behind the system
+ * navigation bar (so the host must NOT add the nav-bar inset below it). Reset to false on leaving.
+ */
+val LocalSetBottomInsetHandled = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
     Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting
@@ -471,6 +477,7 @@ fun MainAppScaffold() {
     LaunchedEffect(selectedScreen) { if (selectedScreen != 1) notesDrawerOpen = false }
     // True while a full-screen editor (new / edit person) is open over a tab.
     var bottomBarHidden by remember { mutableStateOf(false) }
+    var bottomInsetHandled by remember { mutableStateOf(false) }
 
     val tabStateHolder = rememberSaveableStateHolder()
 
@@ -591,7 +598,10 @@ fun MainAppScaffold() {
         if (navVisible) navSuiteState.show() else navSuiteState.hide()
     }
 
-    CompositionLocalProvider(LocalSetBottomBarHidden provides { bottomBarHidden = it }) {
+    CompositionLocalProvider(
+        LocalSetBottomBarHidden provides { bottomBarHidden = it },
+        LocalSetBottomInsetHandled provides { bottomInsetHandled = it },
+    ) {
         NavigationSuiteScaffold(
             modifier = Modifier.fillMaxSize(),
             state = navSuiteState,
@@ -626,7 +636,7 @@ fun MainAppScaffold() {
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             // When the suite is hidden we only need the system navigation inset; when visible the
             // suite itself has already reserved its own space, so we use a modest bottom padding.
-            val contentBottom = if (navVisible) 0.dp else navInset
+            val contentBottom = if (navVisible || bottomInsetHandled) 0.dp else navInset
             val bottomPadding by animateDpAsState(
                 targetValue = contentBottom,
                 animationSpec = Motion.spatialDefaultDp,

@@ -135,6 +135,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harsha.schedy.LocalSetBottomBarHidden
+import com.harsha.schedy.LocalSetBottomInsetHandled
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.pressScale
@@ -213,6 +214,14 @@ fun PersonEditScreen(
     DisposableEffect(Unit) {
         setBottomBarHidden(true)
         onDispose { setBottomBarHidden(false) }
+    }
+
+    // The save bar paints behind the system navigation bar itself (see SaveBar), so the host must not
+    // add its own nav-bar padding below it (that left a differently coloured strip under the bar).
+    val setBottomInsetHandled = LocalSetBottomInsetHandled.current
+    DisposableEffect(Unit) {
+        setBottomInsetHandled(true)
+        onDispose { setBottomInsetHandled(false) }
     }
 
     val mobileInvalid = mobile.isNotEmpty() && mobile.length != 10
@@ -295,7 +304,8 @@ fun PersonEditScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = colors.surface,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        // Top + sides only: the bottom inset belongs to the save bar (it paints behind the nav bar).
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         topBar = {
             StudyTopBar(
                 title = if (isEdit) "Edit details" else "New contact",
@@ -323,12 +333,13 @@ fun PersonEditScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                // Top only: the form runs BEHIND the rounded save bar, so the bar's top corners are transparent.
+                .padding(top = padding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
                 // Tap on any empty area: un-highlight the field and hide the keyboard.
                 .pointerInput(Unit) { detectTapGestures(onTap = { clearFocus() }) }
                 .padding(horizontal = AppTokens.ScreenMargin)
-                .padding(top = 4.dp, bottom = 24.dp),
+                .padding(top = 4.dp, bottom = 24.dp + padding.calculateBottomPadding()),   // + save bar height
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             FormSection(
