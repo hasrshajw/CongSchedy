@@ -76,7 +76,56 @@ object MeetingTimer {
     private fun now() = SystemClock.elapsedRealtime()
 
     /** Gives the timer a context so it can vibrate at zero, even with the screen off. */
-    fun attach(context: Context) { appContext = context.applicationContext }
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+        restoreIfNeeded()
+    }
+
+    // ── Persistence: survive the process being killed while the screen is locked ──
+    // Wall-clock time is stored (elapsedRealtime resets on reboot), and the timer is rebuilt from it.
+
+    private var restored = false
+    private fun prefs() = appContext?.getSharedPreferences("meeting_timer", Context.MODE_PRIVATE)
+
+    private fun persist() {
+        val st = _state.value
+        prefs()?.edit()
+            ?.putBoolean("chairman", st.chairmanMode)
+            ?.putString("label", st.label)
+            ?.putInt("minutes", st.durationMinutes ?: -1)
+            ?.putBoolean("running", st.running)
+            ?.putLong("banked", if (st.running) bankedMillis else st.elapsedSeconds * 1000L)
+            ?.putLong("wallStart", System.currentTimeMillis())
+            ?.putBoolean("alerted", timeUpAlerted)
+            ?.apply()
+    }
+
+    private fun restoreIfNeeded() {
+        if (restored) return
+        restored = true
+        val p = prefs() ?: return
+        if (_state.value.active || _state.value.chairmanMode) return     // already running in this process
+        val label = p.getString("label", "") ?: ""
+        val chairman = p.getBoolean("chairman", false)
+        if (!chairman && label.isBlank()) return
+        val running = p.getBoolean("running", false)
+        val minutes = p.getInt("minutes", -1).takeIf { it >= 0 }
+        var elapsed = p.getLong("banked", 0L)
+        if (running) elapsed += (System.currentTimeMillis() - p.getLong("wallStart", 0L)).coerceAtLeast(0L)
+        if (elapsed > 6 * 60 * 60 * 1000L) { p.edit().clear().apply(); return }   // stale: drop it
+
+        val savedBanked = p.getLong("banked", 0L)
+        bankedMillis = if (running) savedBanked else elapsed
+        startedAt = now() - (elapsed - bankedMillis)
+        // Don't buzz late after a restore, but an alarm firing right at zero still must.
+        timeUpAlerted = p.getBoolean("alerted", false) ||
+            (minutes != null && elapsed >= minutes * 60_000L + 5_000L)
+        _state.update {
+            it.copy(chairmanMode = chairman, label = label, durationMinutes = minutes,
+                running = running, elapsedSeconds = (elapsed / 1000).toInt())
+        }
+        if (running) tick()
+    }
 
     private fun alarmIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
         ctx, 7001, Intent(ctx, MeetingTimeUpReceiver::class.java),
@@ -110,7 +159,8 @@ object MeetingTimer {
     /** Called by [MeetingTimeUpReceiver] when the alarm fires. */
     fun onTimeUpAlarm(context: Context) {
         appContext = context.applicationContext
-        if (!timeUpAlerted) { timeUpAlerted = true; vibrateTimeUp() }
+        attach(context)
+        if (!timeUpAlerted) { timeUpAlerted = true; persist(); vibrateTimeUp() }
     }
 
     /** Strong, long pattern at max amplitude: buzz-buzz-long. */
@@ -141,6 +191,7 @@ object MeetingTimer {
     fun setChairmanMode(on: Boolean) {
         if (!on) reset()
         _state.update { it.copy(chairmanMode = on) }
+        persist()
     }
 
     /** Starts a fresh timer for a part ([minutes]) or the free timer (null). */
@@ -152,6 +203,7 @@ object MeetingTimer {
         startedAt = now()
         if (minutes != null) scheduleTimeUpAlarm(minutes * 60_000L)
         _state.update { it.copy(label = label, durationMinutes = minutes, running = true, elapsedSeconds = 0) }
+        persist()
         tick()
     }
 
@@ -161,6 +213,7 @@ object MeetingTimer {
         cancelTimeUpAlarm()
         bankedMillis += now() - startedAt
         _state.update { it.copy(running = false, elapsedSeconds = (bankedMillis / 1000).toInt()) }
+        persist()
     }
 
     fun resume() {
@@ -169,6 +222,7 @@ object MeetingTimer {
         startedAt = now()
         if (s.isCountdown) scheduleTimeUpAlarm(s.totalSeconds * 1000L - bankedMillis)
         _state.update { it.copy(running = true) }
+        persist()
         tick()
     }
 
@@ -188,6 +242,7 @@ object MeetingTimer {
         timeUpAlerted = false
         cancelTimeUpAlarm()
         _state.update { it.copy(label = "", durationMinutes = null, running = false, elapsedSeconds = 0) }
+        persist()
     }
 
     /** Leaving the meeting screen: timer off and chairman mode off. */
@@ -205,6 +260,7 @@ object MeetingTimer {
                 val st = _state.value
                 if (st.isCountdown && !timeUpAlerted && st.elapsedSeconds >= st.totalSeconds) {
                     timeUpAlerted = true
+                    persist()
                     vibrateTimeUp()
                 }
                 delay(1000 - ms % 1000) // wake right on the next whole second

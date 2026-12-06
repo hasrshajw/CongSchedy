@@ -105,6 +105,7 @@ class FloatingBubbleService : Service() {
             stopSelf()
             return
         }
+        MeetingTimer.attach(this)   // restores a timer that was running if the process was recreated
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         setupFloatingView()
 
