@@ -214,6 +214,18 @@ fun rememberAppColorScheme(
         else -> generated
     }
 
+    // Light mode: the whole app sits on pure white. Rows/cards that used to be white (and lifted off
+    // the tinted page) take the old page tint instead, so they stay visible on the white background.
+    if (!dark) {
+        return base.copy(
+            background = Color.White,
+            surface = Color.White,
+            surfaceDim = Color.White,
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = StudyBackground,
+        )
+    }
+
     return if (pureBlack && dark) {
         base.copy(
             background = Color.Black,
