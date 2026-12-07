@@ -132,6 +132,10 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.rememberCoroutineScope
+import com.harsha.schedy.telemetry.CrashReporter
+import kotlinx.coroutines.launch
 import com.harsha.schedy.data.MidweekSchedule
 import com.harsha.schedy.data.MidweekSyncRepository
 import com.harsha.schedy.data.MidweekWeek
@@ -533,6 +537,21 @@ fun MidweekMeetingScreen(
     val schedules = MidweekSyncRepository.schedules
     val week = remember(date, schedules) { findWeek(schedules, date)?.let(::buildWeek) }
     LaunchedEffect(Unit) { MidweekSyncRepository.syncInBackground() }   // 1 read when nothing changed
+
+    // Pull down = the same sync the app runs on open (1 read of the version doc; more only if it changed).
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    fun refresh() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            try { MidweekSyncRepository.sync() }
+            catch (e: Exception) {
+                CrashReporter.record("MidweekSync", e, "Midweek refresh failed")
+                Toast.makeText(context, "Couldn't refresh. Check your connection.", Toast.LENGTH_SHORT).show()
+            } finally { refreshing = false }
+        }
+    }
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val view = LocalView.current
@@ -667,46 +686,52 @@ fun MidweekMeetingScreen(
         containerColor = c.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        if (week == null) {
-            Box(
-                Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = AppTokens.ScreenMargin),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "No data found",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else {
-        Column(
-            Modifier
-                .fillMaxSize()
-                // Only the top is inset: the list runs BEHIND the curved timer bar, so the bar's
-                // rounded top corners are transparent (they show the list, not a flat background).
-                .padding(top = padding.calculateTopPadding())
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppTokens.ScreenMargin)
-                // The bar's height is added here so the last part can still scroll fully above it.
-                .padding(
-                    top = 4.dp,
-                    // Timer bar height (it already includes the nav-bar inset); without the bar, the nav inset.
-                    bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
-                    else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                ),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = ::refresh,
+            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
         ) {
-            // Week header, as printed at the top of each workbook week.
-            Box(Modifier.revealOnEnter(index = 0, playOnceKey = "mw4-head")) {
-                WorkbookHeader(date, week.chapters, week.opening, timing)
-            }
+            if (week == null) {
+                // Scrollable so the pull-down gesture works on the empty page too.
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = AppTokens.ScreenMargin),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "No data found",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        // The list runs BEHIND the curved timer bar, so the bar's rounded top corners show the list.
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = AppTokens.ScreenMargin)
+                        // The bar's height is added here so the last part can still scroll fully above it.
+                        .padding(
+                            top = 4.dp,
+                            // Timer bar height (it already includes the nav-bar inset); without the bar, the nav inset.
+                            bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
+                            else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    // Week header, as printed at the top of each workbook week.
+                    Box(Modifier.revealOnEnter(index = 0, playOnceKey = "mw4-head")) {
+                        WorkbookHeader(date, week.chapters, week.opening, timing)
+                    }
 
-            week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, actions = actions) }
-            Box(Modifier.revealOnEnter(index = 5, playOnceKey = "mw4-5")) {
-                WorkbookClosing(week.closing, timing)
+                    week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, actions = actions) }
+                    Box(Modifier.revealOnEnter(index = 5, playOnceKey = "mw4-5")) {
+                        WorkbookClosing(week.closing, timing)
+                    }
+                }
             }
-        }
         }
     }
 
