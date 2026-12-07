@@ -101,6 +101,10 @@ import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -183,9 +187,25 @@ internal data class MwPart(
     val number: Int? = null,
     val song: Boolean = false,
     val icon: ImageVector? = null, // lead icon for un-numbered lines (chairman, prayer)
+    val body: List<MwSpan> = emptyList(), // workbook-style description (see MwSection.workbook)
 )
 
-internal data class MwSection(val title: String, val color: Color, val icon: ImageVector, val parts: List<MwPart>)
+/** A run of text in a workbook-style body. Blue when it is a [link] or has a [url] (tap opens it). */
+internal data class MwSpan(
+    val text: String,
+    val url: String? = null,
+    val link: Boolean = false,
+    val italic: Boolean = false,
+)
+
+/** [workbook] = printed-workbook look: divider under the heading, no card, title + "(N ని.) body" per part. */
+internal data class MwSection(
+    val title: String,
+    val color: Color,
+    val icon: ImageVector,
+    val parts: List<MwPart>,
+    val workbook: Boolean = false,
+)
 
 private data class MwWeek(
     val chapters: String,
@@ -270,10 +290,37 @@ private fun sampleWeek(date: LocalDate): MwWeek {
             MwSection(
                 "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber, Icons.Outlined.Eco,
                 listOf(
-                    MwPart("సంభాషణ మొదలుపెట్టడం", 3, sisters(0, 1), listOf(MwDetail(DetailKind.Material, "ఇంటింటి పరిచర్య", weekMaterialLink(date)), study(1)), number = 4),
-                    MwPart("మళ్లీ కలవడం", 4, sisters(2, 3), listOf(MwDetail(DetailKind.Material, "అనియత సాక్ష్యం", weekMaterialLink(date)), study(9)), number = 5),
-                    MwPart("శిష్యుల్ని చేయడం", 5, sisters(4, 5), listOf(material, study(12)), number = 6),
+                    MwPart(
+                        "మొదటిసారి మాట్లాడేటప్పుడు", 3, sisters(0, 1), number = 4,
+                        body = listOf(
+                            MwSpan("ఇంటింటి పరిచర్య. ప్రజల్ని ప్రేమిద్దాం బ్రోషుర్‌లోని "),
+                            MwSpan("అనుబంధం Aలో", link = true),
+                            MwSpan(" ఉన్న ఒక సత్యాన్ని చెప్పండి. ("),
+                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
+                            MwSpan(" పాఠం 1 పాయింట్ 5", STUDY_POINTS_LINK),
+                            MwSpan(")"),
+                        ),
+                    ),
+                    MwPart(
+                        "మొదటిసారి మాట్లాడేటప్పుడు", 4, sisters(2, 3), number = 5,
+                        body = listOf(
+                            MwSpan("బహిరంగ సాక్ష్యం. యెహోవాసాక్షులది ఏదో వింత మతం అని విన్న వ్యక్తితో మాట్లాడండి. ("),
+                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
+                            MwSpan(" పాఠం 4 పాయింట్ 4", STUDY_POINTS_LINK),
+                            MwSpan(")"),
+                        ),
+                    ),
+                    MwPart(
+                        "శిష్యుల్ని చేసేటప్పుడు", 5, sisters(4, 5), number = 6,
+                        body = listOf(
+                            MwSpan("శుభ్రంగా, నీట్‌గా ఉండడం గురించి మీ విద్యార్థితో మాట్లాడండి. ("),
+                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
+                            MwSpan(" పాఠం 12 పాయింట్ 4", STUDY_POINTS_LINK),
+                            MwSpan(")"),
+                        ),
+                    ),
                 ),
+                workbook = true,
             ),
             MwSection(
                 "మన క్రైస్తవ జీవితం", SectionCrimson, Icons.Outlined.VolunteerActivism,
@@ -699,12 +746,92 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
                 modifier = Modifier.weight(1f),
             )
         }
-        Surface(
-            shape = RoundedCornerShape(AppTokens.GroupOuter),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            PartList(section.parts, accent = section.color, timing = timing, actions = actions)
+        if (section.workbook) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                section.parts.forEach { WorkbookPart(it, section.color, timing, actions) }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(AppTokens.GroupOuter),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                PartList(section.parts, accent = section.color, timing = timing, actions = actions)
+            }
+        }
+    }
+}
+
+/**
+ * Printed-workbook part: bold section-colour title ("4. మొదటిసారి మాట్లాడేటప్పుడు"), then
+ * "(3 ని.) description" with blue links (tap opens JW Library / browser). Assignee in small type;
+ * in chairman mode the title row gets the "▶ 3m" timer button.
+ */
+@Composable
+private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: MwActions) {
+    val c = MaterialTheme.colorScheme
+    val titleColor = accent.forText()
+    val isTiming = timing != null && part.minutes != null && timing.activeLabel == timing.label(part)
+    val rowTint by animateColorAsState(
+        if (isTiming) accent.copy(alpha = 0.10f) else Color.Transparent,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "mwWorkbookTiming",
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(rowTint)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                (part.number?.let { "$it. " } ?: "") + part.title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
+                modifier = Modifier.weight(1f),
+            )
+            if (timing != null && part.minutes != null) {
+                Spacer(Modifier.width(8.dp))
+                PartTimerButton(part.minutes, isTiming, accent) { timing.onTime(part) }
+            }
+        }
+        val linkColor = c.primary
+        Text(
+            buildAnnotatedString {
+                if (part.minutes != null) append("(${part.minutes} ని.) ")
+                part.body.forEach { span ->
+                    val style = SpanStyle(
+                        color = if (span.url != null || span.link) linkColor else Color.Unspecified,
+                        fontStyle = if (span.italic) FontStyle.Italic else null,
+                    )
+                    val url = span.url
+                    if (url != null) {
+                        withLink(LinkAnnotation.Clickable("mw-link", TextLinkStyles(style)) { actions.openLink(url) }) {
+                            append(span.text)
+                        }
+                    } else {
+                        withStyle(style) { append(span.text) }
+                    }
+                }
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        if (part.assignee.isNotBlank()) {
+            Text(
+                part.assignee,
+                style = MaterialTheme.typography.bodyMedium,
+                color = titleColor,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
         }
     }
 }
