@@ -455,7 +455,7 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
                 color = c.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && remarks.minutes != null) {
+            if (timing != null && !timing.timerActive && remarks.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
@@ -511,7 +511,7 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
                 color = c.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && remarks.minutes != null) {
+            if (timing != null && !timing.timerActive && remarks.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
@@ -602,7 +602,7 @@ fun MidweekMeetingScreen(
         if (timer.running && timer.isCountdown && timer.label != timerLabel(part)) pending = part
         else MeetingTimer.start(timerLabel(part), mins)
     }
-    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
+    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart, timerActive = timer.active) else null
     val actions = MwActions(
         openLink = { url ->
             feedback.click()
@@ -646,7 +646,7 @@ fun MidweekMeetingScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     ModeChip(
-                        label = "Chairman",
+                        label = "Timer",
                         checked = chairman,
                         onClick = {
                             feedback.select()
@@ -709,7 +709,7 @@ fun MidweekMeetingScreen(
             title = { Text("Exit meeting?", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "Chairman mode is on. The timer will stop and the floating bubble will close.",
+                    "Timer mode is on. The timer will stop and the floating bubble will close.",
                     textAlign = TextAlign.Center,
                 )
             },
@@ -788,6 +788,8 @@ internal class Timing(
     val activeLabel: String,
     val label: (MwPart) -> String,
     val onTime: (MwPart) -> Unit,
+    // A timer is picked (running or paused): the bottom bar takes over, so the per-part pills hide.
+    val timerActive: Boolean = false,
 )
 
 /** Small on/off pill for the top bar (Bubble / Chairman). Shows a lock while pinned on. */
@@ -915,7 +917,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 color = titleColor,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && part.minutes != null) {
+            if (timing != null && !timing.timerActive && part.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(part.minutes, isTiming, accent) { timing.onTime(part) }
             }
@@ -1019,7 +1021,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                     }
                 }
             }
-            if (timing != null && part.minutes != null) {
+            if (timing != null && !timing.timerActive && part.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
             }
