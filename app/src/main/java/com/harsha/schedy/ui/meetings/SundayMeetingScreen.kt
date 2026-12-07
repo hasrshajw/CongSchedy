@@ -69,12 +69,12 @@ import java.util.Locale
 //
 //   SUNDAY, DECEMBER 13 · 10:00 AM
 //   Talk title                          ← header
-//   ┌ Chairman · Song · Prayer ┐
+//   ┌ Chairman ┐
 //   (█████ Public Talk █████)           ← solid colour bar
-//   ┌ 1. Talk (30 ని.)  Speaker ┐
+//   ┌ Talk (30 ని.)  Speaker ┐
 //   (█████ Watchtower Study █████)
-//   ┌ 2. Watchtower Study (60 ని.) …┐
-//   ┌ Song · Prayer ┐
+//   ┌ Song · Study (60 ని.): reader + roving ┐
+//   ┌ Song ┐
 //
 // Names and talks are SAMPLE data until real schedules are wired in.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -104,46 +104,35 @@ private fun sundayProgram(date: LocalDate): SundayProgram {
     val weekNo = Math.floorDiv(date.toEpochDay(), 7L).toInt()
     val talk = SampleTalks[Math.floorMod(weekNo, SampleTalks.size)]
     fun song(salt: Int) = 1 + Math.floorMod(weekNo * 7 + salt * 37, 158)
-    fun person(label: String, name: String) = MwDetail(DetailKind.Person, "$label: $name")
-    val chairman = pick(Brothers, date, 0)
 
+    // No part numbers → no dropdown: everything is shown on the line itself.
     return SundayProgram(
         headline = talk.title,
         opening = listOf(
-            MwPart("చైర్మన్", assignee = chairman),
-            MwPart("పాట ${song(1)}", song = true),
-            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 3)),
+            MwPart("చైర్మన్", assignee = pick(Brothers, date, 0)),
         ),
         sections = listOf(
             MwSection(
                 "బహిరంగ ప్రసంగం", SectionAmber,
                 listOf(
-                    MwPart(
-                        talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}",
-                        listOf(MwDetail(DetailKind.Material, "అవుట్‌లైన్ నం. ${talk.number}")),
-                        number = 1,
-                    ),
+                    MwPart(talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}"),
                 ),
             ),
             MwSection(
                 "కావలికోట అధ్యయనం", SectionCrimson,
                 listOf(
                     MwPart("పాట ${song(2)}", song = true),
+                    // No conductor: just the reader and the two roving mics.
                     MwPart(
-                        "కావలికోట అధ్యయనం", 60, pick(Brothers, date, 1),
-                        listOf(
-                            person("చదివేవారు", pick(Brothers, date, 5)),
-                            person("రోవింగ్", pick(Brothers, date, 6)),
-                            person("రోవింగ్", pick(Brothers, date, 7)),
-                        ),
-                        number = 2,
+                        "కావలికోట అధ్యయనం", 60,
+                        "చదివేవారు: ${pick(Brothers, date, 5)}\n" +
+                            "రోవింగ్: ${pick(Brothers, date, 6)} / ${pick(Brothers, date, 7)}",
                     ),
                 ),
             ),
         ),
         closing = listOf(
             MwPart("పాట ${song(3)}", song = true),
-            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 2)),
         ),
     )
 }
