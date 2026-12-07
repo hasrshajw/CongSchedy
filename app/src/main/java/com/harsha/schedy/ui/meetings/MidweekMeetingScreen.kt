@@ -357,7 +357,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     )
 }
 
-internal val TeluguMonths = listOf(
+private val TeluguMonths = listOf(
     "జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్",
     "జూలై", "ఆగస్టు", "సెప్టెంబరు", "అక్టోబరు", "నవంబరు", "డిసెంబరు",
 )
