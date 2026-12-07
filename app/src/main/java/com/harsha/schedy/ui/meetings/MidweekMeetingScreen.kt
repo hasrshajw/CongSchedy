@@ -864,8 +864,14 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // Duration sits at the end of the title line: "1. Title (10 ని.)".
             Text(
-                (part.number?.let { "$it. " } ?: "") + part.title,
+                buildAnnotatedString {
+                    append((part.number?.let { "$it. " } ?: "") + part.title)
+                    if (part.minutes != null) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" (${part.minutes} ని.)") }
+                    }
+                },
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 fontWeight = FontWeight.Bold,
                 color = titleColor,
@@ -877,9 +883,8 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             }
         }
         val linkColor = c.primary
-        Text(
+        if (part.body.isNotEmpty()) Text(
             buildAnnotatedString {
-                if (part.minutes != null) append("(${part.minutes} ని.) ")
                 part.body.forEach { span ->
                     val style = SpanStyle(
                         color = if (span.url != null || span.link) linkColor else Color.Unspecified,
