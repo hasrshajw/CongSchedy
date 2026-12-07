@@ -103,10 +103,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -156,7 +152,7 @@ import java.util.Locale
 // (future: opens that part's note page, like Assembly notes). Links open in
 // JW Library when installed, otherwise the browser.
 //
-// Chairman mode (top bar): every dropdown is open, each timed part gets a "▶ 10m" button, a timer bar
+// Chairman mode (top bar) is for timers only: each timed part gets a "▶ 10m" button, a timer bar
 // slides up at the bottom (countdown → overtime, or a free count-up timer), the
 // screen stays awake, and a floating bubble shows the time over JW Library.
 // Names and parts are SAMPLE data until real schedules are wired in.
@@ -874,9 +870,8 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
 }
 
 /**
- * Printed-workbook part: bold section-colour title ("4. మొదటిసారి మాట్లాడేటప్పుడు"), then
- * "(3 ని.) description" with blue links (tap opens JW Library / browser). Assignee in small type;
- * in chairman mode the title row gets the "▶ 3m" timer button.
+ * Printed-workbook part: bold section-colour title with its duration ("4. మొదటిసారి మాట్లాడేటప్పుడు (3 ని.)"),
+ * then the assignee in small type. Chairman mode only adds the "▶ 3m" timer button to the title row.
  */
 @Composable
 private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: MwActions) {
@@ -925,34 +920,6 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 PartTimerButton(part.minutes, isTiming, accent) { timing.onTime(part) }
             }
         }
-        val linkColor = workbookBlue()
-        // Normal view: title + names only. Chairman mode: the full description and links too.
-        AnimatedVisibility(
-            visible = timing != null && part.body.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) { Text(
-            buildAnnotatedString {
-                part.body.forEach { span ->
-                    val style = SpanStyle(
-                        color = if (span.url != null || span.link) linkColor else Color.Unspecified,
-                        fontStyle = if (span.italic) FontStyle.Italic else null,
-                    )
-                    val url = span.url
-                    if (url != null) {
-                        withLink(LinkAnnotation.Clickable("mw-link", TextLinkStyles(style)) { actions.openLink(url) }) {
-                            append(span.text)
-                        }
-                    } else {
-                        withStyle(style) { append(span.text) }
-                    }
-                }
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            lineHeight = 26.sp,
-            color = c.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp),
-        ) }
         if (part.assignee.isNotBlank()) {
             Box(Modifier.padding(start = 4.dp, top = 2.dp)) { NameLines(part.assignee, titleColor) }
         }
@@ -980,7 +947,7 @@ private fun PartList(parts: List<MwPart>, accent: Color?, timing: Timing?, actio
  *   1.   ┤                                       ← number centred on the title + name block
  *        └ Assignee
  * Tap to open the dropdown (scriptures, study point, material, reader, roving); links open in
- * JW Library or the browser. In chairman mode every dropdown is open.
+ * JW Library or the browser. Chairman mode does not change the dropdowns (it only adds the timer).
  */
 @Composable
 private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwActions) {
@@ -990,9 +957,8 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
     // Numbered parts always get a dropdown: it holds the Notes button even when there are no details.
     val canNote = part.number != null
     val hasDetails = part.details.isNotEmpty() || canNote
-    val chairman = timing != null
     var open by rememberSaveable(part.title, part.number) { mutableStateOf(false) }
-    val expanded = hasDetails && (chairman || open)
+    val expanded = hasDetails && open
     val isTiming = timing != null && part.minutes != null && timing.activeLabel == timing.label(part)
     val rowTint by animateColorAsState(
         if (isTiming) (accent ?: c.primary).copy(alpha = 0.10f) else Color.Transparent,
@@ -1010,7 +976,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
             .fillMaxWidth()
             .background(rowTint)
             .then(
-                if (hasDetails && !chairman) {
+                if (hasDetails) {
                     Modifier.clickable { feedback.select(); open = !open }
                 } else Modifier,
             )
@@ -1057,7 +1023,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
             }
-            if (hasDetails && !chairman) {
+            if (hasDetails) {
                 Icon(
                     Icons.Outlined.ExpandMore,
                     contentDescription = if (expanded) "Hide details" else "Show details",
