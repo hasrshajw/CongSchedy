@@ -132,6 +132,11 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import com.harsha.schedy.data.MidweekSchedule
+import com.harsha.schedy.data.MidweekSyncRepository
+import com.harsha.schedy.data.MidweekWeek
+import org.json.JSONArray
+import org.json.JSONObject
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Midweek meeting page, laid out like the printed Life and Ministry workbook:
@@ -156,7 +161,8 @@ import java.util.Locale
 // Chairman mode (top bar) is for timers only: each timed part gets a "▶ 10m" button, a timer bar
 // slides up at the bottom (countdown → overtime, or a free count-up timer), the
 // screen stays awake, and a floating bubble shows the time over JW Library.
-// Names and parts are SAMPLE data until real schedules are wired in.
+// Content comes only from the published schedules downloaded from Firestore (MidweekSyncRepository);
+// when nothing was downloaded for the week the page shows "No data found".
 // ─────────────────────────────────────────────────────────────────────────────
 
 private val SectionTeal = Color(0xFF3C7F8B)    // దేవుని వాక్యంలో ఉన్న సంపద
@@ -213,145 +219,103 @@ private data class MwWeek(
     val closing: List<MwPart>,
 )
 
-// ── Links (Telugu: wtlocale TU, WOL r146/lp-tu) ──
+// ── Real data: the week comes only from the schedules downloaded from Firestore ──
 
-/** Bible passage share link, e.g. Proverbs 3:1-18 → book 20, chapter 3, verses 1-18. Opens in JW Library. */
-private fun bibleLink(book: Int, chapter: Int, from: Int, to: Int): String {
-    fun code(v: Int) = "%02d%03d%03d".format(book, chapter, v)
-    return "https://www.jw.org/finder?srcid=jwlshare&wtlocale=TU&prefer=lang&pub=nwtsty&bible=${code(from)}-${code(to)}"
+private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key).trim()
+private fun JSONObject.int(key: String): Int? = if (isNull(key)) null else optInt(key).takeIf { it > 0 }
+private fun JSONObject.obj(key: String): JSONObject = optJSONObject(key) ?: JSONObject()
+
+private fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+private fun parseDate(iso: String): LocalDate? = try { LocalDate.parse(iso) } catch (_: Exception) { null }
+
+/**
+ * The published week for [date] (same Monday-to-Sunday week), or null when nothing was downloaded for it.
+ * An exact date match wins over another day of the same week.
+ */
+private fun findWeek(schedules: List<MidweekSchedule>, date: LocalDate): MidweekWeek? {
+    val weeks = schedules.flatMap { it.weeks }
+    val monday = mondayOf(date)
+    return weeks.firstOrNull { parseDate(it.date) == date }
+        ?: weeks.firstOrNull { parseDate(it.date)?.let(::mondayOf) == monday }
 }
 
-/** "Apply Yourself to Reading and Teaching" brochure (th) study points. */
-private const val STUDY_POINTS_LINK = "https://wol.jw.org/te/wol/publication/r146/lp-tu/th"
+/** "name" + optional second line, e.g. "రోవింగ్: name". Blank values are left out. */
+private fun names(vararg lines: Pair<String?, String>): String =
+    lines.filter { it.second.isNotBlank() }
+        .joinToString("\n") { (label, name) -> if (label == null) name else "$label: $name" }
 
-/** This week's meeting page (workbook material) on the Online Library. */
-private fun weekMaterialLink(date: LocalDate): String {
-    val mon = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    return "https://wol.jw.org/te/wol/meetings/r146/lp-tu/${mon.get(IsoFields.WEEK_BASED_YEAR)}/${mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
-}
+private fun songTitle(n: Int?) = if (n != null) "పాట $n" else "పాట"
 
-private fun sampleWeek(date: LocalDate): MwWeek {
-    val books = listOf("సామెతలు 1-3", "సామెతలు 4-6", "కీర్తనలు 90-91", "యెషయా 40-41", "మత్తయి 5-6")
-    val readings = listOf("సామె 3:1-18", "సామె 4:10-27", "కీర్త 91:1-16", "యెష 40:21-31", "మత్త 6:1-15")
-    val readingLinks = listOf(
-        bibleLink(20, 3, 1, 18), bibleLink(20, 4, 10, 27), bibleLink(19, 91, 1, 16),
-        bibleLink(23, 40, 21, 31), bibleLink(40, 6, 1, 15),
-    )
-    // Treasures question for the week (SAMPLE until real data is wired in).
-    val questions = listOf(
-        "ప్రశ్న: యెహోవా మీద నమ్మకం ఉంచడం గురించి ఈ వచనాల నుండి మీరు ఏమి నేర్చుకున్నారు?",
-        "ప్రశ్న: హృదయాన్ని కాపాడుకోవడం అంటే ఏమిటి?",
-        "ప్రశ్న: యెహోవా మనకు ఎలా ఆశ్రయంగా ఉంటాడు?",
-        "ప్రశ్న: యెహోవా మనకు ఎలా బలం ఇస్తాడు?",
-        "ప్రశ్న: రాజ్యానికి మొదటి స్థానం ఇవ్వడానికి మీరు ఏమి చేయవచ్చు?",
-    )
-    val talks = listOf(
-        "యెహోవా మీద పూర్తి నమ్మకం ఉంచండి",
-        "మీ హృదయాన్ని కాపాడుకోండి",
-        "యెహోవా మనకు ఆశ్రయం",
-        "అలసిపోయిన వాళ్లకు యెహోవా బలం ఇస్తాడు",
-        "రాజ్యానికే మొదటి స్థానం ఇవ్వండి",
-    )
-    val weekNo = Math.floorDiv(date.toEpochDay(), 7L).toInt()
-    val w = Math.floorMod(weekNo, books.size)
-    fun song(salt: Int) = 1 + Math.floorMod(weekNo * 7 + salt * 37, 158)
-    fun sisters(a: Int, b: Int) = "${pick(Sisters, date, a)} / ${pick(Sisters, date, b)}"
-    fun study(n: Int) = MwDetail(DetailKind.Study, "పని చేస్తున్న అంశం: పాఠం $n", STUDY_POINTS_LINK)
-    fun person(label: String, name: String) = MwDetail(DetailKind.Person, "$label: $name")
-    val material = MwDetail(DetailKind.Material, "ఈ వారపు కార్యక్రమం (వర్క్‌బుక్)", weekMaterialLink(date))
-    val chairman = pick(Brothers, date, 0)
+/** Builds the page model from one downloaded week document (see the admin page for the field layout). */
+private fun buildWeek(w: MidweekWeek): MwWeek {
+    val d = try { JSONObject(w.json) } catch (_: Exception) { JSONObject() }
+    val opening = d.obj("opening")
+    val treasures = d.obj("treasures")
+    val talk = treasures.obj("talk")
+    val gems = treasures.obj("gems")
+    val reading = treasures.obj("reading")
+    val living = d.obj("living")
+    val bibleStudy = living.obj("bibleStudy")
+    val closing = d.obj("closing")
+    val chairman = opening.str("chairman")
+
+    var number = 3                                   // parts 1-3 are the Treasures parts
+    val ministry = d.optJSONArray("ministry") ?: JSONArray()
+    val ministryParts = (0 until ministry.length()).mapNotNull { ministry.optJSONObject(it) }.map { p ->
+        val assignee = listOf(p.str("conductor"), p.str("assistant")).filter { it.isNotEmpty() }.joinToString(" / ")
+        MwPart(p.str("title"), p.int("minutes"), assignee, number = ++number)
+    }
+    val livingArr = living.optJSONArray("parts") ?: JSONArray()
+    val livingParts = (0 until livingArr.length()).mapNotNull { livingArr.optJSONObject(it) }.map { p ->
+        MwPart(
+            p.str("title"), p.int("minutes"),
+            names(null to p.str("conductor"), "రోవింగ్" to p.str("roving")),
+            number = ++number,
+        )
+    }
 
     return MwWeek(
-        chapters = books[w],
+        chapters = d.str("chapters").ifEmpty { w.chapters },
         opening = listOf(
             MwPart("చైర్మన్", assignee = chairman),
-            MwPart("పాట ${song(1)}", song = true),
-            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 1)),
+            MwPart(songTitle(opening.int("song")), song = true),
+            MwPart("ప్రార్థన", assignee = opening.str("prayer")),
             MwPart("ఆరంభ మాటలు", 1, chairman),
         ),
         sections = listOf(
             MwSection(
                 "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal, Icons.Outlined.Diamond,
                 listOf(
-                    MwPart(talks[w], 10, pick(Brothers, date, 2), number = 1),
+                    MwPart(talk.str("title"), 10, talk.str("conductor"), number = 1),
                     MwPart(
                         "దేవుని వాక్యంలో రత్నాలు", 10,
-                        "${pick(Brothers, date, 3)}\nరోవింగ్: ${pick(Brothers, date, 5)}",
+                        names(null to gems.str("conductor"), "రోవింగ్" to gems.str("roving")),
                         number = 2,
-                        body = listOf(
-                            MwSpan(questions[w] + " "),
-                            MwSpan("(${books[w]})", readingLinks[w]),
-                        ),
                     ),
-                    MwPart(
-                        "బైబిలు పఠనం", 4, pick(Brothers, date, 4), number = 3,
-                        body = listOf(
-                            MwSpan(readings[w], readingLinks[w]),
-                            MwSpan(" ("),
-                            MwSpan("th", STUDY_POINTS_LINK, italic = true),
-                            MwSpan(" పాఠం ${1 + Math.floorMod(w * 3, 20)})", STUDY_POINTS_LINK),
-                        ),
-                    ),
+                    MwPart("బైబిలు పఠనం", 4, reading.str("reader"), number = 3),
                 ),
                 workbook = true,
             ),
-            MwSection(
-                "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber, Icons.Outlined.Eco,
-                listOf(
-                    MwPart(
-                        "మొదటిసారి మాట్లాడేటప్పుడు", 3, sisters(0, 1), number = 4,
-                        body = listOf(
-                            MwSpan("ఇంటింటి పరిచర్య. ప్రజల్ని ప్రేమిద్దాం బ్రోషుర్‌లోని "),
-                            MwSpan("అనుబంధం Aలో", link = true),
-                            MwSpan(" ఉన్న ఒక సత్యాన్ని చెప్పండి. ("),
-                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
-                            MwSpan(" పాఠం 1 పాయింట్ 5", STUDY_POINTS_LINK),
-                            MwSpan(")"),
-                        ),
-                    ),
-                    MwPart(
-                        "మొదటిసారి మాట్లాడేటప్పుడు", 4, sisters(2, 3), number = 5,
-                        body = listOf(
-                            MwSpan("బహిరంగ సాక్ష్యం. యెహోవాసాక్షులది ఏదో వింత మతం అని విన్న వ్యక్తితో మాట్లాడండి. ("),
-                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
-                            MwSpan(" పాఠం 4 పాయింట్ 4", STUDY_POINTS_LINK),
-                            MwSpan(")"),
-                        ),
-                    ),
-                    MwPart(
-                        "శిష్యుల్ని చేసేటప్పుడు", 5, sisters(4, 5), number = 6,
-                        body = listOf(
-                            MwSpan("శుభ్రంగా, నీట్‌గా ఉండడం గురించి మీ విద్యార్థితో మాట్లాడండి. ("),
-                            MwSpan("lmd", STUDY_POINTS_LINK, italic = true),
-                            MwSpan(" పాఠం 12 పాయింట్ 4", STUDY_POINTS_LINK),
-                            MwSpan(")"),
-                        ),
-                    ),
-                ),
-                workbook = true,
-            ),
+            MwSection("చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber, Icons.Outlined.Eco, ministryParts, workbook = true),
             MwSection(
                 "మన క్రైస్తవ జీవితం", SectionCrimson, Icons.Outlined.VolunteerActivism,
-                listOf(
-                    MwPart("పాట ${song(2)}", song = true),
-                    MwPart("స్థానిక అవసరాలు", 15, pick(Brothers, date, 5), number = 7),
-                    MwPart(
-                        "సంఘ బైబిలు అధ్యయనం", 30,
-                        "${pick(Brothers, date, 1)}\nచదివేవారు: ${pick(Brothers, date, 3)}\nరోవింగ్: ${pick(Brothers, date, 4)}",
-                        number = 8,
-                        body = listOf(
-                            MwSpan("wcg", weekMaterialLink(date), italic = true),
-                            MwSpan(" అధ్యా. ${20 + Math.floorMod(w, 10)}", weekMaterialLink(date)),
-                        ),
+                listOf(MwPart(songTitle(living.int("song")), song = true)) + livingParts + MwPart(
+                    "సంఘ బైబిలు అధ్యయనం", 30,
+                    names(
+                        null to bibleStudy.str("conductor"),
+                        "చదివేవారు" to bibleStudy.str("reader"),
+                        "రోవింగ్" to bibleStudy.str("roving"),
                     ),
+                    number = ++number,
                 ),
                 workbook = true,
             ),
         ),
         closing = listOf(
             MwPart("ముగింపు మాటలు", 3, chairman),
-            MwPart("పాట ${song(3)}", song = true),
-            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 2)),
+            MwPart(songTitle(closing.int("song")), song = true),
+            MwPart("ప్రార్థన", assignee = closing.str("prayer")),
         ),
     )
 }
@@ -375,7 +339,7 @@ private fun weekRange(date: LocalDate): String {
  * "♫ పాట 71, ప్రార్థన | ఆరంభ మాటలు (1 ని.)". Names sit under it in small type. In chairman mode the
  * opening remarks get their "▶ 1m" timer button.
  *
- * [opening] order (see sampleWeek): chairman, song, prayer, opening remarks.
+ * [opening] order (see buildWeek): chairman, song, prayer, opening remarks.
  */
 /** Workbook blue for scripture, song numbers and links; lighter on dark surfaces for contrast. */
 @Composable
@@ -565,7 +529,10 @@ fun MidweekMeetingScreen(
     // Future: titles that already have a note, so those parts show a dot.
     notedTitles: Set<String> = emptySet(),
 ) {
-    val week = remember(date) { sampleWeek(date) }
+    // Only what was downloaded from Firestore (published schedules). Null = nothing for this week.
+    val schedules = MidweekSyncRepository.schedules
+    val week = remember(date, schedules) { findWeek(schedules, date)?.let(::buildWeek) }
+    LaunchedEffect(Unit) { MidweekSyncRepository.syncInBackground() }   // 1 read when nothing changed
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val view = LocalView.current
@@ -700,6 +667,19 @@ fun MidweekMeetingScreen(
         containerColor = c.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
+        if (week == null) {
+            Box(
+                Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = AppTokens.ScreenMargin),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "No data found",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
         Column(
             Modifier
                 .fillMaxSize()
@@ -726,6 +706,7 @@ fun MidweekMeetingScreen(
             Box(Modifier.revealOnEnter(index = 5, playOnceKey = "mw4-5")) {
                 WorkbookClosing(week.closing, timing)
             }
+        }
         }
     }
 
