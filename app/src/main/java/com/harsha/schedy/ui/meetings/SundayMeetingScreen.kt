@@ -14,6 +14,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -68,10 +71,12 @@ import java.time.LocalDate
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sunday meeting page, in the same printed-workbook style as the Midweek page
-// (MidweekMeetingScreen.kt): chairman line, then the Public Talk and Watchtower Study sections
+// (MidweekMeetingScreen.kt): date + time, chairman line, then the Public Talk and Watchtower Study sections
 // (title + divider, no icon tiles, no cards, no songs), per-part "▶ 30m" buttons in Timer mode
 // (which also hides the "(N ని.)" durations) and the bottom TimerBar.
 //
+//   డిసెంబరు 13 · 10:00 AM
+//   ───────────────
 //   Chairman: name
 //   Public Talk
 //   ───────────────
@@ -83,7 +88,7 @@ import java.time.LocalDate
 // Names and talks are SAMPLE data until real schedules are wired in.
 // ─────────────────────────────────────────────────────────────────────────────
 
-private val SectionAmber = Color(0xFFC18626)    // బహిరంగ ప్రసంగం
+private val SectionTeal = Color(0xFF3C7F8B)     // బహిరంగ ప్రసంగం
 private val SectionCrimson = Color(0xFF942926)  // కావలికోట అధ్యయనం
 
 private data class SampleTalk(val number: Int, val title: String)
@@ -115,7 +120,7 @@ private fun sundayProgram(date: LocalDate): SundayProgram {
         ),
         sections = listOf(
             MwSection(
-                "బహిరంగ ప్రసంగం", SectionAmber, Icons.Outlined.Campaign,
+                "బహిరంగ ప్రసంగం", SectionTeal, Icons.Outlined.Campaign,
                 listOf(
                     MwPart(talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}"),
                 ),
@@ -147,6 +152,7 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     remember(context) { MeetingRepository.init(context); true }
     LaunchedEffect(Unit) { MeetingTimer.attach(context) }   // lets the timer vibrate at zero
 
+    val start = MeetingRepository.prefs.sundayMinutes
     val program = remember(date) { sundayProgram(date) }
 
     // ── Chairman mode + timer (shared with the floating bubble) ──
@@ -291,9 +297,9 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
                 ),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            // Chairman line, then the two sections (no icon tiles, no songs).
+            // Date and time, then the chairman, then the two sections (no icon tiles, no songs).
             Box(Modifier.revealOnEnter(index = 0, playOnceKey = "su5-head")) {
-                SundayChairman(program.opening[0])
+                SundayHeader(date, formatTime(start % 1440), program.opening[0])
             }
 
             program.sections.forEachIndexed { i, section ->
@@ -345,11 +351,20 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     }
 }
 
-/** Chairman line at the top, same look as the chairman line on Midweek. */
+/** Top of the page, same look as the Midweek header: big date + time, a rule, then the chairman. */
 @Composable
-private fun SundayChairman(chairman: MwPart) {
+private fun SundayHeader(date: LocalDate, time: String, chairman: MwPart) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(
+            "${TeluguMonths[date.monthValue - 1]} ${date.dayOfMonth} · $time",
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = c.onSurface,
+        )
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 2.dp, color = c.outlineVariant)
+        Spacer(Modifier.height(12.dp))
         chairman.assignee.takeIf { it.isNotBlank() }?.let {
             LabeledName(chairman.title, it, c.onSurfaceVariant, Icons.Outlined.Person)
         }
