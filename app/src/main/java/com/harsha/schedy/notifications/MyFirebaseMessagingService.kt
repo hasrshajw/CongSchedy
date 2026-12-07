@@ -22,6 +22,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         CrashReporter.breadcrumb("FCM token refreshed")
     }
 
+    /** FCM dropped some messages (too many were waiting, or they expired) while the device was offline. */
+    override fun onDeletedMessages() {
+        super.onDeletedMessages()
+        CrashReporter.breadcrumb("FCM deleted pending messages (offline too long or too many queued)")
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
@@ -34,14 +40,14 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         if (body.isNotBlank() || message.notification != null) {
             try {
-                showNotification(title, body)
+                showNotification(title, body, message.messageId)
             } catch (e: Throwable) {
                 CrashReporter.record("FCMService", e, "Failed to show push notification")
             }
         }
     }
 
-    private fun showNotification(title: String, body: String) {
+    private fun showNotification(title: String, body: String, messageId: String?) {
         val channelId = AppNotifications.FCM_CHANNEL_ID
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         AppNotifications.ensureChannel(this)
@@ -65,6 +71,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        manager.notify(System.currentTimeMillis().toInt(), notification)
+        // Same FCM message id → same notification id, so a message delivered twice (e.g. after coming back
+        // online) replaces itself instead of showing up twice.
+        manager.notify(messageId?.hashCode() ?: System.currentTimeMillis().toInt(), notification)
     }
 }
