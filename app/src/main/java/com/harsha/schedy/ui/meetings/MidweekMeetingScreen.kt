@@ -417,12 +417,13 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
         }
-        val names = listOf(
-            remarks.assignee.takeIf { it.isNotBlank() }?.let { "${remarks.title}: $it" },
-            prayer.assignee.takeIf { it.isNotBlank() }?.let { "${prayer.title}: $it" },
-        ).filterNotNull().joinToString(" · ")
-        if (names.isNotEmpty()) {
-            Text(names, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        if (prayer.assignee.isNotBlank()) {
+            Text(
+                "${prayer.title}: ${prayer.assignee}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -475,17 +476,15 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
         }
-        val names = listOf(
-            chairman.assignee.takeIf { it.isNotBlank() }?.let { "${chairman.title}: $it" },
-            prayer.assignee.takeIf { it.isNotBlank() }?.let { "${prayer.title}: $it" },
-        ).filterNotNull().joinToString(" · ")
-        if (names.isNotEmpty()) {
-            Text(
-                names,
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onSurfaceVariant,
-                modifier = Modifier.padding(start = 36.dp, top = 4.dp),
-            )
+        // Chairman, then the prayer on its own line below.
+        Column(Modifier.padding(start = 36.dp, top = 4.dp)) {
+            listOf(chairman, prayer).filter { it.assignee.isNotBlank() }.forEach {
+                Text(
+                    "${it.title}: ${it.assignee}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -805,7 +804,7 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
             Spacer(Modifier.width(14.dp))
             Text(
                 section.title,
-                style = MaterialTheme.typography.headlineSmallEmphasized,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 fontWeight = FontWeight.Bold,
                 color = section.color.forText(),
                 modifier = Modifier.weight(1f),
@@ -883,7 +882,12 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             }
         }
         val linkColor = c.primary
-        if (part.body.isNotEmpty()) Text(
+        // Normal view: title + names only. Chairman mode: the full description and links too.
+        AnimatedVisibility(
+            visible = timing != null && part.body.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) { Text(
             buildAnnotatedString {
                 part.body.forEach { span ->
                     val style = SpanStyle(
@@ -903,7 +907,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             style = MaterialTheme.typography.bodyLarge,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
-        )
+        ) }
         if (part.assignee.isNotBlank()) {
             Text(
                 part.assignee,
