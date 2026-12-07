@@ -2,47 +2,38 @@
 
 package com.harsha.schedy.ui.meetings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,70 +43,110 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.schedy.data.MeetingRepository
+import com.harsha.schedy.services.FloatingBubbleService
 import com.harsha.schedy.ui.components.ExpressiveBackButton
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.rememberAppFeedback
 import com.harsha.schedy.ui.theme.revealOnEnter
 import java.time.LocalDate
+import java.util.Locale
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sunday ("Weekend Program") page opened from the Meetings tab.
+// Sunday meeting page, built from the same pieces as the Midweek page
+// (MidweekMeetingScreen.kt): week header, plain opening card, solid colour section bars with a
+// parts card below each, per-part "▶ 30m" timer buttons in chairman mode, and the bottom TimerBar.
 //
-//   Public Talk        (amber header)     Chairman · Speaker / Theme (+ outline no. in Advanced)
-//   Watchtower Study   (crimson header)   Reader · Roving Mic 1 / 2
+//   SUNDAY, DECEMBER 13 · 10:00 AM
+//   Talk title                          ← header
+//   ┌ Chairman · Song · Prayer ┐
+//   (█████ Public Talk █████)           ← solid colour bar
+//   ┌ 1. Talk (30 ని.)  Speaker ┐
+//   (█████ Watchtower Study █████)
+//   ┌ 2. Watchtower Study (60 ని.) …┐
+//   ┌ Song · Prayer ┐
 //
-// "Advanced" (top bar) = chairman mode: shows the outline number and the bottom timer bar for
-// the 30-minute public talk, keeps the screen on, and asks before leaving.
-// Names and talks are SAMPLE data (same as the Assignments list on the Meetings tab).
+// Names and talks are SAMPLE data until real schedules are wired in.
 // ─────────────────────────────────────────────────────────────────────────────
 
-private val SectionAmber = Color(0xFFC77A00)
-private val SectionCrimson = Color(0xFFB3314A)
+private val SectionAmber = Color(0xFFC18626)    // బహిరంగ ప్రసంగం
+private val SectionCrimson = Color(0xFF942926)  // కావలికోట అధ్యయనం
 
-private const val TALK_LABEL = "Public Talk"
-private const val TALK_MINUTES = 30
-
-private data class SampleTalk(val number: String, val title: String)
+private data class SampleTalk(val number: Int, val title: String)
 
 private val SampleTalks = listOf(
-    SampleTalk("No. 5", "Is There Real Hope for the Future?"),
-    SampleTalk("No. 12", "Why Pray, and How?"),
-    SampleTalk("No. 18", "Finding Peace in a Troubled World"),
-    SampleTalk("No. 24", "Make Wise Use of Your Time"),
-    SampleTalk("No. 31", "Build a Happy Family Life"),
+    SampleTalk(5, "భవిష్యత్తు గురించి నిజమైన నిరీక్షణ ఉందా?"),
+    SampleTalk(12, "ఎందుకు ప్రార్థించాలి, ఎలా?"),
+    SampleTalk(18, "కల్లోలంగా ఉన్న లోకంలో శాంతి"),
+    SampleTalk(24, "మీ సమయాన్ని తెలివిగా ఉపయోగించండి"),
+    SampleTalk(31, "సంతోషకరమైన కుటుంబ జీవితం నిర్మించుకోండి"),
+)
+private val Congregations = listOf("గాంధీ నగర్ సంఘం", "లేక్ వ్యూ సంఘం", "హిల్ సైడ్ సంఘం", "సెంట్రల్ సంఘం")
+
+private data class SundayProgram(
+    val headline: String,
+    val opening: List<MwPart>,
+    val sections: List<MwSection>,
+    val closing: List<MwPart>,
 )
 
-private data class WeekendProgram(
-    val chairman: String,
-    val speaker: String,
-    val talk: SampleTalk,
-    val reader: String,
-    val roving1: String,
-    val roving2: String,
-)
+private fun sundayProgram(date: LocalDate): SundayProgram {
+    val weekNo = Math.floorDiv(date.toEpochDay(), 7L).toInt()
+    val talk = SampleTalks[Math.floorMod(weekNo, SampleTalks.size)]
+    fun song(salt: Int) = 1 + Math.floorMod(weekNo * 7 + salt * 37, 158)
+    fun person(label: String, name: String) = MwDetail(DetailKind.Person, "$label: $name")
+    val chairman = pick(Brothers, date, 0)
 
-private fun weekendProgram(date: LocalDate) = WeekendProgram(
-    chairman = pick(Brothers, date, 0),
-    speaker = pick(Brothers, date, 4),
-    talk = SampleTalks[Math.floorMod(Math.floorDiv(date.toEpochDay(), 7L).toInt(), SampleTalks.size)],
-    reader = pick(Brothers, date, 5),
-    roving1 = pick(Brothers, date, 6),
-    roving2 = pick(Brothers, date, 7),
-)
+    return SundayProgram(
+        headline = talk.title,
+        opening = listOf(
+            MwPart("చైర్మన్", assignee = chairman),
+            MwPart("పాట ${song(1)}", song = true),
+            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 3)),
+        ),
+        sections = listOf(
+            MwSection(
+                "బహిరంగ ప్రసంగం", SectionAmber,
+                listOf(
+                    MwPart(
+                        talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}",
+                        listOf(MwDetail(DetailKind.Material, "అవుట్‌లైన్ నం. ${talk.number}")),
+                        number = 1,
+                    ),
+                ),
+            ),
+            MwSection(
+                "కావలికోట అధ్యయనం", SectionCrimson,
+                listOf(
+                    MwPart("పాట ${song(2)}", song = true),
+                    MwPart(
+                        "కావలికోట అధ్యయనం", 60, pick(Brothers, date, 1),
+                        listOf(
+                            person("చదివేవారు", pick(Brothers, date, 5)),
+                            person("రోవింగ్", pick(Brothers, date, 6)),
+                            person("రోవింగ్", pick(Brothers, date, 7)),
+                        ),
+                        number = 2,
+                    ),
+                ),
+            ),
+        ),
+        closing = listOf(
+            MwPart("పాట ${song(3)}", song = true),
+            MwPart("ప్రార్థన", assignee = pick(Brothers, date, 2)),
+        ),
+    )
+}
 
 /** Opened from the Sunday meeting row on the Meetings tab: public talk + Watchtower Study for [date]. */
 @Composable
@@ -128,37 +159,113 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     LaunchedEffect(Unit) { MeetingTimer.attach(context) }   // lets the timer vibrate at zero
 
     val start = MeetingRepository.prefs.sundayMinutes
-    val program = remember(date) { weekendProgram(date) }
+    val program = remember(date) { sundayProgram(date) }
 
+    // ── Chairman mode + timer (shared with the floating bubble) ──
     val timer by MeetingTimer.state.collectAsState()
-    val advanced = timer.chairmanMode
-    var showExitDialog by remember { mutableStateOf(false) }
+    val chairman = timer.chairmanMode
 
-    // Screen stays awake while timing; leaving the page always ends the session.
-    DisposableEffect(advanced) {
-        view.keepScreenOn = advanced
+    var canOverlay by remember { mutableStateOf(FloatingBubbleService.canShow(context)) }
+    var bubbleOn by rememberSaveable { mutableStateOf(false) }
+    var bubbleRequested by rememberSaveable { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<MwPart?>(null) } // part waiting on the "timer running" dialog
+
+    // Back from the "Display over other apps" settings page: turn the bubble on if it was just granted.
+    LifecycleResumeEffect(Unit) {
+        canOverlay = FloatingBubbleService.canShow(context)
+        if (bubbleRequested && canOverlay) {
+            bubbleOn = true
+            bubbleRequested = false
+        }
+        onPauseOrDispose { }
+    }
+    // Chairman mode pins the bubble on (when allowed); turning it off closes the bubble.
+    LaunchedEffect(chairman, canOverlay) {
+        if (chairman && canOverlay) bubbleOn = true
+        if (!chairman) bubbleOn = false
+    }
+    LaunchedEffect(bubbleOn) {
+        if (bubbleOn) FloatingBubbleService.start(context) else FloatingBubbleService.stop(context)
+    }
+    // Screen stays awake while chairing.
+    DisposableEffect(chairman) {
+        view.keepScreenOn = chairman
         onDispose { view.keepScreenOn = false }
     }
-    DisposableEffect(Unit) { onDispose { MeetingTimer.stopAll() } }
+    // Leaving the page always ends the meeting session.
+    DisposableEffect(Unit) {
+        onDispose {
+            MeetingTimer.stopAll()
+            FloatingBubbleService.stop(context)
+        }
+    }
 
     fun exit() {
         MeetingTimer.stopAll()
+        FloatingBubbleService.stop(context)
         onBack()
     }
-    BackHandler(enabled = advanced) { showExitDialog = true }
+    fun requestExit() {
+        if (chairman) showExitDialog = true else exit()
+    }
+    BackHandler(enabled = chairman) { showExitDialog = true }
+
+    fun timerLabel(part: MwPart) = part.number?.let { "$it. ${part.title}" } ?: part.title
+    fun onTimePart(part: MwPart) {
+        val mins = part.minutes ?: return
+        feedback.click()
+        if (timer.running && timer.isCountdown && timer.label != timerLabel(part)) pending = part
+        else MeetingTimer.start(timerLabel(part), mins)
+    }
+    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
+    val actions = MwActions(
+        openLink = { url ->
+            feedback.click()
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        },
+        openNotes = {
+            feedback.click()
+            Toast.makeText(context, "Meeting notes are coming soon", Toast.LENGTH_SHORT).show()
+        },
+        hasNote = { false },
+    )
 
     Scaffold(
         topBar = {
             StudyTopBar(
-                title = "Weekend Program",
-                subtitle = "${fullDate(date)} · ${formatTime(start % 1440)}",
+                title = "Sunday",
                 showBackupStatus = false,
-                navigationIcon = { ExpressiveBackButton(onClick = { if (advanced) showExitDialog = true else exit() }) },
+                navigationIcon = { ExpressiveBackButton(onClick = { requestExit() }) },
                 actions = {
                     ModeChip(
-                        label = "Advanced",
-                        checked = advanced,
-                        onClick = { feedback.select(); MeetingTimer.setChairmanMode(!advanced) },
+                        label = "Bubble",
+                        checked = bubbleOn,
+                        locked = chairman && bubbleOn,
+                        onClick = {
+                            feedback.select()
+                            when {
+                                chairman && bubbleOn -> Unit // pinned while chairing
+                                !canOverlay -> {
+                                    bubbleRequested = true
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+                                    )
+                                }
+                                else -> bubbleOn = !bubbleOn
+                            }
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    ModeChip(
+                        label = "Chairman",
+                        checked = chairman,
+                        onClick = {
+                            feedback.select()
+                            MeetingTimer.setChairmanMode(!chairman)
+                        },
                     )
                     Spacer(Modifier.width(8.dp))
                 },
@@ -166,17 +273,13 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
         },
         bottomBar = {
             AnimatedVisibility(
-                visible = advanced,
+                visible = chairman,
                 enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it } + fadeIn(),
                 exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it } + fadeOut(),
             ) {
                 TimerBar(
                     state = timer,
-                    onPlayPause = {
-                        feedback.click()
-                        // First press starts the 30-minute public talk countdown.
-                        if (!timer.active) MeetingTimer.start(TALK_LABEL, TALK_MINUTES) else MeetingTimer.playPause()
-                    },
+                    onPlayPause = { feedback.click(); MeetingTimer.playPause() },
                     onReset = { feedback.click(); MeetingTimer.reset() },
                 )
             }
@@ -187,36 +290,34 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                // The list runs behind the curved timer bar, so only the top is inset here.
+                // Only the top is inset: the list runs BEHIND the curved timer bar, so the bar's
+                // rounded top corners are transparent (they show the list, not a flat background).
                 .padding(top = padding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppTokens.ScreenMargin)
+                // The bar's height is added here so the last part can still scroll fully above it.
                 .padding(
                     top = 4.dp,
-                    bottom = 40.dp + if (advanced) padding.calculateBottomPadding()
+                    bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
                     else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(Modifier.revealOnEnter(index = 0, playOnceKey = "su-talk-head")) {
-                WeekendHeader("Public Talk", SectionAmber, Icons.Outlined.Campaign)
-            }
-            Column(
-                Modifier.revealOnEnter(index = 1, playOnceKey = "su-talk"),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WeekendRow("Chairman", program.chairman, SectionAmber)
-                PublicTalkCard(program, advanced)
+            // Header, as at the top of each Midweek week.
+            Column(Modifier.padding(horizontal = 4.dp).revealOnEnter(index = 0, playOnceKey = "su5-head")) {
+                Text(
+                    "${fullDate(date).uppercase(Locale.getDefault())} · ${formatTime(start % 1440)}",
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    color = c.primary,
+                )
+                Text(program.headline, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            Box(Modifier.revealOnEnter(index = 2, playOnceKey = "su-wt-head")) {
-                WeekendHeader("Watchtower Study", SectionCrimson, Icons.AutoMirrored.Outlined.MenuBook)
+            Plain(program.opening, revealIndex = 1, timing = timing, actions = actions, keyPrefix = "su5")
+            program.sections.forEachIndexed { i, section ->
+                Section(section, revealIndex = i + 2, timing = timing, actions = actions, keyPrefix = "su5")
             }
-            Box(Modifier.revealOnEnter(index = 3, playOnceKey = "su-wt")) {
-                WatchtowerCard(program)
-            }
+            Plain(program.closing, revealIndex = 4, timing = timing, actions = actions, keyPrefix = "su5")
         }
     }
 
@@ -224,10 +325,10 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
             icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
-            title = { Text("Exit meeting screen?", textAlign = TextAlign.Center) },
+            title = { Text("Exit meeting?", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "Advanced mode is on. The meeting timer will stop. Are you sure you want to exit?",
+                    "Chairman mode is on. The timer will stop and the floating bubble will close.",
                     textAlign = TextAlign.Center,
                 )
             },
@@ -235,146 +336,30 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
                 Button(
                     onClick = { showExitDialog = false; exit() },
                     colors = ButtonDefaults.buttonColors(containerColor = c.error, contentColor = c.onError),
-                ) { Text("Yes, exit") }
+                ) { Text("Exit") }
             },
             dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("Stay") } },
         )
     }
-}
 
-// ───────────────────────────── Components ─────────────────────────────
-
-/** Solid colour section bar: white icon + title, centred. */
-@Composable
-private fun WeekendHeader(title: String, color: Color, icon: ImageVector) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = color,
-        contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, letterSpacing = (-0.2).sp)
-        }
-    }
-}
-
-/** Card shell: rounded surface with a thin outline and a short accent bar on the leading edge. */
-@Composable
-private fun AccentCard(accent: Color, barHeight: Int, content: @Composable () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = c.surfaceContainerLow,
-        border = BorderStroke(1.dp, c.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box {
-            content()
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .width(3.5.dp)
-                    .height(barHeight.dp)
-                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                    .background(accent),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Label(text: String, color: Color) {
-    Text(text, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color, letterSpacing = 0.5.sp)
-}
-
-/** Single "label / name" line (Chairman). */
-@Composable
-private fun WeekendRow(label: String, name: String, accent: Color) {
-    val c = MaterialTheme.colorScheme
-    AccentCard(accent, barHeight = 28) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Label(label, accent)
-            Spacer(Modifier.height(2.dp))
-            Text(name.ifBlank { "—" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-        }
-    }
-}
-
-@Composable
-private fun PublicTalkCard(p: WeekendProgram, advanced: Boolean) {
-    val c = MaterialTheme.colorScheme
-    AccentCard(SectionAmber, barHeight = 40) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Label("Speaker", SectionAmber)
-            Text(p.speaker.ifBlank { "—" }, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.onSurface)
-
-            Spacer(Modifier.height(12.dp))
-            Label("Theme", c.onSurfaceVariant)
-            Text(p.talk.title.ifBlank { "—" }, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.onSurfaceVariant)
-
-            // Outline number is Advanced-only, like the original screen.
-            if (advanced && p.talk.number.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = c.outlineVariant)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Label("Outline Number", c.onSurfaceVariant)
-                        Text(p.talk.number, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-                    }
-                    // Link to the outline: shown once talks carry a real link (sample data has none).
-                    val link: String? = null
-                    if (link != null) {
-                        OutlinedButton(
-                            onClick = { },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open Outline", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WatchtowerCard(p: WeekendProgram) {
-    val c = MaterialTheme.colorScheme
-    AccentCard(SectionCrimson, barHeight = 40) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Label("Reader", SectionCrimson)
-            Text(p.reader.ifBlank { "—" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-
-            if (p.roving1.isNotBlank() || p.roving2.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = c.outlineVariant)
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Label("Roving Mic 1", c.onSurfaceVariant)
-                        Text(p.roving1.ifBlank { "—" }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Label("Roving Mic 2", c.onSurfaceVariant)
-                        Text(p.roving2.ifBlank { "—" }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant)
-                    }
-                }
-            }
-        }
+    pending?.let { next ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            icon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+            title = { Text("Timer running", textAlign = TextAlign.Center) },
+            text = {
+                Text(
+                    "“${timer.label}” is still running. Start a new timer for “${timerLabel(next)}”?",
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    pending = null
+                    MeetingTimer.start(timerLabel(next), next.minutes)
+                }) { Text("Start new") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep current") } },
+        )
     }
 }

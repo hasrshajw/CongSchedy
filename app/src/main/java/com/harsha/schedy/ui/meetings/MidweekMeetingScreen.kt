@@ -163,12 +163,12 @@ private fun Color.forText(): Color =
  * One detail line inside a part's dropdown. [url] opens in JW Library when it is installed
  * (it handles jw.org / wol.jw.org links), otherwise in the browser. People (reader, roving) have no url.
  */
-private data class MwDetail(val kind: DetailKind, val text: String, val url: String? = null)
+internal data class MwDetail(val kind: DetailKind, val text: String, val url: String? = null)
 
-private enum class DetailKind { Scripture, Study, Material, Person, Question }
+internal enum class DetailKind { Scripture, Study, Material, Person, Question }
 
 /** One line of the program: number + title + assignee always; [details] in the dropdown. */
-private data class MwPart(
+internal data class MwPart(
     val title: String,
     val minutes: Int? = null,
     val assignee: String = "",
@@ -178,7 +178,7 @@ private data class MwPart(
     val icon: ImageVector? = null, // lead icon for un-numbered lines (chairman, prayer)
 )
 
-private data class MwSection(val title: String, val color: Color, val parts: List<MwPart>)
+internal data class MwSection(val title: String, val color: Color, val parts: List<MwPart>)
 
 private data class MwWeek(
     val chapters: String,
@@ -517,7 +517,7 @@ fun MidweekMeetingScreen(
 }
 
 /** Link / notes callbacks handed down to every line. */
-private class MwActions(
+internal class MwActions(
     val openLink: (String) -> Unit,
     val openNotes: (MwPart) -> Unit,
     val hasNote: (MwPart) -> Boolean,
@@ -555,7 +555,7 @@ private fun NotesButton(hasNote: Boolean, onClick: () -> Unit) {
 }
 
 /** Chairman-mode hooks handed to each line (null when chairman mode is off). */
-private class Timing(
+internal class Timing(
     val activeLabel: String,
     val label: (MwPart) -> String,
     val onTime: (MwPart) -> Unit,
@@ -583,11 +583,11 @@ internal fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, lock
 
 /** Opening / closing block: a plain rounded card, no header. */
 @Composable
-private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, actions: MwActions) {
+internal fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, actions: MwActions, keyPrefix: String = "mw4") {
     Surface(
         shape = RoundedCornerShape(AppTokens.GroupOuter),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
+        modifier = Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "$keyPrefix-$revealIndex"),
     ) {
         PartList(parts, accent = null, timing = timing, actions = actions)
     }
@@ -595,9 +595,9 @@ private fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, action
 
 /** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
 @Composable
-private fun Section(section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions) {
+internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions, keyPrefix: String = "mw4") {
     Column(
-        Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "mw4-$revealIndex"),
+        Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "$keyPrefix-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Surface(
