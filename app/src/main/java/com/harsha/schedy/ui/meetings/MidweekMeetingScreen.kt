@@ -825,7 +825,10 @@ internal fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, actio
 
 /** Workbook section: icon tile + coloured title, then its own card of parts below. */
 @Composable
-internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions, keyPrefix: String = "mw4") {
+internal fun Section(
+    section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions, keyPrefix: String = "mw4",
+    showIcon: Boolean = true,
+) {
     Column(
         Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "$keyPrefix-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -835,13 +838,15 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(section.color),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(section.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+            if (showIcon) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(section.color),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(section.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                }
+                Spacer(Modifier.width(14.dp))
             }
-            Spacer(Modifier.width(14.dp))
             Text(
                 section.title,
                 style = MaterialTheme.typography.titleLargeEmphasized,
