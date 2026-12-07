@@ -436,7 +436,7 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(remarks.title) }
-                    if (remarks.minutes != null) append(" (${remarks.minutes} ని.)")
+                    if (remarks.minutes != null && timing?.timerActive != true) append(" (${remarks.minutes} ని.)")
                     append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
                 },
@@ -455,7 +455,7 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
                 color = c.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && !timing.timerActive && remarks.minutes != null) {
+            if (timing != null && remarks.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
@@ -504,14 +504,14 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
                     append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(remarks.title) }
-                    if (remarks.minutes != null) append(" (${remarks.minutes} ని.)")
+                    if (remarks.minutes != null && timing?.timerActive != true) append(" (${remarks.minutes} ని.)")
                 },
                 style = MaterialTheme.typography.titleMedium,
                 lineHeight = 28.sp,
                 color = c.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && !timing.timerActive && remarks.minutes != null) {
+            if (timing != null && remarks.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
             }
@@ -788,7 +788,7 @@ internal class Timing(
     val activeLabel: String,
     val label: (MwPart) -> String,
     val onTime: (MwPart) -> Unit,
-    // A timer is picked (running or paused): the bottom bar takes over, so the per-part pills hide.
+    // A timer is picked (running or paused): the "(N ని.)" durations beside the part titles hide.
     val timerActive: Boolean = false,
 )
 
@@ -907,7 +907,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             Text(
                 buildAnnotatedString {
                     append((part.number?.let { "$it. " } ?: "") + part.title)
-                    if (part.minutes != null) {
+                    if (part.minutes != null && timing?.timerActive != true) {
                         withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" (${part.minutes} ని.)") }
                     }
                 },
@@ -917,7 +917,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 color = titleColor,
                 modifier = Modifier.weight(1f),
             )
-            if (timing != null && !timing.timerActive && part.minutes != null) {
+            if (timing != null && part.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(part.minutes, isTiming, accent) { timing.onTime(part) }
             }
@@ -1005,7 +1005,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                 Text(
                     buildString {
                         append(part.title)
-                        if (part.minutes != null) append(" (${part.minutes} ని.)")
+                        if (part.minutes != null && timing?.timerActive != true) append(" (${part.minutes} ని.)")
                     },
                     style = MaterialTheme.typography.titleSmallEmphasized,
                     color = c.onSurface,
@@ -1021,7 +1021,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                     }
                 }
             }
-            if (timing != null && !timing.timerActive && part.minutes != null) {
+            if (timing != null && part.minutes != null) {
                 Spacer(Modifier.width(8.dp))
                 PartTimerButton(part.minutes, isTiming, accent ?: c.primary) { timing.onTime(part) }
             }
