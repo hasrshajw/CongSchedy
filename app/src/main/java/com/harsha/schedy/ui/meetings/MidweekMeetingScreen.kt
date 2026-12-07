@@ -602,7 +602,7 @@ fun MidweekMeetingScreen(
         if (timer.running && timer.isCountdown && timer.label != timerLabel(part)) pending = part
         else MeetingTimer.start(timerLabel(part), mins)
     }
-    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart, timerActive = timer.active) else null
+    val timing = if (chairman) Timing(activeLabel = timer.label, label = ::timerLabel, onTime = ::onTimePart) else null
     val actions = MwActions(
         openLink = { url ->
             feedback.click()
@@ -788,8 +788,6 @@ internal class Timing(
     val activeLabel: String,
     val label: (MwPart) -> String,
     val onTime: (MwPart) -> Unit,
-    // Reserved: a timer is picked (running or paused). The "(N ని.)" durations hide for all of Timer mode (timing != null).
-    val timerActive: Boolean = false,
 )
 
 /** Small on/off pill for the top bar (Bubble / Chairman). Shows a lock while pinned on. */
