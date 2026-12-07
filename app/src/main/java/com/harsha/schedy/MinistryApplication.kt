@@ -49,7 +49,7 @@ class MinistryApplication : Application() {
                 task.exception?.let { CrashReporter.record("FCM", it, "Could not get FCM token") }
             }
 
-        // Admin broadcasts (see /admin) are sent to this topic. Only this app subscribes to it, so
+        // Admin broadcasts (sent from the separate admin repo, schedyin/notification-test) are sent to this topic. Only this app subscribes to it, so
         // other apps in the same Firebase project (e.g. com.harsha.myapplication) never receive them.
         subscribeToBroadcastTopic()
 

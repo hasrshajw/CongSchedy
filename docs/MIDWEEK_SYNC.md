@@ -14,5 +14,5 @@ meta_data/midweek_updates                     version, oldestVersion, changes[{v
 * Every admin write (data + log entry + version bump) is one Firestore transaction; the log keeps the last 50 entries.
 * The phone saves the new version only after all documents were downloaded.
 
-Admin page: `admin/midweek.html` (same login as the push-notification panel).
+Admin page: `midweek.html` in the separate admin repo (schedyin/notification-test), same login as the push-notification page.
 Rules: `firestore.rules` (put your admin email in `isAdmin()` before deploying).
