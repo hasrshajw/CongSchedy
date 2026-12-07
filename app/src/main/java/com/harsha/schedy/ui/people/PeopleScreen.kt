@@ -23,6 +23,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -37,6 +40,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.rememberAppFeedback
@@ -127,8 +132,21 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
     val listState = rememberLazyListState()
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-
+    val scope = rememberCoroutineScope()
     var records by remember { mutableStateOf<List<PersonRecord>>(emptyList()) }
+
+    // ── Pull-to-refresh (M3 expressive LoadingIndicator — same as Home) ──
+    var isRefreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
+    val onRefresh: () -> Unit = {
+        isRefreshing = true
+        scope.launch {
+            val minimumShown = launch { delay(600) }
+            records = PeopleRepository.load(context)
+            minimumShown.join()
+            isRefreshing = false
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(PersonFilter.All) }
     var sort by rememberSaveable { mutableStateOf(PersonSort.Date) }
@@ -195,7 +213,22 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                state = pullRefreshState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullRefreshState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
+            ) {
+            Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(8.dp))
 
                 // Search + sort
@@ -282,6 +315,7 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
                     }
                 }
             }
+            } // PullToRefreshBox
         }
 
         if (showAddForm) {
