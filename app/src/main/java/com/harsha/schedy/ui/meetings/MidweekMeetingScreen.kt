@@ -477,7 +477,7 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
             }
         }
         // Chairman, then the prayer on its own line below.
-        Column(Modifier.padding(start = 36.dp, top = 4.dp)) {
+        Column(Modifier.padding(top = 4.dp)) {
             listOf(chairman, prayer).filter { it.assignee.isNotBlank() }.forEach {
                 Text(
                     "${it.title}: ${it.assignee}",
