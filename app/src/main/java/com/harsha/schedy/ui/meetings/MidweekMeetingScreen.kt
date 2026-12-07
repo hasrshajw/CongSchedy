@@ -338,7 +338,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
                     MwPart("స్థానిక అవసరాలు", 15, pick(Brothers, date, 5), number = 7),
                     MwPart(
                         "సంఘ బైబిలు అధ్యయనం", 30,
-                        "${pick(Brothers, date, 1)}\nచదివేవారు: ${pick(Brothers, date, 3)} · రోవింగ్: ${pick(Brothers, date, 4)}",
+                        "${pick(Brothers, date, 1)}\nచదివేవారు: ${pick(Brothers, date, 3)}\nరోవింగ్: ${pick(Brothers, date, 4)}",
                         number = 8,
                         body = listOf(
                             MwSpan("wcg", weekMaterialLink(date), italic = true),
@@ -420,8 +420,9 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
         if (prayer.assignee.isNotBlank()) {
             Text(
                 "${prayer.title}: ${prayer.assignee}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = c.onSurface,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -481,8 +482,9 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
             listOf(chairman, prayer).filter { it.assignee.isNotBlank() }.forEach {
                 Text(
                     "${it.title}: ${it.assignee}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.onSurface,
                 )
             }
         }
@@ -911,7 +913,8 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
         if (part.assignee.isNotBlank()) {
             Text(
                 part.assignee,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = titleColor,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
@@ -1003,7 +1006,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                     color = c.onSurface,
                 )
                 if (part.assignee.isNotBlank()) {
-                    Text(part.assignee, style = MaterialTheme.typography.bodyMedium, color = numberColor)
+                    Text(part.assignee, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = numberColor)
                 }
                 if (canNote && actions.hasNote(part)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
