@@ -9,6 +9,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
+import com.harsha.schedy.data.MidweekSyncRepository
 import com.harsha.schedy.notifications.AppNotifications
 import com.harsha.schedy.telemetry.CrashReporter
 import java.util.concurrent.atomic.AtomicBoolean
@@ -51,6 +52,10 @@ class MinistryApplication : Application() {
         // Admin broadcasts (see /admin) are sent to this topic. Only this app subscribes to it, so
         // other apps in the same Firebase project (e.g. com.harsha.myapplication) never receive them.
         subscribeToBroadcastTopic()
+
+        // Midweek schedules: show the saved copy at once, then 1 read to check for changes (more only if something changed).
+        MidweekSyncRepository.init(this)
+        MidweekSyncRepository.syncInBackground()
     }
 
     /**

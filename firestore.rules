@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admins = the same people listed in ADMIN_EMAILS for the admin panel. EDIT THIS LIST.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['REPLACE_WITH_ADMIN_EMAIL@example.com'];
+    }
+
+    // Version + change log: everyone reads, only admins write.
+    match /meta_data/midweek_updates {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /midweek_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+
+      // Weeks carry their own `published` flag so no billed lookup of the parent is needed.
+      match /weeks/{weekId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+  }
+}
