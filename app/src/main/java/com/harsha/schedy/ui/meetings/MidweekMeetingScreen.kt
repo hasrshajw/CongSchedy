@@ -386,6 +386,32 @@ internal fun workbookBlue(): Color =
 @Composable
 internal fun LabeledName(label: String?, name: String, accent: Color, icon: ImageVector) {
     val c = MaterialTheme.colorScheme
+    // "రోవింగ్: A / B": the names stack, the second one starting exactly under the first one.
+    val names = if (label != null) name.split(" / ").map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+    if (names.size > 1) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 4.dp).size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "$label: ",
+                style = MaterialTheme.typography.bodyLarge,
+                lineHeight = 26.sp,
+                color = c.onSurfaceVariant,
+            )
+            Column {
+                names.forEach {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.onSurface,
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.Top) {
         Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 4.dp).size(18.dp))
         Spacer(Modifier.width(8.dp))
