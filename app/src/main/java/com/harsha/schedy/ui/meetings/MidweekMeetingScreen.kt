@@ -436,7 +436,7 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(remarks.title) }
-                    if (remarks.minutes != null && timing?.timerActive != true) append(" (${remarks.minutes} ని.)")
+                    if (remarks.minutes != null && timing == null) append(" (${remarks.minutes} ని.)")
                     append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
                 },
@@ -504,7 +504,7 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
                     append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(remarks.title) }
-                    if (remarks.minutes != null && timing?.timerActive != true) append(" (${remarks.minutes} ని.)")
+                    if (remarks.minutes != null && timing == null) append(" (${remarks.minutes} ని.)")
                 },
                 style = MaterialTheme.typography.titleMedium,
                 lineHeight = 28.sp,
@@ -788,7 +788,7 @@ internal class Timing(
     val activeLabel: String,
     val label: (MwPart) -> String,
     val onTime: (MwPart) -> Unit,
-    // A timer is picked (running or paused): the "(N ని.)" durations beside the part titles hide.
+    // Reserved: a timer is picked (running or paused). The "(N ని.)" durations hide for all of Timer mode (timing != null).
     val timerActive: Boolean = false,
 )
 
@@ -907,7 +907,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             Text(
                 buildAnnotatedString {
                     append((part.number?.let { "$it. " } ?: "") + part.title)
-                    if (part.minutes != null && timing?.timerActive != true) {
+                    if (part.minutes != null && timing == null) {
                         withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" (${part.minutes} ని.)") }
                     }
                 },
@@ -1005,7 +1005,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                 Text(
                     buildString {
                         append(part.title)
-                        if (part.minutes != null && timing?.timerActive != true) append(" (${part.minutes} ని.)")
+                        if (part.minutes != null && timing == null) append(" (${part.minutes} ని.)")
                     },
                     style = MaterialTheme.typography.titleSmallEmphasized,
                     color = c.onSurface,
