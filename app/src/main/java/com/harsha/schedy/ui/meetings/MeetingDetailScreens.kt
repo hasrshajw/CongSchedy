@@ -234,8 +234,8 @@ private fun timeRange(start: Int, length: Int) = "${formatTime(start % 1440)} �
 internal fun pick(names: List<String>, date: LocalDate, salt: Int): String =
     names[Math.floorMod(Math.floorDiv(date.toEpochDay(), 7L).toInt() + salt, names.size)]
 
-internal val Brothers = listOf("Bro. Suresh Kumar", "Bro. Daniel Raju", "Bro. Prakash Rao", "Bro. John Paul", "Bro. Kiran Babu", "Bro. Samuel Reddy")
-internal val Sisters = listOf("Sis. Anita", "Sis. Grace", "Sis. Lydia", "Sis. Priya", "Sis. Ruth", "Sis. Esther")
+internal val Brothers = listOf("సహో. సురేష్ కుమార్", "సహో. డేనియల్ రాజు", "సహో. ప్రకాష్ రావు", "సహో. జాన్ పాల్", "సహో. కిరణ్ బాబు", "సహో. శామ్యూల్ రెడ్డి")
+internal val Sisters = listOf("సహోదరి అనిత", "సహోదరి గ్రేస్", "సహోదరి లిడియా", "సహోదరి ప్రియ", "సహోదరి రూత్", "సహోదరి ఎస్తేరు")
 
 // ───────────────────────────── Field Service ─────────────────────────────
 
@@ -243,7 +243,7 @@ private const val FIELD_SERVICE_START = 9 * 60 + 30 // 9:30 AM (sample)
 private const val FIELD_SERVICE_LENGTH = 15
 
 private val Territories = listOf("Territory 12 · Gandhi Nagar", "Territory 7 · Railway Colony", "Territory 21 · Market Road", "Territory 3 · Lake View")
-private val MeetingPlaces = listOf("Kingdom Hall", "Home of Bro. Daniel Raju", "Home of Sis. Grace")
+private val MeetingPlaces = listOf("Kingdom Hall", "Home of సహో. డేనియల్ రాజు", "Home of సహోదరి గ్రేస్")
 
 private val BringAlong = listOf(
     "Bible and tablet / phone charged",
