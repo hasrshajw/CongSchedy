@@ -14,6 +14,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -294,14 +299,31 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Header, as at the top of each Midweek week.
-            Column(Modifier.padding(horizontal = 4.dp).revealOnEnter(index = 0, playOnceKey = "su5-head")) {
+            // Header: date as the heading with the meeting time at its right, talk title below.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).revealOnEnter(index = 0, playOnceKey = "su5-head")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "ఆదివారం, ${TeluguMonths[date.monthValue - 1]} ${date.dayOfMonth}",
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        fontWeight = FontWeight.Bold,
+                        color = c.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        formatTime(start % 1440),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = c.primary,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "${fullDate(date).uppercase(Locale.getDefault())} · ${formatTime(start % 1440)}",
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    program.headline,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    fontWeight = FontWeight.Bold,
                     color = c.primary,
                 )
-                Text(program.headline, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
             }
 
             Plain(program.opening, revealIndex = 1, timing = timing, actions = actions, keyPrefix = "su5")
