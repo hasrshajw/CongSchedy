@@ -100,6 +100,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.SpanStyle
@@ -1090,6 +1091,13 @@ private fun DetailLink(detail: MwDetail, openLink: (String) -> Unit) {
 private fun PartTimerButton(minutes: Int, active: Boolean, accent: Color, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
+        // Takes at most one title line of height in the layout (it may overhang a little, centred), so
+        // switching Timer mode on never makes a row taller: spacing between titles/sections stays the same.
+        modifier = Modifier.layout { measurable, constraints ->
+            val p = measurable.measure(constraints)
+            val h = minOf(p.height, 28.dp.roundToPx())
+            layout(p.width, h) { p.place(0, (h - p.height) / 2) }
+        },
         onClick = onClick,
         shape = CircleShape,
         color = if (active) accent else c.surfaceContainerHighest,
