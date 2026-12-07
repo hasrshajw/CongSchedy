@@ -356,7 +356,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     )
 }
 
-private val TeluguMonths = listOf(
+internal val TeluguMonths = listOf(
     "జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్",
     "జూలై", "ఆగస్టు", "సెప్టెంబరు", "అక్టోబరు", "నవంబరు", "డిసెంబరు",
 )
@@ -379,7 +379,7 @@ private fun weekRange(date: LocalDate): String {
  */
 /** Workbook blue for scripture, song numbers and links; lighter on dark surfaces for contrast. */
 @Composable
-private fun workbookBlue(): Color =
+internal fun workbookBlue(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF9DB8EE) else Color(0xFF3B5E9E)
 
 /** One person line: role icon, muted "label:" (optional) and the name in bold so it is the first thing you see. */
@@ -875,7 +875,7 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
  * then the assignee in small type. Chairman mode only adds the "▶ 3m" timer button to the title row.
  */
 @Composable
-private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: MwActions) {
+internal fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: MwActions) {
     val c = MaterialTheme.colorScheme
     val titleColor = accent.forText()
     if (part.song) {

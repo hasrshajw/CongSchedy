@@ -14,6 +14,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -65,18 +74,23 @@ import java.time.LocalDate
 import java.util.Locale
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sunday meeting page, built from the same pieces as the Midweek page
-// (MidweekMeetingScreen.kt): week header, plain opening card, solid colour section bars with a
-// parts card below each, per-part "▶ 30m" timer buttons in chairman mode, and the bottom TimerBar.
+// Sunday meeting page, in the same printed-workbook style as the Midweek page
+// (MidweekMeetingScreen.kt): big date + blue talk title + rule + chairman, workbook sections
+// (coloured icon tile + title, divider, no cards), a closing song, per-part "▶ 30m" buttons in
+// Timer mode (which also hides the "(N ని.)" durations) and the bottom TimerBar.
 //
-//   SUNDAY, DECEMBER 13 · 10:00 AM
-//   Talk title                          ← header
-//   ┌ Chairman ┐
-//   (█████ Public Talk █████)           ← solid colour bar
-//   ┌ Talk (30 ని.)  Speaker ┐
-//   (█████ Watchtower Study █████)
-//   ┌ Song · Study (60 ని.): reader + roving ┐
-//   ┌ Song ┐
+//   డిసెంబరు 13 · 10:00 AM
+//   Talk title                          ← blue
+//   ───────────────
+//   Chairman: name
+//   [■] Public Talk
+//   ───────────────
+//   Talk (30 ని.)                       [▶ 30m]
+//   [■] Watchtower Study
+//   ───────────────
+//   ♫ Song · Study (60 ని.): reader + roving
+//   ───────────────
+//   ♫ Song
 //
 // Names and talks are SAMPLE data until real schedules are wired in.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,6 +133,7 @@ private fun sundayProgram(date: LocalDate): SundayProgram {
                 listOf(
                     MwPart(talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}"),
                 ),
+                workbook = true,
             ),
             MwSection(
                 "కావలికోట అధ్యయనం", SectionCrimson, Icons.AutoMirrored.Outlined.MenuBook,
@@ -131,6 +146,7 @@ private fun sundayProgram(date: LocalDate): SundayProgram {
                             "రోవింగ్: ${pick(Brothers, date, 6)} / ${pick(Brothers, date, 7)}",
                     ),
                 ),
+                workbook = true,
             ),
         ),
         closing = listOf(
@@ -251,7 +267,7 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     ModeChip(
-                        label = "Chairman",
+                        label = "Timer",
                         checked = chairman,
                         onClick = {
                             feedback.select()
@@ -292,23 +308,19 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
                     bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
                     else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             // Header, as at the top of each Midweek week.
-            Column(Modifier.padding(horizontal = 4.dp).revealOnEnter(index = 0, playOnceKey = "su5-head")) {
-                Text(
-                    "${fullDate(date).uppercase(Locale.getDefault())} · ${formatTime(start % 1440)}",
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                    color = c.primary,
-                )
-                Text(program.headline, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
+            Box(Modifier.revealOnEnter(index = 0, playOnceKey = "su5-head")) {
+                SundayHeader(date, formatTime(start % 1440), program.headline, program.opening[0])
             }
 
-            Plain(program.opening, revealIndex = 1, timing = timing, actions = actions, keyPrefix = "su5")
             program.sections.forEachIndexed { i, section ->
                 Section(section, revealIndex = i + 2, timing = timing, actions = actions, keyPrefix = "su5")
             }
-            Plain(program.closing, revealIndex = 4, timing = timing, actions = actions, keyPrefix = "su5")
+            Box(Modifier.revealOnEnter(index = 4, playOnceKey = "su5-4")) {
+                SundayClosing(program.closing[0])
+            }
         }
     }
 
@@ -319,7 +331,7 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
             title = { Text("Exit meeting?", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "Chairman mode is on. The timer will stop and the floating bubble will close.",
+                    "Timer mode is on. The timer will stop and the floating bubble will close.",
                     textAlign = TextAlign.Center,
                 )
             },
@@ -352,5 +364,47 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep current") } },
         )
+    }
+}
+
+/** Top of the page, same look as the Midweek workbook header: big date, blue talk title, a rule, chairman. */
+@Composable
+private fun SundayHeader(date: LocalDate, time: String, headline: String, chairman: MwPart) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(
+            "${TeluguMonths[date.monthValue - 1]} ${date.dayOfMonth} · $time",
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = c.onSurface,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            headline,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = workbookBlue(),
+        )
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 2.dp, color = c.outlineVariant)
+        Spacer(Modifier.height(12.dp))
+        chairman.assignee.takeIf { it.isNotBlank() }?.let {
+            LabeledName(chairman.title, it, c.onSurfaceVariant, Icons.Outlined.Person)
+        }
+    }
+}
+
+/** Closing song, same look as the Midweek workbook closing: a rule, then the music note and song. */
+@Composable
+private fun SundayClosing(song: MwPart) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        HorizontalDivider(thickness = 2.dp, color = c.outlineVariant)
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = workbookBlue())
+        }
     }
 }
