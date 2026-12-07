@@ -8,18 +8,39 @@ service cloud.firestore {
         && request.auth.token.email in ['REPLACE_WITH_ADMIN_EMAIL@example.com'];
     }
 
-    // Version + change log: everyone reads, only admins write.
-    match /meta_data/midweek_updates {
-      allow read: if true;
-      allow write: if isAdmin();
+    // Version + change log of each schedule type: everyone reads, only admins write.
+    match /meta_data/{metaId} {
+      allow read: if metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates'];
+      allow write: if isAdmin() && metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates'];
     }
 
+    // Items carry their own `published` flag so no billed lookup of the parent is needed.
+
+    // Midweek: midweek_schedule/{id}/weeks/{weekId}
     match /midweek_schedule/{scheduleId} {
       allow read: if resource.data.status == 'published' || isAdmin();
       allow write: if isAdmin();
-
-      // Weeks carry their own `published` flag so no billed lookup of the parent is needed.
       match /weeks/{weekId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Sunday: sunday_schedule/{id}/meetings/{meetingId}
+    match /sunday_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+      match /meetings/{meetingId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Field service: field_service_schedule/{id}/days/{dayId}
+    match /field_service_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+      match /days/{dayId} {
         allow read: if resource.data.published == true || isAdmin();
         allow write: if isAdmin();
       }

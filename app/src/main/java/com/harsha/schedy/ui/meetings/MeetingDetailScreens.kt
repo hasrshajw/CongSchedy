@@ -58,11 +58,16 @@ import com.harsha.schedy.ui.theme.revealOnEnter
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import com.harsha.schedy.data.FieldServiceSyncRepository
+import com.harsha.schedy.data.ScheduleSync
+import com.harsha.schedy.data.SyncedItem
+import com.harsha.schedy.data.str
+import org.json.JSONObject
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Field Service and Sunday pages opened from the Meetings tab (Midweek lives in MidweekMeetingScreen.kt).
-// Program parts and names are SAMPLE data (same as the Assignments list on the
-// Meetings tab); start times come from the user's Meeting setup when available.
+// Content comes only from the arrangements downloaded from Firestore (FieldServiceSyncRepository);
+// nothing for the date → "No data found". Pull down to refresh.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** One item on a meeting program. [minutes] = 0 means no time slot (e.g. a prayer folded into a song). */
@@ -80,7 +85,13 @@ private data class Accent(val container: Color, val content: Color)
 // ───────────────────────────── Shared layout ─────────────────────────────
 
 @Composable
-private fun MeetingPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun MeetingPage(
+    title: String,
+    onBack: () -> Unit,
+    sync: ScheduleSync? = null,   // when set: pull-to-refresh, sync on open and "No data found" below
+    hasData: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Scaffold(
         topBar = {
             StudyTopBar(
@@ -91,16 +102,19 @@ private fun MeetingPage(title: String, onBack: () -> Unit, content: @Composable 
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppTokens.ScreenMargin)
-                .padding(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(AppTokens.SectionGap),
-            content = content,
-        )
+        val body: @Composable (Modifier) -> Unit = { base ->
+            Column(
+                modifier = base
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppTokens.ScreenMargin)
+                    .padding(top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(AppTokens.SectionGap),
+                content = content,
+            )
+        }
+        if (sync == null) body(Modifier.padding(innerPadding))
+        else SyncedBox(sync, hasData, innerPadding.calculateTopPadding()) { body(Modifier) }
     }
 }
 
@@ -230,20 +244,10 @@ private fun totalMinutes(sections: List<ProgramSection>) = sections.sumOf { s ->
 
 private fun timeRange(start: Int, length: Int) = "${formatTime(start % 1440)} – ${formatTime((start + length) % 1440)}"
 
-/** Picks a sample name that changes from week to week so pages don't all look identical. */
-internal fun pick(names: List<String>, date: LocalDate, salt: Int): String =
-    names[Math.floorMod(Math.floorDiv(date.toEpochDay(), 7L).toInt() + salt, names.size)]
-
-internal val Brothers = listOf("సహో. సురేష్ కుమార్", "సహో. డేనియల్ రాజు", "సహో. ప్రకాష్ రావు", "సహో. జాన్ పాల్", "సహో. కిరణ్ బాబు", "సహో. శామ్యూల్ రెడ్డి")
-internal val Sisters = listOf("సహోదరి అనిత", "సహోదరి గ్రేస్", "సహోదరి లిడియా", "సహోదరి ప్రియ", "సహోదరి రూత్", "సహోదరి ఎస్తేరు")
-
 // ───────────────────────────── Field Service ─────────────────────────────
 
-private const val FIELD_SERVICE_START = 9 * 60 + 30 // 9:30 AM (sample)
+private const val FIELD_SERVICE_DEFAULT_START = 9 * 60 + 30 // used when the arrangement has no time
 private const val FIELD_SERVICE_LENGTH = 15
-
-private val Territories = listOf("Territory 12 · Gandhi Nagar", "Territory 7 · Railway Colony", "Territory 21 · Market Road", "Territory 3 · Lake View")
-private val MeetingPlaces = listOf("Kingdom Hall", "Home of సహో. డేనియల్ రాజు", "Home of సహోదరి గ్రేస్")
 
 private val BringAlong = listOf(
     "Bible and tablet / phone charged",
@@ -253,7 +257,37 @@ private val BringAlong = listOf(
     "Water and umbrella",
 )
 
-/** Opened from the Field Service meeting row on the Meetings tab: arrangement for [date] plus a checklist. */
+/** One downloaded field-service arrangement (fields: see docs/MIDWEEK_SYNC.md, "Field service"). */
+private class FieldServiceDay(
+    val startMinutes: Int,
+    val conductor: String,
+    val place: String,
+    val territory: String,
+    val group: String,
+    val openingPrayer: String,
+    val dailyText: String,
+    val groupsTerritory: String,
+    val closingPrayer: String,
+)
+
+/** "09:30" → minutes after midnight; null when blank or malformed. */
+private fun parseClock(text: String): Int? {
+    val m = Regex("""^(\d{1,2}):(\d{2})$""").matchEntire(text.trim()) ?: return null
+    val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt()
+    return if (h in 0..23 && min in 0..59) h * 60 + min else null
+}
+
+private fun buildFieldService(item: SyncedItem): FieldServiceDay {
+    val d = try { JSONObject(item.json) } catch (_: Exception) { JSONObject() }
+    return FieldServiceDay(
+        startMinutes = parseClock(d.str("time")) ?: FIELD_SERVICE_DEFAULT_START,
+        conductor = d.str("conductor"), place = d.str("place"), territory = d.str("territory"), group = d.str("group"),
+        openingPrayer = d.str("openingPrayer"), dailyText = d.str("dailyText"),
+        groupsTerritory = d.str("groupsTerritory"), closingPrayer = d.str("closingPrayer"),
+    )
+}
+
+/** Opened from the Field Service meeting row on the Meetings tab: the arrangement downloaded for [date] plus a checklist. */
 @Composable
 fun FieldServiceMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -262,44 +296,46 @@ fun FieldServiceMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> U
     // Checklist resets per date; stored as a bitmask so it survives rotation.
     var checked by rememberSaveable(date.toEpochDay()) { mutableStateOf(0) }
 
-    val program = remember(date) {
-        listOf(
+    // Only what was downloaded from Firestore (published arrangements). Null = nothing for this date.
+    val schedules = FieldServiceSyncRepository.schedules
+    val day = remember(date, schedules) { FieldServiceSyncRepository.findIn(schedules, date)?.let(::buildFieldService) }
+
+    MeetingPage("Field Service Meeting", onBack, sync = FieldServiceSyncRepository, hasData = day != null) {
+        if (day == null) return@MeetingPage
+        val program = listOf(
             ProgramSection(
                 "Program",
                 listOf(
-                    ProgramPart(Icons.Outlined.VolunteerActivism, "Opening Prayer", 1, pick(Brothers, date, 2)),
-                    ProgramPart(Icons.AutoMirrored.Outlined.MenuBook, "Daily Text & Presentation", 8, pick(Brothers, date, 2)),
-                    ProgramPart(Icons.Outlined.Groups, "Groups and Territory", 5, pick(Brothers, date, 2)),
-                    ProgramPart(Icons.Outlined.VolunteerActivism, "Closing Prayer", 1, pick(Brothers, date, 5)),
+                    ProgramPart(Icons.Outlined.VolunteerActivism, "Opening Prayer", 1, day.openingPrayer.ifEmpty { null }),
+                    ProgramPart(Icons.AutoMirrored.Outlined.MenuBook, "Daily Text & Presentation", 8, day.dailyText.ifEmpty { null }),
+                    ProgramPart(Icons.Outlined.Groups, "Groups and Territory", 5, day.groupsTerritory.ifEmpty { null }),
+                    ProgramPart(Icons.Outlined.VolunteerActivism, "Closing Prayer", 1, day.closingPrayer.ifEmpty { null }),
                 ),
             ),
         )
-    }
+        val details = listOf(
+            Triple(Icons.Outlined.Person, "Conductor", day.conductor),
+            Triple(Icons.Outlined.Home, "Meeting place", day.place),
+            Triple(Icons.Outlined.Event, "Territory", day.territory),
+            Triple(Icons.Outlined.Group, "Your group", day.group),
+        ).filter { it.third.isNotBlank() }
 
-    MeetingPage("Field Service Meeting", onBack) {
         Box(Modifier.revealOnEnter(index = 0, playOnceKey = "fs-hero")) {
             MeetingHero(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
                 accent = accent,
                 title = "Meeting for Field Service",
                 date = date,
-                timeRange = timeRange(FIELD_SERVICE_START, FIELD_SERVICE_LENGTH),
+                timeRange = timeRange(day.startMinutes, FIELD_SERVICE_LENGTH),
                 facts = listOf("$FIELD_SERVICE_LENGTH min", "Then ministry"),
             )
         }
-        Box(Modifier.revealOnEnter(index = 1, playOnceKey = "fs-details")) {
-            DetailList(
-                header = "Arrangement",
-                rows = listOf(
-                    Triple(Icons.Outlined.Person, "Conductor", pick(Brothers, date, 2)),
-                    Triple(Icons.Outlined.Home, "Meeting place", pick(MeetingPlaces, date, 0)),
-                    Triple(Icons.Outlined.Event, "Territory", pick(Territories, date, 1)),
-                    Triple(Icons.Outlined.Group, "Your group", "Group ${1 + Math.floorMod(date.dayOfYear, 4)}"),
-                ),
-                accent = accent,
-            )
+        if (details.isNotEmpty()) {
+            Box(Modifier.revealOnEnter(index = 1, playOnceKey = "fs-details")) {
+                DetailList(header = "Arrangement", rows = details, accent = accent)
+            }
         }
-        ProgramList(program, FIELD_SERVICE_START, accent, revealFrom = 2, key = "fs")
+        ProgramList(program, day.startMinutes, accent, revealFrom = 2, key = "fs")
 
         Column(
             Modifier.revealOnEnter(index = 3, playOnceKey = "fs-bring"),

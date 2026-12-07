@@ -132,14 +132,12 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.rememberCoroutineScope
-import com.harsha.schedy.telemetry.CrashReporter
-import kotlinx.coroutines.launch
-import com.harsha.schedy.data.MidweekSchedule
 import com.harsha.schedy.data.MidweekSyncRepository
-import com.harsha.schedy.data.MidweekWeek
-import org.json.JSONArray
+import com.harsha.schedy.data.SyncedItem
+import com.harsha.schedy.data.int
+import com.harsha.schedy.data.obj
+import com.harsha.schedy.data.objs
+import com.harsha.schedy.data.str
 import org.json.JSONObject
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -225,34 +223,10 @@ private data class MwWeek(
 
 // ── Real data: the week comes only from the schedules downloaded from Firestore ──
 
-private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key).trim()
-private fun JSONObject.int(key: String): Int? = if (isNull(key)) null else optInt(key).takeIf { it > 0 }
-private fun JSONObject.obj(key: String): JSONObject = optJSONObject(key) ?: JSONObject()
-
-private fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-private fun parseDate(iso: String): LocalDate? = try { LocalDate.parse(iso) } catch (_: Exception) { null }
-
-/**
- * The published week for [date] (same Monday-to-Sunday week), or null when nothing was downloaded for it.
- * An exact date match wins over another day of the same week.
- */
-private fun findWeek(schedules: List<MidweekSchedule>, date: LocalDate): MidweekWeek? {
-    val weeks = schedules.flatMap { it.weeks }
-    val monday = mondayOf(date)
-    return weeks.firstOrNull { parseDate(it.date) == date }
-        ?: weeks.firstOrNull { parseDate(it.date)?.let(::mondayOf) == monday }
-}
-
-/** "name" + optional second line, e.g. "రోవింగ్: name". Blank values are left out. */
-private fun names(vararg lines: Pair<String?, String>): String =
-    lines.filter { it.second.isNotBlank() }
-        .joinToString("\n") { (label, name) -> if (label == null) name else "$label: $name" }
-
 private fun songTitle(n: Int?) = if (n != null) "పాట $n" else "పాట"
 
 /** Builds the page model from one downloaded week document (see the admin page for the field layout). */
-private fun buildWeek(w: MidweekWeek): MwWeek {
+private fun buildWeek(w: SyncedItem): MwWeek {
     val d = try { JSONObject(w.json) } catch (_: Exception) { JSONObject() }
     val opening = d.obj("opening")
     val treasures = d.obj("treasures")
@@ -265,22 +239,20 @@ private fun buildWeek(w: MidweekWeek): MwWeek {
     val chairman = opening.str("chairman")
 
     var number = 3                                   // parts 1-3 are the Treasures parts
-    val ministry = d.optJSONArray("ministry") ?: JSONArray()
-    val ministryParts = (0 until ministry.length()).mapNotNull { ministry.optJSONObject(it) }.map { p ->
+    val ministryParts = d.objs("ministry").map { p ->
         val assignee = listOf(p.str("conductor"), p.str("assistant")).filter { it.isNotEmpty() }.joinToString(" / ")
         MwPart(p.str("title"), p.int("minutes"), assignee, number = ++number)
     }
-    val livingArr = living.optJSONArray("parts") ?: JSONArray()
-    val livingParts = (0 until livingArr.length()).mapNotNull { livingArr.optJSONObject(it) }.map { p ->
+    val livingParts = living.objs("parts").map { p ->
         MwPart(
             p.str("title"), p.int("minutes"),
-            names(null to p.str("conductor"), "రోవింగ్" to p.str("roving")),
+            labeledLines(null to p.str("conductor"), "రోవింగ్" to p.str("roving")),
             number = ++number,
         )
     }
 
     return MwWeek(
-        chapters = d.str("chapters").ifEmpty { w.chapters },
+        chapters = d.str("chapters"),
         opening = listOf(
             MwPart("చైర్మన్", assignee = chairman),
             MwPart(songTitle(opening.int("song")), song = true),
@@ -294,7 +266,7 @@ private fun buildWeek(w: MidweekWeek): MwWeek {
                     MwPart(talk.str("title"), 10, talk.str("conductor"), number = 1),
                     MwPart(
                         "దేవుని వాక్యంలో రత్నాలు", 10,
-                        names(null to gems.str("conductor"), "రోవింగ్" to gems.str("roving")),
+                        labeledLines(null to gems.str("conductor"), "రోవింగ్" to gems.str("roving")),
                         number = 2,
                     ),
                     MwPart("బైబిలు పఠనం", 4, reading.str("reader"), number = 3),
@@ -306,7 +278,7 @@ private fun buildWeek(w: MidweekWeek): MwWeek {
                 "మన క్రైస్తవ జీవితం", SectionCrimson, Icons.Outlined.VolunteerActivism,
                 listOf(MwPart(songTitle(living.int("song")), song = true)) + livingParts + MwPart(
                     "సంఘ బైబిలు అధ్యయనం", 30,
-                    names(
+                    labeledLines(
                         null to bibleStudy.str("conductor"),
                         "చదివేవారు" to bibleStudy.str("reader"),
                         "రోవింగ్" to bibleStudy.str("roving"),
@@ -535,23 +507,7 @@ fun MidweekMeetingScreen(
 ) {
     // Only what was downloaded from Firestore (published schedules). Null = nothing for this week.
     val schedules = MidweekSyncRepository.schedules
-    val week = remember(date, schedules) { findWeek(schedules, date)?.let(::buildWeek) }
-    LaunchedEffect(Unit) { MidweekSyncRepository.syncInBackground() }   // 1 read when nothing changed
-
-    // Pull down = the same sync the app runs on open (1 read of the version doc; more only if it changed).
-    val scope = rememberCoroutineScope()
-    var refreshing by remember { mutableStateOf(false) }
-    fun refresh() {
-        if (refreshing) return
-        scope.launch {
-            refreshing = true
-            try { MidweekSyncRepository.sync() }
-            catch (e: Exception) {
-                CrashReporter.record("MidweekSync", e, "Midweek refresh failed")
-                Toast.makeText(context, "Couldn't refresh. Check your connection.", Toast.LENGTH_SHORT).show()
-            } finally { refreshing = false }
-        }
-    }
+    val week = remember(date, schedules) { MidweekSyncRepository.findIn(schedules, date)?.let(::buildWeek) }
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val view = LocalView.current
@@ -686,26 +642,8 @@ fun MidweekMeetingScreen(
         containerColor = c.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = ::refresh,
-            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
-        ) {
-            if (week == null) {
-                // Scrollable so the pull-down gesture works on the empty page too.
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = AppTokens.ScreenMargin),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        "No data found",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = c.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            } else {
+        SyncedBox(MidweekSyncRepository, hasData = week != null, topPadding = padding.calculateTopPadding()) {
+            if (week != null) {
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -731,6 +669,7 @@ fun MidweekMeetingScreen(
                         WorkbookClosing(week.closing, timing)
                     }
                 }
+
             }
         }
     }

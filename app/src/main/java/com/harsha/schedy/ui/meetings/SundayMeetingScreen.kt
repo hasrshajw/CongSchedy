@@ -68,6 +68,11 @@ import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.rememberAppFeedback
 import com.harsha.schedy.ui.theme.revealOnEnter
 import java.time.LocalDate
+import com.harsha.schedy.data.SundaySyncRepository
+import com.harsha.schedy.data.SyncedItem
+import com.harsha.schedy.data.obj
+import com.harsha.schedy.data.str
+import org.json.JSONObject
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sunday meeting page, in the same printed-workbook style as the Midweek page
@@ -85,55 +90,44 @@ import java.time.LocalDate
 //   ───────────────
 //   Study (60 ని.): reader + roving     [▶ 60m]
 //
-// Names and talks are SAMPLE data until real schedules are wired in.
+// Content comes only from the published Sunday meetings downloaded from Firestore (SundaySyncRepository);
+// nothing for the week → "No data found". Pull down to refresh.
 // ─────────────────────────────────────────────────────────────────────────────
 
 private val SectionTeal = Color(0xFF3C7F8B)     // బహిరంగ ప్రసంగం
 private val SectionCrimson = Color(0xFF942926)  // కావలికోట అధ్యయనం
 
-private data class SampleTalk(val number: Int, val title: String)
-
-private val SampleTalks = listOf(
-    SampleTalk(5, "భవిష్యత్తు గురించి నిజమైన నిరీక్షణ ఉందా?"),
-    SampleTalk(12, "ఎందుకు ప్రార్థించాలి, ఎలా?"),
-    SampleTalk(18, "కల్లోలంగా ఉన్న లోకంలో శాంతి"),
-    SampleTalk(24, "మీ సమయాన్ని తెలివిగా ఉపయోగించండి"),
-    SampleTalk(31, "సంతోషకరమైన కుటుంబ జీవితం నిర్మించుకోండి"),
-)
-private val Congregations = listOf("గాంధీ నగర్ సంఘం", "లేక్ వ్యూ సంఘం", "హిల్ సైడ్ సంఘం", "సెంట్రల్ సంఘం")
-
 private data class SundayProgram(
-    val headline: String,
     val opening: List<MwPart>,
     val sections: List<MwSection>,
 )
 
-private fun sundayProgram(date: LocalDate): SundayProgram {
-    val weekNo = Math.floorDiv(date.toEpochDay(), 7L).toInt()
-    val talk = SampleTalks[Math.floorMod(weekNo, SampleTalks.size)]
+/** Builds the page from one downloaded Sunday meeting document (fields: see docs/MIDWEEK_SYNC.md, "Sunday"). */
+private fun buildSunday(item: SyncedItem): SundayProgram {
+    val d = try { JSONObject(item.json) } catch (_: Exception) { JSONObject() }
+    val talk = d.obj("talk")
+    val study = d.obj("study")
+    val speaker = listOf(talk.str("speaker"), talk.str("congregation")).filter { it.isNotEmpty() }.joinToString(" · ")
 
     // No part numbers → no dropdown: everything is shown on the line itself.
     return SundayProgram(
-        headline = talk.title,
-        opening = listOf(
-            MwPart("చైర్మన్", assignee = pick(Brothers, date, 0)),
-        ),
+        opening = listOf(MwPart("చైర్మన్", assignee = d.str("chairman"))),
         sections = listOf(
             MwSection(
                 "బహిరంగ ప్రసంగం", SectionTeal, Icons.Outlined.Campaign,
-                listOf(
-                    MwPart(talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}"),
-                ),
+                listOf(MwPart(talk.str("title"), 30, speaker)),
                 workbook = true,
             ),
             MwSection(
                 "కావలికోట అధ్యయనం", SectionCrimson, Icons.AutoMirrored.Outlined.MenuBook,
                 listOf(
-                    // No conductor: just the reader and the two roving mics.
+                    // No conductor: just the reader and the roving mics.
                     MwPart(
                         "కావలికోట అధ్యయనం", 60,
-                        "చదివేవారు: ${pick(Brothers, date, 5)}\n" +
-                            "రోవింగ్: ${pick(Brothers, date, 6)} / ${pick(Brothers, date, 7)}",
+                        labeledLines(
+                            "చదివేవారు" to study.str("reader"),
+                            "రోవింగ్" to listOf(study.str("roving1"), study.str("roving2")).filter { it.isNotEmpty() }.joinToString(" / "),
+                        ),
                     ),
                 ),
                 workbook = true,
@@ -153,7 +147,9 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     LaunchedEffect(Unit) { MeetingTimer.attach(context) }   // lets the timer vibrate at zero
 
     val start = MeetingRepository.prefs.sundayMinutes
-    val program = remember(date) { sundayProgram(date) }
+    // Only what was downloaded from Firestore (published Sunday meetings). Null = nothing for this week.
+    val schedules = SundaySyncRepository.schedules
+    val program = remember(date, schedules) { SundaySyncRepository.findIn(schedules, date)?.let(::buildSunday) }
 
     // ── Chairman mode + timer (shared with the floating bubble) ──
     val timer by MeetingTimer.state.collectAsState()
@@ -281,29 +277,32 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
         containerColor = c.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                // Only the top is inset: the list runs BEHIND the curved timer bar, so the bar's
-                // rounded top corners are transparent (they show the list, not a flat background).
-                .padding(top = padding.calculateTopPadding())
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppTokens.ScreenMargin)
-                // The bar's height is added here so the last part can still scroll fully above it.
-                .padding(
-                    top = 4.dp,
-                    bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
-                    else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                ),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            // Date and time, then the chairman, then the two sections (no icon tiles, no songs).
-            Box(Modifier.revealOnEnter(index = 0, playOnceKey = "su5-head")) {
-                SundayHeader(date, formatTime(start % 1440), program.opening[0])
+        SyncedBox(SundaySyncRepository, hasData = program != null, topPadding = padding.calculateTopPadding()) {
+            if (program != null) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    // The list runs BEHIND the curved timer bar, so the bar's rounded top corners show the list.
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppTokens.ScreenMargin)
+                    // The bar's height is added here so the last part can still scroll fully above it.
+                    .padding(
+                        top = 4.dp,
+                        bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
+                        else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    ),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                // Date and time, then the chairman, then the two sections (no icon tiles, no songs).
+                Box(Modifier.revealOnEnter(index = 0, playOnceKey = "su5-head")) {
+                    SundayHeader(date, formatTime(start % 1440), program.opening[0])
+                }
+
+                program.sections.forEachIndexed { i, section ->
+                    Section(section, revealIndex = i + 2, timing = timing, actions = actions, keyPrefix = "su5", showIcon = false)
+                }
             }
 
-            program.sections.forEachIndexed { i, section ->
-                Section(section, revealIndex = i + 2, timing = timing, actions = actions, keyPrefix = "su5", showIcon = false)
             }
         }
     }
