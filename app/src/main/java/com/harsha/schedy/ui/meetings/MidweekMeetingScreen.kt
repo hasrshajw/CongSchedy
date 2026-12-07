@@ -98,6 +98,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.SpanStyle
@@ -378,6 +380,51 @@ private fun weekRange(date: LocalDate): String {
  *
  * [opening] order (see sampleWeek): chairman, song, prayer, opening remarks.
  */
+/** Workbook blue for scripture, song numbers and links; lighter on dark surfaces for contrast. */
+@Composable
+private fun workbookBlue(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF9DB8EE) else Color(0xFF3B5E9E)
+
+/** One person line: role icon, muted "label:" (optional) and the name in bold so it is the first thing you see. */
+@Composable
+internal fun LabeledName(label: String?, name: String, accent: Color, icon: ImageVector) {
+    val c = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 4.dp).size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            buildAnnotatedString {
+                if (label != null) {
+                    withStyle(SpanStyle(color = c.onSurfaceVariant, fontWeight = FontWeight.Normal)) { append("$label: ") }
+                }
+                withStyle(SpanStyle(color = c.onSurface, fontWeight = FontWeight.Bold)) { append(name) }
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            lineHeight = 26.sp,
+        )
+    }
+}
+
+/** An assignee string ("name" or "name\nరోవింగ్: name") as stacked [LabeledName] lines. */
+@Composable
+internal fun NameLines(assignee: String, accent: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        assignee.split("\n").filter { it.isNotBlank() }.forEach { line ->
+            val sep = line.indexOf(": ")
+            val label = if (sep > 0) line.substring(0, sep) else null
+            val value = if (sep > 0) line.substring(sep + 2) else line
+            LabeledName(
+                label, value, accent,
+                when (label) {
+                    "రోవింగ్" -> Icons.Outlined.Mic
+                    "చదివేవారు" -> Icons.AutoMirrored.Outlined.MenuBook
+                    else -> Icons.Outlined.Person
+                },
+            )
+        }
+    }
+}
+
 @Composable
 private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
     val c = MaterialTheme.colorScheme
@@ -405,7 +452,7 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
             Spacer(Modifier.width(6.dp))
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append(song.title) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = workbookBlue())) { append(song.title) }
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(", ${prayer.title}") }
                 },
                 style = MaterialTheme.typography.titleMedium,
@@ -418,13 +465,8 @@ private fun WorkbookClosing(closing: List<MwPart>, timing: Timing?) {
             }
         }
         if (prayer.assignee.isNotBlank()) {
-            Text(
-                "${prayer.title}: ${prayer.assignee}",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = c.onSurface,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Spacer(Modifier.height(10.dp))
+            LabeledName(prayer.title, prayer.assignee, c.onSurfaceVariant, Icons.Outlined.Person)
         }
     }
 }
@@ -443,14 +485,14 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
             weekRange(date),
             style = MaterialTheme.typography.headlineMediumEmphasized,
             fontWeight = FontWeight.Bold,
-            color = c.onSurfaceVariant,
+            color = c.onSurface,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             chapters,
             style = MaterialTheme.typography.titleMediumEmphasized,
             fontWeight = FontWeight.Bold,
-            color = c.primary,
+            color = workbookBlue(),
         )
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(thickness = 2.dp, color = c.outlineVariant)
@@ -460,7 +502,7 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
             Spacer(Modifier.width(12.dp))
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append(song.title) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = workbookBlue())) { append(song.title) }
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(", ${prayer.title}") }
                     append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
@@ -469,6 +511,7 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
                     if (remarks.minutes != null) append(" (${remarks.minutes} ని.)")
                 },
                 style = MaterialTheme.typography.titleMedium,
+                lineHeight = 28.sp,
                 color = c.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -478,14 +521,12 @@ private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPa
             }
         }
         // Chairman, then the prayer on its own line below.
-        Column(Modifier.padding(top = 4.dp)) {
-            listOf(chairman, prayer).filter { it.assignee.isNotBlank() }.forEach {
-                Text(
-                    "${it.title}: ${it.assignee}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.onSurface,
-                )
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            chairman.assignee.takeIf { it.isNotBlank() }?.let {
+                LabeledName(chairman.title, it, c.onSurfaceVariant, Icons.Outlined.Person)
+            }
+            prayer.assignee.takeIf { it.isNotBlank() }?.let {
+                LabeledName(prayer.title, it, c.onSurfaceVariant, Icons.Outlined.Person)
             }
         }
     }
@@ -651,7 +692,7 @@ fun MidweekMeetingScreen(
                     bottom = 40.dp + if (chairman) padding.calculateBottomPadding()
                     else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             // Week header, as printed at the top of each workbook week.
             Box(Modifier.revealOnEnter(index = 0, playOnceKey = "mw4-head")) {
@@ -816,7 +857,7 @@ internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, acti
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 section.parts.forEach { WorkbookPart(it, section.color, timing, actions) }
             }
@@ -846,7 +887,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
-            Text(part.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = c.primary)
+            Text(part.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = workbookBlue())
         }
         return
     }
@@ -861,8 +902,8 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(rowTint)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Duration sits at the end of the title line: "1. Title (10 ని.)".
@@ -875,6 +916,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 },
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 fontWeight = FontWeight.Bold,
+                lineHeight = 28.sp,
                 color = titleColor,
                 modifier = Modifier.weight(1f),
             )
@@ -883,7 +925,7 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 PartTimerButton(part.minutes, isTiming, accent) { timing.onTime(part) }
             }
         }
-        val linkColor = c.primary
+        val linkColor = workbookBlue()
         // Normal view: title + names only. Chairman mode: the full description and links too.
         AnimatedVisibility(
             visible = timing != null && part.body.isNotEmpty(),
@@ -907,17 +949,12 @@ private fun WorkbookPart(part: MwPart, accent: Color, timing: Timing?, actions: 
                 }
             },
             style = MaterialTheme.typography.bodyLarge,
+            lineHeight = 26.sp,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
         ) }
         if (part.assignee.isNotBlank()) {
-            Text(
-                part.assignee,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = titleColor,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-            )
+            Box(Modifier.padding(start = 4.dp, top = 2.dp)) { NameLines(part.assignee, titleColor) }
         }
     }
 }
@@ -1006,7 +1043,7 @@ private fun PartLine(part: MwPart, accent: Color?, timing: Timing?, actions: MwA
                     color = c.onSurface,
                 )
                 if (part.assignee.isNotBlank()) {
-                    Text(part.assignee, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = numberColor)
+                    NameLines(part.assignee, numberColor)
                 }
                 if (canNote && actions.hasNote(part)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
