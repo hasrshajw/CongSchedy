@@ -5,7 +5,6 @@ service cloud.firestore {
     // Admins = the same people listed in ADMIN_EMAILS for the admin panel. EDIT THIS LIST.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email_verified == true
         && request.auth.token.email in ['REPLACE_WITH_ADMIN_EMAIL@example.com'];
     }
 
