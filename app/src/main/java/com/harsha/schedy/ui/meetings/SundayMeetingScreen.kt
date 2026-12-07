@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -113,13 +115,13 @@ private fun sundayProgram(date: LocalDate): SundayProgram {
         ),
         sections = listOf(
             MwSection(
-                "బహిరంగ ప్రసంగం", SectionAmber,
+                "బహిరంగ ప్రసంగం", SectionAmber, Icons.Outlined.Campaign,
                 listOf(
                     MwPart(talk.title, 30, "${pick(Brothers, date, 4)} · ${pick(Congregations, date, 2)}"),
                 ),
             ),
             MwSection(
-                "కావలికోట అధ్యయనం", SectionCrimson,
+                "కావలికోట అధ్యయనం", SectionCrimson, Icons.AutoMirrored.Outlined.MenuBook,
                 listOf(
                     MwPart("పాట ${song(2)}", song = true),
                     // No conductor: just the reader and the two roving mics.

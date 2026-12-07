@@ -97,6 +97,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -178,7 +185,7 @@ internal data class MwPart(
     val icon: ImageVector? = null, // lead icon for un-numbered lines (chairman, prayer)
 )
 
-internal data class MwSection(val title: String, val color: Color, val parts: List<MwPart>)
+internal data class MwSection(val title: String, val color: Color, val icon: ImageVector, val parts: List<MwPart>)
 
 private data class MwWeek(
     val chapters: String,
@@ -245,7 +252,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
         ),
         sections = listOf(
             MwSection(
-                "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal,
+                "దేవుని వాక్యంలో ఉన్న సంపద", SectionTeal, Icons.Outlined.Diamond,
                 listOf(
                     MwPart(talks[w], 10, pick(Brothers, date, 2), emptyList(), number = 1),
                     MwPart(
@@ -261,7 +268,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
                 ),
             ),
             MwSection(
-                "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber,
+                "చక్కగా సువార్త ప్రకటిద్దాం", SectionAmber, Icons.Outlined.Eco,
                 listOf(
                     MwPart("సంభాషణ మొదలుపెట్టడం", 3, sisters(0, 1), listOf(MwDetail(DetailKind.Material, "ఇంటింటి పరిచర్య", weekMaterialLink(date)), study(1)), number = 4),
                     MwPart("మళ్లీ కలవడం", 4, sisters(2, 3), listOf(MwDetail(DetailKind.Material, "అనియత సాక్ష్యం", weekMaterialLink(date)), study(9)), number = 5),
@@ -269,7 +276,7 @@ private fun sampleWeek(date: LocalDate): MwWeek {
                 ),
             ),
             MwSection(
-                "మన క్రైస్తవ జీవితం", SectionCrimson,
+                "మన క్రైస్తవ జీవితం", SectionCrimson, Icons.Outlined.VolunteerActivism,
                 listOf(
                     MwPart("పాట ${song(2)}", song = true),
                     MwPart("స్థానిక అవసరాలు", 15, pick(Brothers, date, 5), number = 7),
@@ -289,14 +296,88 @@ private fun sampleWeek(date: LocalDate): MwWeek {
     )
 }
 
-/** "DECEMBER 8-14", or "DECEMBER 29 – JANUARY 4" when the week crosses a month. */
+private val TeluguMonths = listOf(
+    "జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్",
+    "జూలై", "ఆగస్టు", "సెప్టెంబరు", "అక్టోబరు", "నవంబరు", "డిసెంబరు",
+)
+
+/** "డిసెంబరు 7-13", or "డిసెంబరు 28 – జనవరి 3" when the week crosses a month. */
 private fun weekRange(date: LocalDate): String {
-    val locale = Locale.getDefault()
     val mon = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val sun = mon.plusDays(6)
-    fun month(d: LocalDate) = d.month.getDisplayName(TextStyle.FULL, locale).uppercase(locale)
+    fun month(d: LocalDate) = TeluguMonths[d.monthValue - 1]
     return if (mon.month == sun.month) "${month(mon)} ${mon.dayOfMonth}-${sun.dayOfMonth}"
     else "${month(mon)} ${mon.dayOfMonth} – ${month(sun)} ${sun.dayOfMonth}"
+}
+
+/**
+ * Top of the page, like the printed workbook: big date, blue scripture, a rule, then one line
+ * "♫ పాట 71, ప్రార్థన | ఆరంభ మాటలు (1 ని.)". Names sit under it in small type. In chairman mode the
+ * opening remarks get their "▶ 1m" timer button.
+ *
+ * [opening] order (see sampleWeek): chairman, song, prayer, opening remarks.
+ */
+@Composable
+private fun WorkbookHeader(date: LocalDate, chapters: String, opening: List<MwPart>, timing: Timing?) {
+    val c = MaterialTheme.colorScheme
+    val chairman = opening[0]
+    val song = opening[1]
+    val prayer = opening[2]
+    val remarks = opening[3]
+    val isTiming = timing != null && remarks.minutes != null && timing.activeLabel == timing.label(remarks)
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(
+            weekRange(date),
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = c.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            chapters,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = c.primary,
+        )
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 2.dp, color = c.outlineVariant)
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append(song.title) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(", ${prayer.title}") }
+                    append(" ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("|") }
+                    append(" ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(remarks.title) }
+                    if (remarks.minutes != null) append(" (${remarks.minutes} ని.)")
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = c.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (timing != null && remarks.minutes != null) {
+                Spacer(Modifier.width(8.dp))
+                PartTimerButton(remarks.minutes, isTiming, c.primary) { timing.onTime(remarks) }
+            }
+        }
+        val names = listOf(
+            chairman.assignee.takeIf { it.isNotBlank() }?.let { "${chairman.title}: $it" },
+            prayer.assignee.takeIf { it.isNotBlank() }?.let { "${prayer.title}: $it" },
+        ).filterNotNull().joinToString(" · ")
+        if (names.isNotEmpty()) {
+            Text(
+                names,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 36.dp, top = 4.dp),
+            )
+        }
+    }
 }
 
 /** Opened from the Midweek meeting row on the Meetings tab: the program for [date]. */
@@ -462,12 +543,10 @@ fun MidweekMeetingScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Week header, as printed at the top of each workbook week.
-            Column(Modifier.padding(horizontal = 4.dp).revealOnEnter(index = 0, playOnceKey = "mw4-head")) {
-                Text(weekRange(date), style = MaterialTheme.typography.labelLargeEmphasized, color = c.primary)
-                Text(week.chapters, style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
+            Box(Modifier.revealOnEnter(index = 0, playOnceKey = "mw4-head")) {
+                WorkbookHeader(date, week.chapters, week.opening, timing)
             }
 
-            Plain(week.opening, revealIndex = 1, timing = timing, actions = actions)
             week.sections.forEachIndexed { i, section -> Section(section, revealIndex = i + 2, timing = timing, actions = actions) }
             Plain(week.closing, revealIndex = 5, timing = timing, actions = actions)
         }
@@ -593,24 +672,31 @@ internal fun Plain(parts: List<MwPart>, revealIndex: Int, timing: Timing?, actio
     }
 }
 
-/** Workbook section: a separate solid colour heading bar, then its own card of parts below. */
+/** Workbook section: icon tile + coloured title, then its own card of parts below. */
 @Composable
 internal fun Section(section: MwSection, revealIndex: Int, timing: Timing?, actions: MwActions, keyPrefix: String = "mw4") {
     Column(
         Modifier.fillMaxWidth().revealOnEnter(index = revealIndex, playOnceKey = "$keyPrefix-$revealIndex"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(AppTokens.GroupOuter),
-            color = section.color,
-            contentColor = Color.White,
-            modifier = Modifier.fillMaxWidth(),
+        // Workbook heading: coloured icon tile + large title in the section colour.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(section.color),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(section.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(14.dp))
             Text(
                 section.title,
-                style = MaterialTheme.typography.titleMediumEmphasized,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                fontWeight = FontWeight.Bold,
+                color = section.color.forText(),
+                modifier = Modifier.weight(1f),
             )
         }
         Surface(
