@@ -563,7 +563,7 @@ private class Timing(
 
 /** Small on/off pill for the top bar (Bubble / Chairman). Shows a lock while pinned on. */
 @Composable
-private fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, locked: Boolean = false) {
+internal fun ModeChip(label: String, checked: Boolean, onClick: () -> Unit, locked: Boolean = false) {
     FilterChip(
         selected = checked,
         onClick = onClick,
@@ -821,7 +821,7 @@ private fun PartTimerButton(minutes: Int, active: Boolean, accent: Color, onClic
  *   ~~~~~~~~~~~~~~~~~~~~~~~~~            ← wavy progress for part countdowns
  */
 @Composable
-private fun TimerBar(state: MeetingTimer.State, onPlayPause: () -> Unit, onReset: () -> Unit) {
+internal fun TimerBar(state: MeetingTimer.State, onPlayPause: () -> Unit, onReset: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val accent by animateColorAsState(
