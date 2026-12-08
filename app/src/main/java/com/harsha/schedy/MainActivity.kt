@@ -390,7 +390,7 @@ val LocalSetBottomInsetHandled = staticCompositionLocalOf<(Boolean) -> Unit> { {
 
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting
+    Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting, Members
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -464,6 +464,7 @@ fun MainAppScaffold() {
     var showFieldServiceMeeting by rememberSaveable { mutableStateOf(false) }
     var showSundayMeeting by rememberSaveable { mutableStateOf(false) }
     var showWidgets by rememberSaveable { mutableStateOf(false) }
+    var showMembers by rememberSaveable { mutableStateOf(false) }
     // Settings is no longer a tab: it opens from the cloud button on the Home top bar (and from More).
     var showSettings by rememberSaveable { mutableStateOf(false) }
     // Conventions / Assemblies page opened from the Notes side menu (the NotesEvent name, null = closed).
@@ -504,6 +505,7 @@ fun MainAppScaffold() {
         showSundayMeeting -> SubScreen.SundayMeeting
         assemblyEvent != null -> SubScreen.AssemblyConvention
         showSettings -> SubScreen.Settings
+        showMembers -> SubScreen.Members
         else -> null
     }
 
@@ -550,6 +552,7 @@ fun MainAppScaffold() {
             SubScreen.FieldServiceMeeting -> showFieldServiceMeeting = false
             SubScreen.SundayMeeting -> showSundayMeeting = false
             SubScreen.Settings -> showSettings = false
+            SubScreen.Members -> showMembers = false
             SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
         }
@@ -790,7 +793,7 @@ fun MainAppScaffold() {
                                                         onSundayClick = { meetingDateDay = it.toEpochDay(); showSundayMeeting = true },
                                                     )
                                                 }
-                                                4 -> Box(screenInsets) { MoreScreen() }
+                                                4 -> Box(screenInsets) { MoreScreen(onMembersClick = { showMembers = true }) }
                                             }
             }
 
@@ -823,6 +826,7 @@ fun MainAppScaffold() {
                         showMidweekMeeting -> 20
                         showFieldServiceMeeting -> 21
                         showSundayMeeting -> 22
+                        showMembers -> 23
                         else -> 0
                     },
                     transitionSpec = {
@@ -934,6 +938,7 @@ fun MainAppScaffold() {
                                             20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showMidweekMeeting = false })
                                             21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
                                             22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
+                                            23 -> com.harsha.schedy.ui.more.MembersScreen(onBack = { showMembers = false })
                                             19 -> SettingsScreen(
                                                 onOpenBibles = { showBibles = true },
                                                 onOpenProfile = { showProfile = true },

@@ -51,3 +51,18 @@ and add a type config to the admin page.
 
 Admin pages: `midweek.html`, `sunday.html`, `field-service.html` in the separate admin repo (schedyin/notification-test), same login as the
 push-notification page. Rules: `firestore.rules` (put your admin email in `isAdmin()` before deploying).
+
+## Members (More tab)
+
+Not a schedule, but the same version + change-log idea, so app open still costs **1 read** when nothing changed
+(`data/MembersSync.kt`, `MembersSyncRepository`, prefs file `members_sync`).
+
+```
+members/{memberId}          name, role, group
+meta_data/members_updates   version, oldestVersion, changes[{v, action: updated|deleted, memberId}]
+```
+
+* Members are added / edited / deleted on `members.html` (admin repo). Each write is one transaction: member doc + log entry + version bump.
+* App open (and opening More > Members, and pull down) = the same sync as schedules: meta doc read, replay only newer entries, or one full download on first install.
+* The list is cached locally, so it shows instantly and offline. Nothing on the server = **"No data found"**.
+* `firestore.rules` has a `members` block: everyone can read (the app has no sign-in), only admins write. Keep fields non-sensitive.

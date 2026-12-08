@@ -10,8 +10,8 @@ service cloud.firestore {
 
     // Version + change log of each schedule type: everyone reads, only admins write.
     match /meta_data/{metaId} {
-      allow read: if metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates'];
-      allow write: if isAdmin() && metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates'];
+      allow read: if metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates', 'members_updates'];
+      allow write: if isAdmin() && metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates', 'members_updates'];
     }
 
     // Items carry their own `published` flag so no billed lookup of the parent is needed.
@@ -44,6 +44,13 @@ service cloud.firestore {
         allow read: if resource.data.published == true || isAdmin();
         allow write: if isAdmin();
       }
+    }
+
+    // Members: members/{memberId}. Everyone reads (the app has no sign-in), only admins write.
+    // Keep this collection to non-sensitive fields (name, role, group): anyone with the app can read it.
+    match /members/{memberId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
   }
 }

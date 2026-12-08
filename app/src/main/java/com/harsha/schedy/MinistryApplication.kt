@@ -10,6 +10,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.harsha.schedy.data.FieldServiceSyncRepository
+import com.harsha.schedy.data.MembersSyncRepository
 import com.harsha.schedy.data.MidweekSyncRepository
 import com.harsha.schedy.data.SundaySyncRepository
 import com.harsha.schedy.notifications.AppNotifications
@@ -57,6 +58,8 @@ class MinistryApplication : Application() {
 
         // Midweek, Sunday and Field Service schedules: show the saved copy at once, then 1 read per type to check
         // for changes (more only if something changed).
+        MembersSyncRepository.init(this)
+        MembersSyncRepository.syncInBackground()
         listOf(MidweekSyncRepository, SundaySyncRepository, FieldServiceSyncRepository).forEach {
             it.init(this)
             it.syncInBackground()
