@@ -362,8 +362,9 @@ fun HomeScreen(
             StudyTopBar(
                 title = "Home",
                 scrollBehavior = scrollBehavior,
-                containerColor = Color.White,
-                scrolledContainerColor = Color.White,   // stays white when content scrolls under it
+                // Theme surface: pure white in light mode (see MyApplicationTheme), the dark surface in dark mode.
+                containerColor = colors.surface,
+                scrolledContainerColor = colors.surface,   // keeps the same colour when content scrolls under it
                 // Backup cloud first, Google account avatar (opens Settings) to its right.
                 showBackupStatus = false,
                 actions = {
