@@ -9,6 +9,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
+import com.harsha.schedy.data.AccountRepository
 import com.harsha.schedy.data.FieldServiceSyncRepository
 import com.harsha.schedy.data.MembersSyncRepository
 import com.harsha.schedy.data.MidweekSyncRepository
@@ -60,6 +61,9 @@ class MinistryApplication : Application() {
         // for changes (more only if something changed).
         MembersSyncRepository.init(this)
         MembersSyncRepository.syncInBackground()
+        // Who is signed in and which member the admin linked them to (1 read when signed in; nothing otherwise).
+        AccountRepository.init(this)
+        AccountRepository.ensureSignedIn(this)
         listOf(MidweekSyncRepository, SundaySyncRepository, FieldServiceSyncRepository).forEach {
             it.init(this)
             it.syncInBackground()

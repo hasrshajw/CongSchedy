@@ -120,7 +120,7 @@ fun MembersScreen(onBack: () -> Unit) {
                             pos = pos,
                             leadingIcon = Icons.Outlined.Person,
                             title = m.name,
-                            subtitle = listOf(m.role, m.group).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null },
+                            subtitle = listOf(m.role, m.group, m.family).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null },
                             onClick = {},
                         )
                     }

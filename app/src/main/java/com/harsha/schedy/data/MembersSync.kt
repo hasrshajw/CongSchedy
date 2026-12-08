@@ -21,15 +21,25 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** One congregation member, as added on the admin website. */
-data class Member(val id: String, val name: String, val role: String, val group: String)
+/**
+ * One congregation member, as added on the admin website.
+ * [familyId] / [family] (the family's name) are empty when the member is not in a family; members with the same [familyId] are one family.
+ */
+data class Member(
+    val id: String,
+    val name: String,
+    val role: String,
+    val group: String,
+    val familyId: String = "",
+    val family: String = "",
+)
 
 /**
  * Members list, kept in sync with Firestore with the same version + change-log scheme as the schedules
  * ([ScheduleSync]), so opening the app costs 1 read when nothing changed.
  *
  *   meta_data/members_updates   { version, oldestVersion, changes:[{v, action: updated|deleted, memberId}] }
- *   members/{memberId}          { name, role, group }
+ *   members/{memberId}          { name, role, group, familyId?, family? }
  *
  * The saved version advances only after everything was downloaded, so an interrupted sync retries.
  */
@@ -115,7 +125,7 @@ object MembersSyncRepository {
     }
 
     private fun Map<String, JSONObject>.toMembers(): List<Member> =
-        values.map { Member(it.optString("id"), it.str("name"), it.str("role"), it.str("group")) }
+        values.map { Member(it.optString("id"), it.str("name"), it.str("role"), it.str("group"), it.str("familyId"), it.str("family")) }
             .filter { it.name.isNotEmpty() }
             .sortedBy { it.name.lowercase() }
 

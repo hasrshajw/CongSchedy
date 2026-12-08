@@ -46,11 +46,27 @@ service cloud.firestore {
       }
     }
 
-    // Members: members/{memberId}. Everyone reads (the app has no sign-in), only admins write.
-    // Keep this collection to non-sensitive fields (name, role, group): anyone with the app can read it.
+    // Members: members/{memberId}. Everyone reads, only admins write.
+    // Keep this collection to non-sensitive fields (name, role, group, family): anyone with the app can read it.
     match /members/{memberId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Signed-in app users: users/{uid} = { email, displayName, createdAt, memberId? }.
+    // The app (signed in with Google through Firebase) creates its own record and may keep email / displayName current.
+    // `memberId` (the link to a member) can only be written by an admin, so nobody can claim someone else's parts.
+    // Only the owner and admins can read a record, so emails are never visible to other app users.
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'createdAt']);
+      allow update: if (request.auth != null && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName'])
+          && request.resource.data.email == request.auth.token.email)
+        || isAdmin();
+      allow delete: if isAdmin();
     }
   }
 }

@@ -65,4 +65,43 @@ meta_data/members_updates   version, oldestVersion, changes[{v, action: updated|
 * Members are added / edited / deleted on `members.html` (admin repo). Each write is one transaction: member doc + log entry + version bump.
 * App open (and opening More > Members, and pull down) = the same sync as schedules: meta doc read, replay only newer entries, or one full download on first install.
 * The list is cached locally, so it shows instantly and offline. Nothing on the server = **"No data found"**.
-* `firestore.rules` has a `members` block: everyone can read (the app has no sign-in), only admins write. Keep fields non-sensitive.
+* `firestore.rules` has a `members` block: everyone can read, only admins write. Keep fields non-sensitive.
+
+### Families
+
+A family is the set of members with the same `familyId`. Its name is copied onto each member (`family`), so there is no extra collection or read:
+
+```
+members/{memberId}   name, role, group, familyId?, family?
+```
+
+Create / rename / delete a family on the admin site (Members > Families). That rewrites the affected member docs in one transaction
+and logs each one, so phones get the change through the normal members sync.
+
+## Signed-in users, linking, and what Meetings shows
+
+The Google sign-in the app already has (Drive backup) is also signed in to Firebase Auth (`data/AccountRepository.kt`; the sign-in asks for an id token
+using the `default_web_client_id` that google-services generates). The first time, the app creates:
+
+```
+users/{uid}   email, displayName, createdAt, memberId?
+```
+
+* The admin site (Members > Signed-up users, or Edit member > Linked email) sets `memberId` = the member that email belongs to. One email per member.
+* The app reads its own `users/{uid}` on app open and on pull-to-refresh (1 read), and keeps `memberId` in prefs `account_link`.
+* `firestore.rules`: a user can read / create their own record and update only `email` and `displayName`; `memberId` is admin-only. Other app users cannot read it.
+  **Deploy the updated rules before using the Signed-up users tab.**
+* Not linked = the Meetings tab asks the person to get linked. Sign-out clears the link on the phone.
+
+### Parts are linked to members
+
+On the Midweek and Sunday admin pages every "who" field is a dropdown of members (plus "Other" for a visiting speaker or a name not in Members).
+A part is saved as the name (what the app shows; older data only has this) plus `<field>Id` = the member id, e.g. `opening.chairman` / `opening.chairmanId`,
+`ministry[].conductor` / `conductorId`, `talk.speaker` / `speakerId`, `study.roving1` / `roving1Id`.
+
+The Meetings tab (`ui/meetings/MeetingsScreen.kt`) uses only synced data:
+
+* the weekly rows list the published meetings of the selected week (a week with nothing says "Nothing scheduled this week"),
+* Assignments = every part in the next weeks whose member id is the signed-in member (Yours) or one of their family (Family);
+  a part without an id is matched by exact name (case-insensitive) so schedules entered before this change still work,
+* pull down = syncs the three schedule types, members, and the account link.

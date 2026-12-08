@@ -743,6 +743,7 @@ object BackupRepository {
 
     fun disconnectDrive(ctx: Context) {
         DriveBackup.signOut(ctx.applicationContext)
+        AccountRepository.onSignedOut()
         update { it.copy(driveConnected = false, driveAccount = null, drivePhoto = null) }
     }
 

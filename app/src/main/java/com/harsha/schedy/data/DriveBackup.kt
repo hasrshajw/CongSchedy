@@ -49,11 +49,19 @@ object DriveBackup {
     fun signInClient(context: Context): GoogleSignInClient {
         // CLIENT_ID is registered in Google Cloud for this app (Drive API + OAuth).
         // Scope drive.appdata stores files only this app can see (hidden appDataFolder).
-        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestScopes(Scope(SCOPE_APPDATA))
-            .build()
-        return GoogleSignIn.getClient(context.applicationContext, gso)
+        // The id token lets the same sign-in also sign in to Firebase (see AccountRepository).
+        webClientId(context)?.let { builder.requestIdToken(it) }
+        return GoogleSignIn.getClient(context.applicationContext, builder.build())
+    }
+
+    /** The web OAuth client id the google-services plugin generates from google-services.json; null if the file has none. */
+    private fun webClientId(context: Context): String? {
+        val res = context.applicationContext.resources
+        val id = res.getIdentifier("default_web_client_id", "string", context.applicationContext.packageName)
+        return if (id == 0) null else res.getString(id).takeIf { it.isNotBlank() }
     }
 
     fun signInIntent(context: Context): Intent = signInClient(context).signInIntent

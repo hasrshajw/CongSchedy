@@ -83,6 +83,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.harsha.schedy.data.BackupKind
 import com.harsha.schedy.data.BackupPrefs
+import com.harsha.schedy.data.AccountRepository
 import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.data.BackupTask
 import com.harsha.schedy.data.DriveBackup
@@ -177,6 +178,7 @@ fun BackupScreen(onBack: () -> Unit) {
             val account = signIn.getResult(ApiException::class.java)
             if (account != null && DriveBackup.hasAppDataScope(account)) {
                 BackupRepository.onDriveConnected(account.email, account.photoUrl?.toString())
+                AccountRepository.onGoogleSignedIn(context, account)
             } else {
                 BackupRepository.onDriveConnectFailed(
                     "Drive permission was not granted. Try Connect again and allow access."

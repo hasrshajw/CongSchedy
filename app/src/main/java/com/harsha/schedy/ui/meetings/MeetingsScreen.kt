@@ -94,6 +94,24 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import android.widget.Toast
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.harsha.schedy.data.AccountRepository
+import com.harsha.schedy.data.FieldServiceSyncRepository
+import com.harsha.schedy.data.Member
+import com.harsha.schedy.data.MembersSyncRepository
+import com.harsha.schedy.data.MidweekSyncRepository
+import com.harsha.schedy.data.SundaySyncRepository
+import com.harsha.schedy.data.SyncedItem
+import com.harsha.schedy.data.int
+import com.harsha.schedy.data.obj
+import com.harsha.schedy.data.objs
+import com.harsha.schedy.data.str
+import com.harsha.schedy.telemetry.CrashReporter
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private val GroupPill = 20.dp
 private val GroupJoin = AppTokens.GroupInner
@@ -149,10 +167,10 @@ private fun WeekSwitcher(
 }
 
 /** The three kinds of meeting. Each gets its own accent so rows and cards read as one family. */
-private enum class MeetingKind(val label: String, val icon: ImageVector, val dayOffset: Long) {
-    Midweek("Midweek meeting", Icons.Outlined.Event, 3),          // Thursday
-    FieldService("Field Service meeting", Icons.AutoMirrored.Outlined.DirectionsWalk, 5), // Saturday
-    Sunday("Sunday meeting", Icons.Outlined.WbSunny, 6),          // Sunday
+private enum class MeetingKind(val label: String, val icon: ImageVector) {
+    Midweek("Midweek meeting", Icons.Outlined.Event),
+    FieldService("Field Service meeting", Icons.AutoMirrored.Outlined.DirectionsWalk),
+    Sunday("Sunday meeting", Icons.Outlined.WbSunny),
 }
 
 private data class MeetingColors(val container: Color, val content: Color)
@@ -174,21 +192,26 @@ private fun MeetingKindWell(kind: MeetingKind, icon: ImageVector = kind.icon) {
     ExpressiveIconWell(icon = icon, containerColor = colors.container, contentColor = colors.content)
 }
 
-/** Whether a meeting happens in a given week. Sample logic; replace with real schedule data. */
+/**
+ * Everything on this screen comes from what the admin published (downloaded by the Midweek / Sunday / Field Service
+ * sync) and from the signed-in person's link to a member. Nothing is made up.
+ */
 private sealed interface WeekSlot {
     data class On(val date: LocalDate) : WeekSlot
-    /** No meeting that week; [reason] explains why (special week, or nothing arranged yet). */
+    /** No meeting that week; [reason] says so. */
     data class Off(val reason: String) : WeekSlot
 }
 
-private fun slotFor(kind: MeetingKind, weekStart: LocalDate): WeekSlot {
-    val week = Math.floorDiv(weekStart.toEpochDay(), 7L).toInt()
-    return when {
-        kind != MeetingKind.FieldService && Math.floorMod(week, 9) == 4 -> WeekSlot.Off("Circuit assembly week")
-        kind == MeetingKind.Midweek && Math.floorMod(week, 13) == 7 -> WeekSlot.Off("Memorial week")
-        kind == MeetingKind.FieldService && Math.floorMod(week, 6) == 2 -> WeekSlot.Off("No arrangement yet")
-        else -> WeekSlot.On(weekStart.plusDays(kind.dayOffset))
-    }
+private data class WeekRow(val kind: MeetingKind, val slot: WeekSlot)
+
+private const val NOTHING_SCHEDULED = "Nothing scheduled this week"
+
+private fun parseIso(iso: String): LocalDate? = try { LocalDate.parse(iso) } catch (_: Exception) { null }
+
+/** The published meetings in the Monday-Sunday week of [weekStart], earliest first; one "Off" row when there are none. */
+private fun slotsFor(items: List<SyncedItem>, weekStart: LocalDate): List<WeekSlot> {
+    val days = items.mapNotNull { parseIso(it.date) }.filter { weekStartOf(it) == weekStart }.distinct().sorted()
+    return if (days.isEmpty()) listOf(WeekSlot.Off(NOTHING_SCHEDULED)) else days.map { WeekSlot.On(it) }
 }
 
 private data class Assignment(
@@ -196,56 +219,83 @@ private data class Assignment(
     val part: String,
     val kind: MeetingKind,
     val date: LocalDate,
-    val duration: String,
-    val person: String? = null, // family member; null = the user
+    val duration: String?,
+    val person: String?, // a family member's name; null = the user
+    val role: String?,   // e.g. "Assistant", "Roving mic"
 ) {
-    /** Who + which meeting; the date is shown by the group header. */
-    val subtitle: String get() = "${person ?: "You"} · ${kind.label}"
+    /** Who + role + which meeting; the date is shown by the group header. */
+    val subtitle: String get() = listOfNotNull(person ?: "You", role, kind.label).joinToString(" · ")
 }
 
-private data class PartTemplate(val icon: ImageVector, val part: String, val kind: MeetingKind, val duration: String)
-
-private val PartPool = listOf(
-    PartTemplate(Icons.AutoMirrored.Outlined.MenuBook, "Bible Reading", MeetingKind.Midweek, "4 min"),
-    PartTemplate(Icons.Outlined.ChatBubbleOutline, "Initial Call", MeetingKind.Midweek, "3 min"),
-    PartTemplate(Icons.Outlined.Refresh, "Return Visit", MeetingKind.Midweek, "4 min"),
-    PartTemplate(Icons.Outlined.School, "Bible Study Demonstration", MeetingKind.Midweek, "5 min"),
-    PartTemplate(Icons.Outlined.Mic, "Student Talk", MeetingKind.Midweek, "5 min"),
-    PartTemplate(Icons.AutoMirrored.Outlined.DirectionsWalk, "Field Service Conductor", MeetingKind.FieldService, "10 min"),
-    PartTemplate(Icons.Outlined.VolunteerActivism, "Field Service Prayer", MeetingKind.FieldService, "1 min"),
-    PartTemplate(Icons.Outlined.Gavel, "Chairman", MeetingKind.Sunday, "5 min"),
-    PartTemplate(Icons.Outlined.AutoStories, "Watchtower Reader", MeetingKind.Sunday, "30 min"),
-    PartTemplate(Icons.Outlined.VolunteerActivism, "Opening Prayer", MeetingKind.Sunday, "1 min"),
-    PartTemplate(Icons.Outlined.Mic, "Public Talk", MeetingKind.Sunday, "30 min"),
+/** One person-part of a downloaded meeting, before it is matched to the user or the family. */
+private data class PartSlot(
+    val icon: ImageVector,
+    val part: String,
+    val role: String?,
+    val name: String,
+    val memberId: String,
+    val minutes: Int?,
 )
 
-private val FamilyMembers = listOf("Anita (Wife)", "Ravi (Son)", "Meena (Daughter)")
-
-/**
- * Sample data only: a deterministic set of parts per week so every week looks different.
- * Replace with real data later. Every 5th week is empty to show the empty state.
- */
-private fun assignmentsFor(weekStart: LocalDate): List<Assignment> =
-    (partsFor(weekStart, family = false) + partsFor(weekStart, family = true)).sortedBy { it.date }
-
-private fun partsFor(weekStart: LocalDate, family: Boolean): List<Assignment> {
-    val seed = Math.floorDiv(weekStart.toEpochDay(), 7L).toInt() + if (family) 11 else 0
-    if (Math.floorMod(seed, 5) == 0) return emptyList()
-
-    val count = 1 + Math.floorMod(seed, 3) // 1..3 parts
-    return (0 until count).mapNotNull { i ->
-        val t = PartPool[Math.floorMod(seed * 3 + i * 4, PartPool.size)]
-        if (slotFor(t.kind, weekStart) is WeekSlot.Off) return@mapNotNull null
-        Assignment(
-            icon = t.icon,
-            part = t.part,
-            kind = t.kind,
-            date = weekStart.plusDays(t.kind.dayOffset),
-            duration = t.duration,
-            person = if (family) FamilyMembers[Math.floorMod(seed + i, FamilyMembers.size)] else null,
-        )
+/** Every part of [item] that has a person on it. [memberId] is blank when the admin typed a name instead of picking a member. */
+private fun partsOf(kind: MeetingKind, item: SyncedItem): List<PartSlot> {
+    val json = try { JSONObject(item.json) } catch (_: Exception) { return emptyList() }
+    val out = ArrayList<PartSlot>()
+    fun add(icon: ImageVector, part: String, role: String?, o: JSONObject, key: String, minutes: Int? = null) {
+        val name = o.str(key)
+        if (name.isNotEmpty()) out += PartSlot(icon, part, role, name, o.str(key + "Id"), minutes)
     }
+    when (kind) {
+        MeetingKind.Midweek -> {
+            val opening = json.obj("opening")
+            add(Icons.Outlined.Gavel, "Chairman", null, opening, "chairman")
+            add(Icons.Outlined.VolunteerActivism, "Opening Prayer", null, opening, "prayer")
+            val treasures = json.obj("treasures")
+            val talk = treasures.obj("talk")
+            add(Icons.Outlined.Mic, talk.str("title").ifEmpty { "Treasures Talk" }, null, talk, "conductor")
+            val gems = treasures.obj("gems")
+            add(Icons.Outlined.AutoStories, "Spiritual Gems", null, gems, "conductor")
+            add(Icons.Outlined.AutoStories, "Spiritual Gems", "Roving mic", gems, "roving")
+            add(Icons.AutoMirrored.Outlined.MenuBook, "Bible Reading", null, treasures.obj("reading"), "reader")
+            json.objs("ministry").forEach { p ->
+                val title = p.str("title").ifEmpty { "Ministry part" }
+                add(Icons.Outlined.ChatBubbleOutline, title, null, p, "conductor", p.int("minutes"))
+                add(Icons.Outlined.ChatBubbleOutline, title, "Assistant", p, "assistant", p.int("minutes"))
+            }
+            val living = json.obj("living")
+            living.objs("parts").forEach { p ->
+                val title = p.str("title").ifEmpty { "Living as Christians" }
+                add(Icons.Outlined.Mic, title, null, p, "conductor", p.int("minutes"))
+                add(Icons.Outlined.Mic, title, "Roving mic", p, "roving", p.int("minutes"))
+            }
+            val study = living.obj("bibleStudy")
+            add(Icons.Outlined.School, "Congregation Bible Study", "Conductor", study, "conductor")
+            add(Icons.Outlined.School, "Congregation Bible Study", "Reader", study, "reader")
+            add(Icons.Outlined.School, "Congregation Bible Study", "Roving mic", study, "roving")
+            add(Icons.Outlined.VolunteerActivism, "Closing Prayer", null, json.obj("closing"), "prayer")
+        }
+        MeetingKind.Sunday -> {
+            add(Icons.Outlined.Gavel, "Chairman", null, json, "chairman")
+            add(Icons.Outlined.Mic, "Public Talk", null, json.obj("talk"), "speaker", 30)
+            val study = json.obj("study")
+            add(Icons.Outlined.AutoStories, "Watchtower Reader", null, study, "reader")
+            add(Icons.Outlined.AutoStories, "Watchtower Study", "Roving mic", study, "roving1")
+            add(Icons.Outlined.AutoStories, "Watchtower Study", "Roving mic", study, "roving2")
+        }
+        MeetingKind.FieldService -> {
+            add(Icons.AutoMirrored.Outlined.DirectionsWalk, "Field Service Conductor", null, json, "conductor")
+            add(Icons.Outlined.VolunteerActivism, "Field Service Prayer", "Opening", json, "openingPrayer")
+            add(Icons.Outlined.VolunteerActivism, "Field Service Prayer", "Closing", json, "closingPrayer")
+        }
+    }
+    return out
 }
+
+private fun normName(s: String) = s.trim().lowercase()
+
+/** Is this part [m]'s? By member id when the admin picked a member; by name for parts that only have a typed name. */
+private fun PartSlot.isFor(m: Member): Boolean =
+    if (memberId.isNotEmpty()) memberId == m.id else normName(name) == normName(m.name)
 
 /** Same pill as People's filter row (copied so both screens look identical). */
 @Composable
@@ -322,13 +372,37 @@ private fun FilterPill(
 
 private const val WEEKS_PER_PAGE = 4
 
-/** Every assignment (yours + family) from [today] through the next [weeks] weeks, soonest first. */
-private fun upcomingAssignments(today: LocalDate, weeks: Int): List<Assignment> {
-    val thisWeek = weekStartOf(today)
-    return (0 until weeks)
-        .flatMap { assignmentsFor(thisWeek.plusWeeks(it.toLong())) }
-        .filter { !it.date.isBefore(today) }
-        .sortedBy { it.date }
+/**
+ * Every part of the signed-in member ([me]) and of their [family], from [today] through the next [weeks] weeks, soonest first.
+ * Empty until the admin has linked the person's email to a member.
+ */
+private fun upcomingAssignments(
+    today: LocalDate,
+    weeks: Int,
+    items: Map<MeetingKind, List<SyncedItem>>,
+    me: Member?,
+    family: List<Member>,
+): List<Assignment> {
+    if (me == null) return emptyList()
+    val end = weekStartOf(today).plusWeeks(weeks.toLong())
+    val out = ArrayList<Assignment>()
+    for ((kind, list) in items) for (item in list) {
+        val date = parseIso(item.date) ?: continue
+        if (date.isBefore(today) || !date.isBefore(end)) continue
+        for (p in partsOf(kind, item)) {
+            val person: String? = if (p.isFor(me)) null else (family.firstOrNull { p.isFor(it) }?.name ?: continue)
+            out += Assignment(
+                icon = p.icon,
+                part = p.part,
+                kind = kind,
+                date = date,
+                duration = p.minutes?.let { "$it min" },
+                person = person,
+                role = p.role,
+            )
+        }
+    }
+    return out.sortedBy { it.date }
 }
 
 /** Date heading with a Today / Tomorrow tag. */
@@ -391,7 +465,10 @@ fun MeetingsScreen(
     onFieldServiceClick: (LocalDate) -> Unit = {},
     onSundayClick: (LocalDate) -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val feedback = rememberAppFeedback()
+    var refreshing by remember { mutableStateOf(false) }
 
     // Selected week (Monday), stored as epoch day so it survives rotation.
     var weekStartDay by rememberSaveable { mutableLongStateOf(weekStartOf(LocalDate.now()).toEpochDay()) }
@@ -402,18 +479,63 @@ fun MeetingsScreen(
     var weeksShown by rememberSaveable { mutableIntStateOf(WEEKS_PER_PAGE) }
     var filter by rememberSaveable { mutableIntStateOf(0) } // 0 = All, 1 = Yours, 2 = Family
 
-    val kinds = MeetingKind.entries // Midweek, Field Service, Sunday
-    val actions = listOf(onMidweekClick, onFieldServiceClick, onSundayClick)
+    // The published schedules, the members list and who this phone's user is. All read from the synced copies.
+    val midweek = MidweekSyncRepository.schedules
+    val sunday = SundaySyncRepository.schedules
+    val fieldService = FieldServiceSyncRepository.schedules
+    val itemsByKind = remember(midweek, sunday, fieldService) {
+        mapOf(
+            MeetingKind.Midweek to midweek.flatMap { it.items },
+            MeetingKind.FieldService to fieldService.flatMap { it.items },
+            MeetingKind.Sunday to sunday.flatMap { it.items },
+        )
+    }
+    val members = MembersSyncRepository.members
+    val linkedId = AccountRepository.linkedMemberId
+    val me = members.firstOrNull { it.id == linkedId }
+    val family = remember(members, me) {
+        me?.takeIf { it.familyId.isNotEmpty() }
+            ?.let { m -> members.filter { it.familyId == m.familyId && it.id != m.id } }
+            .orEmpty()
+    }
+    val weekRows = remember(weekStart, itemsByKind) {
+        MeetingKind.entries.flatMap { kind -> slotsFor(itemsByKind[kind].orEmpty(), weekStart).map { WeekRow(kind, it) } }
+    }
+
+    // Pull down = the same sync as app open (1 read per type when nothing changed).
+    fun refresh() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            var failed = false
+            val steps = listOf<suspend () -> Unit>(
+                { MidweekSyncRepository.sync() },
+                { SundaySyncRepository.sync() },
+                { FieldServiceSyncRepository.sync() },
+                { MembersSyncRepository.sync() },
+                { AccountRepository.refresh() },
+            )
+            for (step in steps) {
+                try { step() } catch (e: Exception) { failed = true; CrashReporter.record("MeetingsRefresh", e, "Refresh failed") }
+            }
+            if (failed) Toast.makeText(context, "Couldn't refresh. Check your connection.", Toast.LENGTH_SHORT).show()
+            refreshing = false
+        }
+    }
 
     Scaffold(
         topBar = { StudyTopBar(title = "Meetings") },
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = ::refresh,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppTokens.ScreenMargin)
                 .padding(top = 8.dp, bottom = 32.dp),
@@ -460,9 +582,9 @@ fun MeetingsScreen(
                 Spacer(Modifier.height(12.dp))
                 // One row per meeting for the selected week. A week without a meeting stays in the
                 // list (so the layout never jumps) but is muted and says why.
-                ExpressiveGroupedList(items = kinds.indices.toList()) { index, pos ->
-                    val kind = kinds[index]
-                    when (val slot = slotFor(kind, weekStart)) {
+                ExpressiveGroupedList(items = weekRows) { row, pos ->
+                    val kind = row.kind
+                    when (val slot = row.slot) {
                         is WeekSlot.On -> ExpressiveListRow(
                             pos = pos,
                             leadingIcon = kind.icon,
@@ -470,7 +592,14 @@ fun MeetingsScreen(
                             subtitle = dateHeader(slot.date),
                             showChevron = true,
                             leading = { MeetingKindWell(kind) },
-                            onClick = { feedback.click(); actions[index](slot.date) },
+                            onClick = {
+                                feedback.click()
+                                when (kind) {
+                                    MeetingKind.Midweek -> onMidweekClick(slot.date)
+                                    MeetingKind.FieldService -> onFieldServiceClick(slot.date)
+                                    MeetingKind.Sunday -> onSundayClick(slot.date)
+                                }
+                            },
                         )
                         is WeekSlot.Off -> ExpressiveListRow(
                             pos = pos,
@@ -510,7 +639,7 @@ fun MeetingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
 
-                val upcoming = remember(weeksShown) { upcomingAssignments(today, weeksShown) }
+                val upcoming = remember(weeksShown, itemsByKind, me, family) { upcomingAssignments(today, weeksShown, itemsByKind, me, family) }
                 val yoursCount = upcoming.count { it.person == null }
 
                 // Filter pills copied from the People screen: round when idle, squarer when selected
@@ -548,11 +677,15 @@ fun MeetingsScreen(
                         .toSortedMap()
                 }
                 if (byDate.isEmpty()) {
+                    val signedInEmail = AccountRepository.email
                     AppEmptyState(
-                        title = "No upcoming assignments",
-                        supporting = when (filter) {
-                            1 -> "Nothing assigned to you"
-                            2 -> "Nothing assigned to your family"
+                        title = if (me == null) "Link your account" else "No upcoming assignments",
+                        supporting = when {
+                            me == null && signedInEmail == null ->
+                                "Sign in with Google from your profile, then ask your admin to link your email to your name."
+                            me == null -> "Ask your admin to link $signedInEmail to your name in the Members list."
+                            filter == 1 -> "Nothing assigned to you"
+                            filter == 2 -> if (family.isEmpty()) "You aren't in a family yet" else "Nothing assigned to your family"
                             else -> "Nothing assigned to you or your family"
                         },
                         icon = Icons.Outlined.EventAvailable,
@@ -575,16 +708,18 @@ fun MeetingsScreen(
                                         leading = { MeetingKindWell(a.kind, a.icon) },
                                         onClick = { feedback.click() },
                                         trailing = {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            ) {
-                                                Text(
-                                                    text = a.duration,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                )
+                                            a.duration?.let { duration ->
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                ) {
+                                                    Text(
+                                                        text = duration,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                    )
+                                                }
                                             }
                                         },
                                     )
@@ -598,6 +733,7 @@ fun MeetingsScreen(
                     }
                 }
             }
+        }
         }
     }
 

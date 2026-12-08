@@ -182,6 +182,7 @@ import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.revealOnEnter
 import com.harsha.schedy.notifications.AppNotifications
+import com.harsha.schedy.data.AccountRepository
 import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.data.BackupTask
 import com.harsha.schedy.data.DriveBackup
@@ -1529,6 +1530,7 @@ private fun LoginStep(
                 .getResult(ApiException::class.java)
             if (account != null && DriveBackup.hasAppDataScope(account)) {
                 BackupRepository.onDriveConnected(account.email, account.photoUrl?.toString())
+                AccountRepository.onGoogleSignedIn(context, account)
             } else {
                 BackupRepository.onDriveConnectFailed("Google permission was not granted. Try again and allow access.")
             }
