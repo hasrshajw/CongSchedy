@@ -18,6 +18,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +39,7 @@ import com.harsha.schedy.ui.components.ExpressiveGroupedList
 import com.harsha.schedy.ui.components.ExpressiveListRow
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.theme.AppTokens
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -48,6 +51,7 @@ fun MembersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
     val members = MembersSyncRepository.members
 
     LaunchedEffect(Unit) { MembersSyncRepository.syncInBackground() }
@@ -56,11 +60,15 @@ fun MembersScreen(onBack: () -> Unit) {
         if (refreshing) return
         scope.launch {
             refreshing = true
+            // Keep the indicator up for a minimum time so it never just flashes (same as Home / People).
+            val minimumShown = launch { delay(600) }
             try { MembersSyncRepository.sync() }
             catch (e: Exception) {
                 CrashReporter.record("MembersSync", e, "Refresh failed")
                 Toast.makeText(context, "Couldn't refresh. Check your connection.", Toast.LENGTH_SHORT).show()
-            } finally { refreshing = false }
+            }
+            minimumShown.join()
+            refreshing = false
         }
     }
 
@@ -78,7 +86,16 @@ fun MembersScreen(onBack: () -> Unit) {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = ::refresh,
+            state = pullRefreshState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
+            indicator = {
+                // M3 Expressive morphing LoadingIndicator, same as Home and People.
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
         ) {
             if (members.isEmpty()) {
                 Column(
