@@ -1,5 +1,10 @@
 package com.harsha.schedy.ui.components
 
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,6 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -27,10 +35,27 @@ private val RefreshPolygons = listOf(
     MaterialShapes.Cookie9Sided,
 )
 
+private val GoogleBlue = Color(0xFF4285F4)
+private val GoogleRed = Color(0xFFEA4335)
+private val GoogleYellow = Color(0xFFFBBC04)
+private val GoogleGreen = Color(0xFF34A853)
+private val GoogleColors = listOf(GoogleBlue, GoogleRed, GoogleYellow, GoogleGreen)
+
+/** Blue → red → yellow → green along [fraction] (0..1), used while the pull is morphing the shapes. */
+private fun colorAt(fraction: Float): Color {
+    val t = fraction.coerceIn(0f, 1f) * (GoogleColors.size - 1)
+    val i = t.toInt().coerceAtMost(GoogleColors.size - 2)
+    return lerp(GoogleColors[i], GoogleColors[i + 1], t - i)
+}
+
 /**
- * Pull-to-refresh indicator (Material 3 Expressive LoadingIndicator). It sits on a round surface that is white in light
- * mode and the dark surface in dark mode, draws in the theme's primary colour, and its shapes start from the pentagon:
- * while you pull it morphs with the pull distance, once refreshing it keeps morphing through [RefreshPolygons].
+ * Pull-to-refresh indicator (Material 3 Expressive LoadingIndicator) on a round surface that is white in light mode and
+ * the dark surface in dark mode. Shapes start from the pentagon and the colour moves through Google blue, red, yellow and
+ * green as the shapes change: with the pull distance while dragging, and over time while refreshing.
+ *
+ * Shadow note: the indicator is faded in with scale and shadow size, never `alpha`. A layer with alpha < 1 is drawn into
+ * an off-screen buffer the size of the layer, which crops its shadow. It also never slides in from above the top edge, where
+ * the parent would clip the shadow.
  * Used by Home, People, Members and Meetings.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -46,29 +71,53 @@ fun PullRefreshLoadingIndicator(
 
     Surface(
         modifier = modifier.graphicsLayer {
-            // Follows the finger: the bottom edge sits at 80dp when fully pulled; fades and scales in.
-            translationY = distance * 80.dp.toPx() - size.height
+            // Top edge goes from 0 to 32dp as you pull (follows the finger past the threshold); it scales up from its centre,
+            // so it never pokes above the top of the screen and the shadow is never clipped there.
+            translationY = distance * 32.dp.toPx()
             scaleX = fraction
             scaleY = fraction
-            alpha = fraction
         },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,   // white in light mode, dark in dark mode
-        shadowElevation = 6.dp,
+        shadowElevation = 6.dp * fraction,
     ) {
         if (isRefreshing) {
-            LoadingIndicator(
-                modifier = Modifier.padding(8.dp).size(40.dp),
-                color = MaterialTheme.colorScheme.primary,
-                polygons = RefreshPolygons,
-            )
+            RefreshingShapes()
         } else {
             LoadingIndicator(
-                progress = { distance.coerceIn(0f, 1f) },
-                modifier = Modifier.padding(8.dp).size(40.dp),
-                color = MaterialTheme.colorScheme.primary,
+                progress = { fraction },
+                modifier = Modifier.padding(6.dp).size(36.dp),
+                color = colorAt(fraction),
                 polygons = RefreshPolygons,
             )
         }
     }
+}
+
+/** The spinning, morphing shapes while refreshing; the colour steps through the Google colours about as fast as the shape changes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RefreshingShapes() {
+    val transition = rememberInfiniteTransition(label = "refreshColors")
+    val color by transition.animateColor(
+        initialValue = GoogleBlue,
+        targetValue = GoogleBlue,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 2600
+                GoogleBlue at 0
+                GoogleRed at 650
+                GoogleYellow at 1300
+                GoogleGreen at 1950
+                GoogleBlue at 2600
+            },
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "refreshColor",
+    )
+    LoadingIndicator(
+        modifier = Modifier.padding(6.dp).size(36.dp),
+        color = color,
+        polygons = RefreshPolygons,
+    )
 }
