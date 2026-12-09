@@ -430,9 +430,9 @@ class FloatingBubbleService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val JW_LIBRARY = "org.jw.jwlibrary.mobile"
 
-        private val PILL_FILL = Color.parseColor("#F0102A28")
-        private val PILL_STROKE = Color.parseColor("#0A3E3B")
-        private val RING_GREEN = Color.parseColor("#3BBF6C")
+        private val PILL_FILL = Color.parseColor("#F0002726")
+        private val PILL_STROKE = Color.parseColor("#163B36")
+        private val RING_GREEN = Color.parseColor("#34C375")
         private val OVERRUN_RED = Color.parseColor("#EF4444")
         private val OVERRUN_TEXT = Color.parseColor("#FF8A80")
         private val PILL_FILL_OVERRUN = Color.parseColor("#F0420F0F")

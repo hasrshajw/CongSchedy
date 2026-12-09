@@ -51,7 +51,7 @@
             android:layout_marginTop="6dp"
             android:text="1 Thess. 5:13"
             android:textSize="14sp"
-            android:textColor="#2FBF71"
+            android:textColor="#34C375"
             android:gravity="center"
             android:maxLines="1"
             android:ellipsize="end"

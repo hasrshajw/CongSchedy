@@ -88,12 +88,13 @@ import com.harsha.schedy.*
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
 import com.harsha.schedy.ui.theme.AppShapes
 import com.harsha.schedy.ui.theme.AppTokens
+import com.harsha.schedy.ui.theme.StudyDeepGreen
+import com.harsha.schedy.ui.theme.StudyGreenTint
+import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.ThemeShapes
 import com.harsha.schedy.ui.theme.Motion
-import com.harsha.schedy.ui.theme.StudyDeepGreen
 import com.harsha.schedy.ui.theme.StudyDeepGreenDarkMode
 import com.harsha.schedy.ui.theme.StudyEmerald
-import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.pressScaleClickable
 import com.harsha.schedy.ui.theme.rememberAppFeedback
@@ -758,8 +759,8 @@ private fun ActionButtons(
     val notesFg = if (dark) Color(0xFFFFDFA0) else Color(0xFF402D00)
     val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD8E2FF)
     val hoursFg = if (dark) Color(0xFFD8E2FF) else Color(0xFF002E69)
-    val personBg = if (dark) Color(0xFF0F5223) else Color(0xFFC6FFC7)
-    val personFg = if (dark) Color(0xFFC6FFC7) else Color(0xFF003914)
+    val personBg = if (dark) StudyGreenTrack else StudyGreenTint
+    val personFg = if (dark) StudyGreenTint else StudyDeepGreen
     // One connected group: big (24dp) outer corners, small (12dp) joins, 6dp gaps.
     Row(
         Modifier
