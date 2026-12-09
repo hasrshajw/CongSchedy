@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -120,51 +121,92 @@ private val GroupJoin = AppTokens.GroupInner
 private val GroupPressed = 12.dp
 
 /**
- * Material 3 Expressive connected button group: tonal ‹ and › around a filled (primary) calendar button.
- * Wide centre button gives the group a clear focal point; 2dp gaps match [AppTokens.GroupGap].
+ * Material 3 Expressive connected button group, full width: tonal ‹ and › pills around a tall, filled (primary) centre
+ * button that shows the week range and where it is relative to today ("This week", "Next week", "In 3 weeks").
+ * Tapping the centre opens the week picker. The outer ends are pills, the inner joins are tight (2dp gaps, like the
+ * grouped lists), and every button morphs its corners on press.
  */
 @Composable
 private fun WeekSwitcher(
+    label: String,
+    caption: String,
     onPrevious: () -> Unit,
     onPicker: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val narrow = IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Narrow)
-    val wide = IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)
     val pressed = RoundedCornerShape(GroupPressed)
+    val arrowWidth = 72.dp
 
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(68.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppTokens.GroupGap),
     ) {
         FilledTonalIconButton(
             onClick = onPrevious,
-            modifier = Modifier.size(narrow),
+            modifier = Modifier.width(arrowWidth).fillMaxHeight(),
             shapes = IconButtonDefaults.shapes(
-                shape = RoundedCornerShape(GroupPill, GroupJoin, GroupJoin, GroupPill),
+                shape = RoundedCornerShape(34.dp, GroupJoin, GroupJoin, 34.dp),
                 pressedShape = pressed,
             ),
         ) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous week") }
 
         FilledIconButton(
             onClick = onPicker,
-            modifier = Modifier.size(wide),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             shapes = IconButtonDefaults.shapes(
                 shape = RoundedCornerShape(GroupJoin),
                 pressedShape = pressed,
             ),
-        ) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Pick a week") }
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.CalendarMonth, contentDescription = "Pick a week")
+                Column(horizontalAlignment = Alignment.Start) {
+                    AnimatedContent(targetState = label, label = "weekLabel") { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            maxLines = 1,
+                        )
+                    }
+                    AnimatedContent(targetState = caption, label = "weekCaption") { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            modifier = Modifier.alpha(0.85f),
+                        )
+                    }
+                }
+            }
+        }
 
         FilledTonalIconButton(
             onClick = onNext,
-            modifier = Modifier.size(narrow),
+            modifier = Modifier.width(arrowWidth).fillMaxHeight(),
             shapes = IconButtonDefaults.shapes(
-                shape = RoundedCornerShape(GroupJoin, GroupPill, GroupPill, GroupJoin),
+                shape = RoundedCornerShape(GroupJoin, 34.dp, 34.dp, GroupJoin),
                 pressedShape = pressed,
             ),
         ) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next week") }
+    }
+}
+
+/** "This week", "Next week", "Last week", "In 3 weeks", "2 weeks ago" for the selected week. */
+private fun weekCaption(weekStartDay: Long, thisWeekDay: Long): String {
+    val weeks = Math.floorDiv(weekStartDay - thisWeekDay, 7L)
+    return when {
+        weeks == 0L -> "This week"
+        weeks == 1L -> "Next week"
+        weeks == -1L -> "Last week"
+        weeks > 1L -> "In $weeks weeks"
+        else -> "${-weeks} weeks ago"
     }
 }
 
@@ -553,36 +595,15 @@ fun MeetingsScreen(
                 .padding(top = 8.dp, bottom = 32.dp),
         ) {
             Column(Modifier.revealOnEnter(index = 0, playOnceKey = "meetings-list")) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    // Left: heading with the week range right below it.
-                    Column {
-                        ExpressiveSectionHeader("Meetings")
-                        AnimatedContent(
-                            targetState = weekLabel(weekStart),
-                            label = "weekLabel",
-                        ) { label ->
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-
-                    // Right: connected button group ‹ calendar ›. Outer ends are pills, inner joins are
-                    // tight (like the grouped lists); every button morphs its corners on press.
-                    WeekSwitcher(
-                        onPrevious = { feedback.click(); weekStartDay -= 7 },
-                        onPicker = { feedback.click(); showPicker = true },
-                        onNext = { feedback.click(); weekStartDay += 7 },
-                    )
-                }
+                ExpressiveSectionHeader("Meetings")
+                Spacer(Modifier.height(4.dp))
+                WeekSwitcher(
+                    label = weekLabel(weekStart),
+                    caption = weekCaption(weekStartDay, thisWeekDay),
+                    onPrevious = { feedback.click(); weekStartDay -= 7 },
+                    onPicker = { feedback.click(); showPicker = true },
+                    onNext = { feedback.click(); weekStartDay += 7 },
+                )
                 AnimatedVisibility(visible = weekStartDay != thisWeekDay) {
                     AssistChip(
                         onClick = { feedback.click(); weekStartDay = thisWeekDay },
