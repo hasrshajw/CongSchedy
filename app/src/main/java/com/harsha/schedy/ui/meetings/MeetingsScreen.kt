@@ -95,6 +95,9 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import android.widget.Toast
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -216,6 +219,79 @@ private fun MeetingKind.colors(): MeetingColors {
 private fun MeetingKindWell(kind: MeetingKind, icon: ImageVector = kind.icon) {
     val colors = kind.colors()
     ExpressiveIconWell(icon = icon, containerColor = colors.container, contentColor = colors.content)
+}
+
+/**
+ * One meeting of the selected week as its own card (same look as the People cards: low surface, big corners that
+ * squarer on press, spring press-scale). [off] = nothing scheduled: muted, with an "No meeting" tag and no chevron.
+ */
+@Composable
+private fun MeetingCard(
+    kind: MeetingKind,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    off: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) AppTokens.PressedCorner else AppTokens.GroupOuter,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "meetingCardCorner",
+    )
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (off) Modifier.alpha(0.7f) else Modifier)
+            .pressScale(interaction, pressedScale = 0.98f),
+        shape = RoundedCornerShape(corner),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        interactionSource = interaction,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppTokens.CardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (off) {
+                ExpressiveIconWell(
+                    icon = Icons.Outlined.EventBusy,
+                    containerColor = colors.surfaceContainerHighest,
+                    contentColor = colors.onSurfaceVariant,
+                )
+            } else {
+                MeetingKindWell(kind)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    kind.label,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (off) {
+                Text("No meeting", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -618,47 +694,30 @@ fun MeetingsScreen(
                 Spacer(Modifier.height(12.dp))
                 // One row per meeting for the selected week. A week without a meeting stays in the
                 // list (so the layout never jumps) but is muted and says why.
-                ExpressiveGroupedList(items = weekRows) { row, pos ->
-                    val kind = row.kind
-                    when (val slot = row.slot) {
-                        is WeekSlot.On -> ExpressiveListRow(
-                            pos = pos,
-                            leadingIcon = kind.icon,
-                            title = kind.label,
-                            subtitle = dateHeader(slot.date),
-                            showChevron = true,
-                            leading = { MeetingKindWell(kind) },
-                            onClick = {
-                                feedback.click()
-                                when (kind) {
-                                    MeetingKind.Midweek -> onMidweekClick(slot.date)
-                                    MeetingKind.FieldService -> onFieldServiceClick(slot.date)
-                                    MeetingKind.Sunday -> onSundayClick(slot.date)
-                                }
-                            },
-                        )
-                        is WeekSlot.Off -> ExpressiveListRow(
-                            pos = pos,
-                            leadingIcon = Icons.Outlined.EventBusy,
-                            title = kind.label,
-                            subtitle = slot.reason,
-                            leading = {
-                                ExpressiveIconWell(
-                                    icon = Icons.Outlined.EventBusy,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            trailing = {
-                                Text(
-                                    "No meeting",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            modifier = Modifier.alpha(0.7f),
-                            onClick = { feedback.click() },
-                        )
+                // Separate cards, like People: one per meeting, with a gap between them.
+                Column(verticalArrangement = Arrangement.spacedBy(AppTokens.ItemGap)) {
+                    weekRows.forEach { row ->
+                        val kind = row.kind
+                        when (val slot = row.slot) {
+                            is WeekSlot.On -> MeetingCard(
+                                kind = kind,
+                                subtitle = dateHeader(slot.date),
+                                onClick = {
+                                    feedback.click()
+                                    when (kind) {
+                                        MeetingKind.Midweek -> onMidweekClick(slot.date)
+                                        MeetingKind.FieldService -> onFieldServiceClick(slot.date)
+                                        MeetingKind.Sunday -> onSundayClick(slot.date)
+                                    }
+                                },
+                            )
+                            is WeekSlot.Off -> MeetingCard(
+                                kind = kind,
+                                subtitle = slot.reason,
+                                off = true,
+                                onClick = { feedback.click() },
+                            )
+                        }
                     }
                 }
             }
