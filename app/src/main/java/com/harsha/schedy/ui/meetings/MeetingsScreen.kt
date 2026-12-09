@@ -96,6 +96,8 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import android.widget.Toast
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.harsha.schedy.data.AccountRepository
@@ -469,6 +471,7 @@ fun MeetingsScreen(
     val scope = rememberCoroutineScope()
     val feedback = rememberAppFeedback()
     var refreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
 
     // Selected week (Monday), stored as epoch day so it survives rotation.
     var weekStartDay by rememberSaveable { mutableLongStateOf(weekStartOf(LocalDate.now()).toEpochDay()) }
@@ -531,7 +534,16 @@ fun MeetingsScreen(
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = ::refresh,
+            state = pullRefreshState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
+            indicator = {
+                // M3 Expressive morphing LoadingIndicator, same as Home, People and Members.
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
         ) {
         Column(
             modifier = Modifier
