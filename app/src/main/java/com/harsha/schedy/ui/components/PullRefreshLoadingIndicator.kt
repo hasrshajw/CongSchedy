@@ -53,9 +53,9 @@ private fun colorAt(fraction: Float): Color {
  * the dark surface in dark mode. Shapes start from the pentagon and the colour moves through Google blue, red, yellow and
  * green as the shapes change: with the pull distance while dragging, and over time while refreshing.
  *
- * Shadow note: the indicator is faded in with scale and shadow size, never `alpha`. A layer with alpha < 1 is drawn into
- * an off-screen buffer the size of the layer, which crops its shadow. It also never slides in from above the top edge, where
- * the parent would clip the shadow.
+ * Motion is the standard one: it emerges from behind the top app bar and follows the finger down. Shadow note: it is
+ * eased in with scale and shadow size, never `alpha`. A layer with alpha < 1 is drawn into an off-screen buffer the size of
+ * the layer, which crops its shadow. The only clipping left is the content's top edge (the bar), which is what you want.
  * Used by Home, People, Members and Meetings.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -71,11 +71,12 @@ fun PullRefreshLoadingIndicator(
 
     Surface(
         modifier = modifier.graphicsLayer {
-            // Top edge goes from 0 to 32dp as you pull (follows the finger past the threshold); it scales up from its centre,
-            // so it never pokes above the top of the screen and the shadow is never clipped there.
-            translationY = distance * 32.dp.toPx()
-            scaleX = fraction
-            scaleY = fraction
+            // Standard pull-to-refresh motion: it starts hidden just above the content (right under the top app bar),
+            // slides down with the finger, and rests with its bottom edge at the 80dp threshold while refreshing.
+            translationY = distance * 80.dp.toPx() - size.height
+            val scale = 0.6f + 0.4f * fraction
+            scaleX = scale
+            scaleY = scale
         },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,   // white in light mode, dark in dark mode
