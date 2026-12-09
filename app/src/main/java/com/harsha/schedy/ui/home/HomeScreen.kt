@@ -647,15 +647,16 @@ fun HomeScreen(
                                 ) {
                                     val emptyState = remember(people, todayKey) { homeSheetEmpty(people) }
                                     Column(Modifier.fillMaxWidth()) {
-                                        HomeSheetEmptyState(state = emptyState)
-                                        // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
+                                        // Not a dead end: the visit that matters next goes first (real card, same as
+                                        // Today/Upcoming), then the "All caught up" message under it.
                                         emptyState.spotlight?.let { person ->
-                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)
+                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = SheetFirstGap)
                                             DueCards(
                                                 people = listOf(person),
                                                 onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                             )
                                         }
+                                        HomeSheetEmptyState(state = emptyState)
                                     }
                                 }
 
