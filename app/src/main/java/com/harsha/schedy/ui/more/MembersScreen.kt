@@ -2,6 +2,7 @@
 
 package com.harsha.schedy.ui.more
 
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +90,7 @@ fun MembersScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             indicator = {
                 // M3 Expressive morphing LoadingIndicator, same as Home and People.
-                PullToRefreshDefaults.LoadingIndicator(
+                PullRefreshLoadingIndicator(
                     state = pullRefreshState,
                     isRefreshing = refreshing,
                     modifier = Modifier.align(Alignment.TopCenter),

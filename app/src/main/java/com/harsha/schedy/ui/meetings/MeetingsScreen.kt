@@ -2,6 +2,7 @@
 
 package com.harsha.schedy.ui.meetings
 
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoStories
@@ -96,7 +97,6 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import android.widget.Toast
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -562,7 +562,7 @@ fun MeetingsScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             indicator = {
                 // M3 Expressive morphing LoadingIndicator, same as Home, People and Members.
-                PullToRefreshDefaults.LoadingIndicator(
+                PullRefreshLoadingIndicator(
                     state = pullRefreshState,
                     isRefreshing = refreshing,
                     modifier = Modifier.align(Alignment.TopCenter),

@@ -2,6 +2,7 @@
 
 package com.harsha.schedy.ui.home
 
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import com.harsha.schedy.data.DailyLang
@@ -381,7 +381,7 @@ fun HomeScreen(
                     .weight(1f)
                     .fillMaxWidth(),
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    PullRefreshLoadingIndicator(
                         state = pullRefreshState,
                         isRefreshing = isRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter),

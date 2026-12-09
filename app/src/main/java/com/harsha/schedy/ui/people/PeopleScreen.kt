@@ -2,6 +2,7 @@
 
 package com.harsha.schedy.ui.people
 
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
 import com.harsha.schedy.notifications.NotificationNav
 import com.harsha.schedy.telemetry.CrashReporter
 import androidx.compose.animation.animateColorAsState
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -221,7 +221,7 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
                     .fillMaxSize()
                     .padding(padding),
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    PullRefreshLoadingIndicator(
                         state = pullRefreshState,
                         isRefreshing = isRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter),
