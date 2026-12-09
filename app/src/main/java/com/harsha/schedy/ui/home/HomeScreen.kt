@@ -754,17 +754,18 @@ private fun ActionButtons(
     // Fixed Google-style tonal colours (yellow / blue / green), independent of the app theme, so the
     // three buttons stay colourful and equally important however the theme changes.
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val notesBg = if (dark) Color(0xFF5B4A00) else Color(0xFFFFE9A8)
-    val notesFg = if (dark) Color(0xFFFFE9A8) else Color(0xFF3B2F00)
-    val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD3E3FD)
-    val hoursFg = if (dark) Color(0xFFD3E3FD) else Color(0xFF041E49)
-    val personBg = if (dark) Color(0xFF0F5223) else Color(0xFFC4EED0)
-    val personFg = if (dark) Color(0xFFC4EED0) else Color(0xFF072711)
+    val notesBg = if (dark) Color(0xFF5B4A00) else Color(0xFFFFDFA0)
+    val notesFg = if (dark) Color(0xFFFFDFA0) else Color(0xFF402D00)
+    val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD8E2FF)
+    val hoursFg = if (dark) Color(0xFFD8E2FF) else Color(0xFF002E69)
+    val personBg = if (dark) Color(0xFF0F5223) else Color(0xFFC6FFC7)
+    val personFg = if (dark) Color(0xFFC6FFC7) else Color(0xFF003914)
+    // One connected group: big (24dp) outer corners, small (12dp) joins, 6dp gaps.
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenMargin),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ActionChip(
             label = "Notes",
@@ -772,6 +773,7 @@ private fun ActionButtons(
             container = notesBg,
             content = notesFg,
             onClick = onAddNotesClick,
+            position = ChipPosition.Start,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
@@ -780,6 +782,7 @@ private fun ActionButtons(
             container = hoursBg,
             content = hoursFg,
             onClick = onAddHoursClick,
+            position = ChipPosition.Middle,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
@@ -788,12 +791,15 @@ private fun ActionButtons(
             container = personBg,
             content = personFg,
             onClick = onAddPersonClick,
+            position = ChipPosition.End,
             modifier = Modifier.weight(1f),
         )
     }
 }
 
-/** Expressive button: full pill at rest, squarer corners while pressed (spring morph). */
+private enum class ChipPosition { Start, Middle, End }
+
+/** Connected-group button: 24dp outer / 12dp inner corners at rest, squarer corners while pressed (spring morph). */
 @Composable
 private fun ActionChip(
     label: String,
@@ -801,21 +807,32 @@ private fun ActionChip(
     container: Color,
     content: Color,
     onClick: () -> Unit,
+    position: ChipPosition,
     modifier: Modifier = Modifier,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (pressed) AppTokens.PressedCorner else AppTokens.GroupOuter,
+    val outer by animateDpAsState(
+        targetValue = if (pressed) AppTokens.PressedCorner else 24.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "actionCorner",
+        label = "actionOuterCorner",
     )
+    val inner by animateDpAsState(
+        targetValue = if (pressed) AppTokens.PressedCorner else 12.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "actionInnerCorner",
+    )
+    val shape = when (position) {
+        ChipPosition.Start -> RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner)
+        ChipPosition.Middle -> RoundedCornerShape(inner)
+        ChipPosition.End -> RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer)
+    }
     Surface(
         onClick = onClick,
         modifier = modifier
-            .height(56.dp)
-            .pressScale(src, pressedScale = 0.96f),
-        shape = RoundedCornerShape(corner),
+            .height(52.dp)
+            .pressScale(src, pressedScale = 0.95f),
+        shape = shape,
         color = container,
         contentColor = content,
         interactionSource = src,
@@ -828,7 +845,7 @@ private fun ActionChip(
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelLargeEmphasized,
