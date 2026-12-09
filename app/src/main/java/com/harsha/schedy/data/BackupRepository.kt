@@ -631,20 +631,35 @@ object BackupRepository {
         refreshLocalBackup(app)
     }
 
-    /** Call once at launch: runs a snapshot when auto backup is on and one is due. */
+    /**
+     * Call once at launch. Always shows the top-bar Syncing animation while checking,
+     * then returns to Synced with no tick. Tick is only for a real successful backup
+     * (manual / progress UI). Pending changes still sync; a due frequency backup still runs.
+     */
     fun runAutoBackupIfDue(ctx: Context) {
         val p = prefs
         if (!p.autoBackup || task is BackupTask.Running) return
-        // A change made earlier that never reached Drive (offline, Wi-Fi only, app killed).
+        // Pending change from last session: real silent sync (spinner → Synced, no tick).
         if (store?.getBoolean(K_PENDING, false) == true) {
             scheduleSync()
             return
         }
-        // Quick multi-device check on open (no full backup unless due).
-        if (p.driveConnected) {
-            scope.launch {
-                try {
-                    val remote = withContext(Dispatchers.IO) { DriveBackup.getBackupMetadata(ctx.applicationContext) }
+        val due = p.lastBackupMillis == 0L ||
+            System.currentTimeMillis() - p.lastBackupMillis >= p.frequency.days * BACKUP_DAY_MS
+        if (due) {
+            // Full backup when the schedule says so (progress UI + tick on success).
+            backup(ctx)
+            return
+        }
+        // Nothing pending and not due: brief check animation on open, then quiet Synced.
+        scope.launch {
+            markSyncing()
+            val started = SystemClock.elapsedRealtime()
+            try {
+                if (p.driveConnected) {
+                    val remote = withContext(Dispatchers.IO) {
+                        DriveBackup.getBackupMetadata(ctx.applicationContext)
+                    }
                     val localStamp = prefs.lastBackupMillis
                     if (remote != null && localStamp > 0L &&
                         remote.modifiedTimeMillis > localStamp + 5_000L
@@ -655,14 +670,20 @@ object BackupRepository {
                         )
                         return@launch
                     }
-                } catch (_: Exception) {
-                    // Offline / auth — ignore; normal sync path will surface errors later.
                 }
+            } catch (_: Exception) {
+                // Offline / auth — ignore; normal sync path will surface errors later.
+            }
+            // Keep the spinner readable, then finish without Success/tick.
+            val rest = 700L - (SystemClock.elapsedRealtime() - started)
+            if (rest > 0) delay(rest)
+            if (syncStatus == BackupStatus.Syncing) {
+                successJob?.cancel()
+                failureReason = null
+                conflict = null
+                syncStatus = BackupStatus.Synced
             }
         }
-        val due = p.lastBackupMillis == 0L ||
-            System.currentTimeMillis() - p.lastBackupMillis >= p.frequency.days * BACKUP_DAY_MS
-        if (due) backup(ctx)
     }
 
     // ───────────── Real: export / import a file ─────────────
