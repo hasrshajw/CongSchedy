@@ -554,14 +554,29 @@ object BackupRepository {
     private suspend fun checkRemoteOnOpen(app: Context) {
         if (!prefs.driveConnected || restorePending || syncing || task is BackupTask.Running) return
         if (prefs.wifiOnly && !onUnmeteredNetwork(app)) return
+
+        // Same top-nav spinner as a real backup while we ask Drive for metadata.
+        markSyncing()
+        val started = SystemClock.elapsedRealtime()
         val pending = store?.getBoolean(K_PENDING, false) == true
         val meta = try {
             withContext(Dispatchers.IO) { DriveBackup.getBackupMetadata(app) }
         } catch (_: Exception) {
             null
-        } ?: return
-        if (lastUploadAt == 0L) return
-        if (meta.modifiedTimeMillis <= lastUploadAt + CONFLICT_SKEW_MS) return
+        }
+
+        // Keep the spinner visible long enough to read as the same animation as uploads.
+        val rest = 700L - (SystemClock.elapsedRealtime() - started)
+        if (rest > 0) delay(rest)
+
+        if (meta == null || lastUploadAt == 0L ||
+            meta.modifiedTimeMillis <= lastUploadAt + CONFLICT_SKEW_MS
+        ) {
+            // In sync (or nothing on Drive yet / first install) — same success pulse as a backup.
+            markSuccess()
+            return
+        }
+
         // Newer remote exists.
         if (pending) {
             // Local also has changes → real conflict.
