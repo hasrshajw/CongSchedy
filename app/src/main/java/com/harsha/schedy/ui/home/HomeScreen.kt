@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalIndication
@@ -2049,7 +2050,9 @@ private fun AccountAvatarButton(onClick: () -> Unit) {
             Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(if (photo != null) colors.surfaceContainerHighest else colors.primaryContainer),
+                .background(if (photo != null) colors.surfaceContainerHighest else colors.primaryContainer)
+                // Thin ring so a white / light photo still reads against the top bar.
+                .border(1.dp, colors.outlineVariant, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             when {
