@@ -107,7 +107,10 @@ sealed interface BackupTask {
 }
 
 /** What the top-bar backup button shows. Same on every screen. */
-enum class BackupStatus { Synced, Syncing, Success, Failed }
+enum class BackupStatus { Synced, Syncing, Success, Failed, Conflict }
+
+/** Multi-device conflict: Drive holds a different backup than this device last wrote. */
+data class BackupConflict(val message: String)
 
 /** One short, human reason for a failed backup (no stack traces, no raw HTTP bodies). */
 internal fun friendlyBackupError(e: Throwable): String {
@@ -132,6 +135,8 @@ internal fun friendlyBackupError(e: Throwable): String {
 }
 
 private class BackupTaskResult(val message: String, val needsRestart: Boolean = false)
+/** Thrown inside silentBackup when Drive is newer; syncNow maps it to BackupStatus.Conflict. */
+private class BackupConflictException(message: String) : Exception(message)
 private typealias BackupReport = (stepIndex: Int, progress: Float?) -> Unit
 
 private const val BACKUP_DAY_MS = 86_400_000L
@@ -216,16 +221,23 @@ object BackupRepository {
     /** Short reason shown when [syncStatus] is [BackupStatus.Failed]. */
     var failureReason by mutableStateOf<String?>(null)
         private set
+    /** Set when Drive has a different/newer backup; UI shows the conflict sheet. */
+    var conflict by mutableStateOf<BackupConflict?>(null)
+        private set
     private var successJob: Job? = null
+    /** When true, the next Drive upload skips the conflict check (user chose "keep local"). */
+    private var forceUploadOverDrive = false
 
     private fun markSyncing() {
         successJob?.cancel()
         failureReason = null
+        conflict = null
         syncStatus = BackupStatus.Syncing
     }
 
     private fun markSuccess() {
         failureReason = null
+        conflict = null
         syncStatus = BackupStatus.Success
         successJob?.cancel()
         successJob = scope.launch {
@@ -237,7 +249,15 @@ object BackupRepository {
     private fun markFailed(reason: String) {
         successJob?.cancel()
         failureReason = reason
+        conflict = null
         syncStatus = BackupStatus.Failed
+    }
+
+    private fun markConflict(message: String) {
+        successJob?.cancel()
+        failureReason = null
+        conflict = BackupConflict(message)
+        syncStatus = BackupStatus.Conflict
     }
 
     /** "Not now" on the failure sheet: with auto-backup off there is nothing left to retry, so hide the button. */
@@ -246,6 +266,31 @@ object BackupRepository {
             syncStatus = BackupStatus.Synced
             failureReason = null
         }
+    }
+
+    /** User chose "Keep this device's data": upload local over Drive. */
+    fun resolveConflictKeepLocal(ctx: Context) {
+        if (syncStatus != BackupStatus.Conflict) return
+        conflict = null
+        forceUploadOverDrive = true
+        syncStatus = BackupStatus.Synced
+        // Prefer auto path when enabled; otherwise run a full backup.
+        if (prefs.autoBackup) {
+            syncFailures = 0
+            syncJob?.cancel()
+            syncJob = scope.launch { syncNow() }
+        } else {
+            backup(ctx.applicationContext)
+        }
+    }
+
+    /** User chose "Restore Drive backup": pull Drive and require restart. */
+    fun resolveConflictRestore(ctx: Context) {
+        if (syncStatus != BackupStatus.Conflict) return
+        conflict = null
+        forceUploadOverDrive = false
+        syncStatus = BackupStatus.Synced
+        restoreFromDrive(ctx.applicationContext)
     }
 
     /** Tap on the top-bar button (Synced -> back up now, Failed -> try again). */
@@ -298,6 +343,7 @@ object BackupRepository {
         else if (!syncing && task !is BackupTask.Running) {
             syncStatus = BackupStatus.Synced
             failureReason = null
+            conflict = null
         }
     }
     fun setFrequency(f: BackupFrequency) = update { it.copy(frequency = f) }
@@ -426,6 +472,9 @@ object BackupRepository {
         } catch (e: CancellationException) {
             if (syncStatus == BackupStatus.Syncing) syncStatus = BackupStatus.Synced
             throw e
+        } catch (e: BackupConflictException) {
+            // Not a failure to retry — user must choose keep-local or restore.
+            markConflict(e.message ?: "Google Drive has a different backup.")
         } catch (e: Exception) {
             failed = true
             store?.edit()?.putBoolean(K_PENDING, true)?.apply() // keep it queued
@@ -452,6 +501,22 @@ object BackupRepository {
         store?.edit()?.putBoolean(K_PENDING, false)?.apply()
         try {
             if (prefs.driveConnected) {
+                // Multi-device: if Drive is newer than what this device last wrote, stop and let the user choose.
+                if (!forceUploadOverDrive) {
+                    val remote = DriveBackup.getBackupMetadata(app)
+                    val localStamp = prefs.lastBackupMillis
+                    if (remote != null && localStamp > 0L &&
+                        remote.modifiedTimeMillis > localStamp + 5_000L
+                    ) {
+                        // Re-queue so a later resolve can still sync.
+                        store?.edit()?.putBoolean(K_PENDING, true)?.apply()
+                        throw BackupConflictException(
+                            "Google Drive has a newer backup from another device. " +
+                                "Restore it, or keep this device’s data and overwrite Drive."
+                        )
+                    }
+                }
+                forceUploadOverDrive = false
                 val tmp = File(app.cacheDir, "auto-sync-${System.currentTimeMillis()}.zip")
                 try {
                     FileOutputStream(tmp).use { writeZip(app, it) { } }
@@ -574,6 +639,26 @@ object BackupRepository {
         if (store?.getBoolean(K_PENDING, false) == true) {
             scheduleSync()
             return
+        }
+        // Quick multi-device check on open (no full backup unless due).
+        if (p.driveConnected) {
+            scope.launch {
+                try {
+                    val remote = withContext(Dispatchers.IO) { DriveBackup.getBackupMetadata(ctx.applicationContext) }
+                    val localStamp = prefs.lastBackupMillis
+                    if (remote != null && localStamp > 0L &&
+                        remote.modifiedTimeMillis > localStamp + 5_000L
+                    ) {
+                        markConflict(
+                            "Google Drive has a newer backup from another device. " +
+                                "Restore it, or keep this device’s data and overwrite Drive."
+                        )
+                        return@launch
+                    }
+                } catch (_: Exception) {
+                    // Offline / auth — ignore; normal sync path will surface errors later.
+                }
+            }
         }
         val due = p.lastBackupMillis == 0L ||
             System.currentTimeMillis() - p.lastBackupMillis >= p.frequency.days * BACKUP_DAY_MS
