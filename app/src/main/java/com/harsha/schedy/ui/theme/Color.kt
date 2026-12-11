@@ -1,18 +1,10 @@
 package com.harsha.schedy.ui.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 
 // ============================================================================
-//  Brand palette
-//  - Green (Person / general): deep green #002726 + emerald #34C375
-//  - Notes accent: yellow #FFDFA0 / #5B4A00
-//  - Hours accent: blue #D8E2FF / #0842A0
-//  Domain chips on Home and matching screens use the three accent families so the
-//  app is multi-colour, not mono-green. Material primary remains green.
+//  Brand palette: deep green #002726 and emerald #34C375 (all other greens below are tuned around them). Originally from the Home screen ("Daily text" + "Monthly progress"):
+//  deep green card, emerald accent, soft grey pills.
 // ============================================================================
 val StudyEmerald = Color(0xFF34C375)            // progress ring, "Completed", active dots
 val StudyEmeraldDeep = Color(0xFF239556)        // emerald for icons / text on light surfaces (better contrast)
@@ -25,27 +17,6 @@ val StudyNeutralLight = Color(0xFFE2E5E3)       // Daily text side pills / Month
 val StudyOnNeutralLight = Color(0xFF3A4140)
 val StudyNeutralDark = Color(0xFF2B302F)        // Daily text side pills / Monthly panel (dark)
 val StudyOnNeutralDark = Color(0xFFC9CFCD)
-
-// ============================================================================
-//  Domain accents from the Home action chips (Notes / Hours / Person).
-//  These stay fixed (not driven by Material primary) so the three domains stay
-//  equally colourful in light and dark. Person reuses the green brand tokens.
-// ============================================================================
-// Notes — yellow
-val NotesAccentLight = Color(0xFFFFDFA0)
-val NotesAccentDark = Color(0xFF5B4A00)
-val NotesOnAccentLight = Color(0xFF402D00)
-val NotesOnAccentDark = Color(0xFFFFDFA0)
-// Hours — blue
-val HoursAccentLight = Color(0xFFD8E2FF)
-val HoursAccentDark = Color(0xFF0842A0)
-val HoursOnAccentLight = Color(0xFF002E69)
-val HoursOnAccentDark = Color(0xFFD8E2FF)
-// Person — green (aliases of brand tokens for clarity at call sites)
-val PersonAccentLight = StudyGreenTint          // #C3DFD1
-val PersonAccentDark = StudyGreenTrack          // #163B36
-val PersonOnAccentLight = StudyDeepGreen        // #002726
-val PersonOnAccentDark = StudyGreenTint         // #C3DFD1
 
 // ============================================================================
 //  Theme palette. Names are unchanged (Theme.kt keeps compiling); the values are now the
@@ -144,35 +115,3 @@ val StudyTertiaryFixed = StudyTertiaryContainer
 val StudyTertiaryFixedDim = StudyDarkTertiary
 val StudyOnTertiaryFixed = Color(0xFF001F23)
 val StudyOnTertiaryFixedVariant = StudyDarkTertiaryContainer
-
-
-/**
- * Domain accent colours (Notes yellow / Hours blue / Person green).
- * Prefer these over hard-coded hex so Home, Notes, Hours and People stay in sync.
- */
-object AppAccents {
-    private val isDark: Boolean
-        @Composable @ReadOnlyComposable get() =
-            MaterialTheme.colorScheme.surface.luminance() < 0.5f
-
-    val notesContainer: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) NotesAccentDark else NotesAccentLight
-    val notesContent: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) NotesOnAccentDark else NotesOnAccentLight
-
-    val hoursContainer: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) HoursAccentDark else HoursAccentLight
-    val hoursContent: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) HoursOnAccentDark else HoursOnAccentLight
-
-    val personContainer: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) PersonAccentDark else PersonAccentLight
-    val personContent: Color
-        @Composable @ReadOnlyComposable get() =
-            if (isDark) PersonOnAccentDark else PersonOnAccentLight
-}

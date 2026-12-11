@@ -87,7 +87,6 @@ import com.harsha.schedy.data.DEFAULT_CATEGORY
 import com.harsha.schedy.data.FolderRepository
 import com.harsha.schedy.data.NotesRepository
 import com.harsha.schedy.data.NoteItem
-import com.harsha.schedy.ui.theme.AppAccents
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.pressScale
@@ -502,8 +501,8 @@ fun NotesScreen(
                         },
                         interactionSource = fabSrc,
                         modifier = Modifier.pressScale(fabSrc),
-                        containerColor = notesAccentBg(),
-                        contentColor = notesAccentFg(),
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
                         expanded = fabExpanded,
                         icon = { Icon(Icons.Filled.Add, contentDescription = "New note") },
                         text = { Text("New note", style = typography.labelLargeEmphasized) },
@@ -1000,22 +999,15 @@ private fun FoldersMenuButton(collapsed: Boolean, onClick: () -> Unit) {
     }
 }
 
-// Notes section accent: same yellow as the Home Notes chip (AppAccents).
-@Composable
-private fun notesAccentBg(): Color = AppAccents.notesContainer
-
-@Composable
-private fun notesAccentFg(): Color = AppAccents.notesContent
-
 /** Folder quick-switch pill: round when idle, squarer when selected (spring morph). */
 @Composable
 private fun NotesPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val motion = MaterialTheme.motionScheme
-    val selectedContent = notesAccentFg()
+    val selectedContent = colors.onPrimary
     val container by animateColorAsState(
-        if (selected) notesAccentBg() else colors.surfaceContainerLow,
+        if (selected) colors.primary else colors.surfaceContainerLow,
         motion.defaultEffectsSpec(),
         label = "notesPillBg",
     )

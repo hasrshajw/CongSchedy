@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.harsha.schedy.ui.theme.AppAccents
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -335,7 +334,7 @@ internal fun SheetSection(
 /**
  * M3 connected button group (single-select), small size: equal-width buttons, 2dp gap.
  * Unselected buttons keep small inner corners; the selected one is fully round and filled with
- * Hours blue accent when selected. Corner radii animate with a spring.
+ * the theme's primary colour. Corner radii animate with a spring.
  */
 @Composable
 internal fun ConnectedDayGroup(
@@ -344,8 +343,6 @@ internal fun ConnectedDayGroup(
     onSelect: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val selectedBg = AppAccents.hoursContainer
-    val selectedFg = AppAccents.hoursContent
     val height = 40.dp
     val full = height / 2
     val inner = 8.dp
@@ -365,11 +362,11 @@ internal fun ConnectedDayGroup(
             val start by animateDpAsState(startTarget, corner, label = "cornerStart$index")
             val end by animateDpAsState(endTarget, corner, label = "cornerEnd$index")
             val container by animateColorAsState(
-                if (selected) selectedBg else colors.surfaceContainerHighest,
+                if (selected) colors.primary else colors.surfaceContainerHighest,
                 label = "dayContainer$index",
             )
             val content by animateColorAsState(
-                if (selected) selectedFg else colors.onSurface,
+                if (selected) colors.onPrimary else colors.onSurface,
                 label = "dayContent$index",
             )
             val shape = RoundedCornerShape(topStart = start, topEnd = end, bottomEnd = end, bottomStart = start)

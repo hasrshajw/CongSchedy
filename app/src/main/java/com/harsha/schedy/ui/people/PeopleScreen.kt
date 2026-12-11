@@ -55,7 +55,6 @@ import com.harsha.schedy.ui.components.SortMenuButton
 import com.harsha.schedy.ui.components.AppEmptyState
 import com.harsha.schedy.ui.components.ExpressiveIconWell
 import com.harsha.schedy.ui.components.StudyTopBar
-import com.harsha.schedy.ui.theme.AppAccents
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -206,8 +205,8 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
                     },
                     interactionSource = fabSrc,
                     modifier = Modifier.pressScale(fabSrc),
-                    containerColor = AppAccents.personContainer,
-                    contentColor = AppAccents.personContent,
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
                     expanded = fabExpanded,
                     icon = { Icon(Icons.Default.Add, contentDescription = "Add person") },
                     text = { Text("Add person", style = typography.labelLargeEmphasized) },
@@ -357,9 +356,9 @@ private fun FilterPill(
     val typography = MaterialTheme.typography
     val motion = MaterialTheme.motionScheme
 
-    val selectedContent = AppAccents.personContent
+    val selectedContent = colors.onPrimary
     val container by animateColorAsState(
-        if (selected) AppAccents.personContainer else colors.surfaceContainerLow,
+        if (selected) colors.primary else colors.surfaceContainerLow,
         motion.defaultEffectsSpec(),
         label = "pillBg",
     )
