@@ -89,6 +89,7 @@ import com.harsha.schedy.*
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
 import com.harsha.schedy.ui.theme.AppShapes
 import com.harsha.schedy.ui.theme.AppTokens
+import com.harsha.schedy.ui.theme.AppAccents
 import com.harsha.schedy.ui.theme.StudyDeepGreen
 import com.harsha.schedy.ui.theme.StudyGreenTint
 import com.harsha.schedy.ui.theme.StudyGreenTrack
@@ -754,15 +755,14 @@ private fun ActionButtons(
     onAddHoursClick: () -> Unit,
     onAddPersonClick: () -> Unit,
 ) {
-    // Fixed Google-style tonal colours (yellow / blue / green), independent of the app theme, so the
-    // three buttons stay colourful and equally important however the theme changes.
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val notesBg = if (dark) Color(0xFF5B4A00) else Color(0xFFFFDFA0)
-    val notesFg = if (dark) Color(0xFFFFDFA0) else Color(0xFF402D00)
-    val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD8E2FF)
-    val hoursFg = if (dark) Color(0xFFD8E2FF) else Color(0xFF002E69)
-    val personBg = if (dark) StudyGreenTrack else StudyGreenTint
-    val personFg = if (dark) StudyGreenTint else StudyDeepGreen
+    // Domain accents from AppAccents (Notes yellow / Hours blue / Person green).
+    // Fixed tonal colours so the three buttons stay equally colourful in light and dark.
+    val notesBg = AppAccents.notesContainer
+    val notesFg = AppAccents.notesContent
+    val hoursBg = AppAccents.hoursContainer
+    val hoursFg = AppAccents.hoursContent
+    val personBg = AppAccents.personContainer
+    val personFg = AppAccents.personContent
     // One connected group: big (24dp) outer corners, small (12dp) joins, 6dp gaps.
     Row(
         Modifier

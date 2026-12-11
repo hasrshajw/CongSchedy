@@ -87,6 +87,7 @@ import com.harsha.schedy.data.DEFAULT_CATEGORY
 import com.harsha.schedy.data.FolderRepository
 import com.harsha.schedy.data.NotesRepository
 import com.harsha.schedy.data.NoteItem
+import com.harsha.schedy.ui.theme.AppAccents
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.pressScale
@@ -999,15 +1000,12 @@ private fun FoldersMenuButton(collapsed: Boolean, onClick: () -> Unit) {
     }
 }
 
-// Notes section accent: the same fixed yellow as the Notes button on the Home screen.
-// Used for the "New note" button and the selected folder pill; the page background is unchanged.
+// Notes section accent: same yellow as the Home Notes chip (AppAccents).
 @Composable
-private fun notesAccentBg(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF5B4A00) else Color(0xFFFFDFA0)
+private fun notesAccentBg(): Color = AppAccents.notesContainer
 
 @Composable
-private fun notesAccentFg(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFFDFA0) else Color(0xFF402D00)
+private fun notesAccentFg(): Color = AppAccents.notesContent
 
 /** Folder quick-switch pill: round when idle, squarer when selected (spring morph). */
 @Composable
