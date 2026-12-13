@@ -15,6 +15,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -23,7 +24,9 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -33,9 +36,12 @@ import android.text.style.RelativeSizeSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -51,6 +57,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ViewCompat
 import com.harsha.schedy.MainActivity
 import com.harsha.schedy.PageActivity
 import com.harsha.schedy.R
@@ -59,6 +66,7 @@ import com.harsha.schedy.ui.theme.DarkColorScheme
 import com.harsha.schedy.ui.theme.LightColorScheme
 import com.harsha.schedy.ui.theme.ThemeModeRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -77,7 +85,11 @@ import kotlin.math.sin
  *                      (e.g. while reading in JW Library) AND inside Schedy on every screen except
  *                      the meeting page, which has its own timer bar. It replaces the in-app timer pill.
  *  • Tap             → switch between Schedy and JW Library.
- *  • Drag            → move; snaps to the nearest screen edge, the time always faces inward.
+ *  • Long-press      → pause / resume the timer (haptic confirmation; also a TalkBack action, as is reset).
+ *  • Drag            → move (kept on screen); glides to the nearest screen edge, the time always faces inward.
+ *  • Idle            → fades to a quiet 60 % after a few seconds, wakes on touch. Stays fully visible when the
+ *                      part is ending (last 2 min) or in overtime, where the outline pulses softly.
+ *  • Reduced motion  → with system animations off, no pulse, glide or fade is animated.
  *
  * Reads [MeetingTimer.state] directly (same process), so no broadcasts are needed.
  * Needs the "Display over other apps" permission (checked by the caller before starting).
@@ -92,6 +104,16 @@ class FloatingBubbleService : Service() {
     private lateinit var ring: WavyRingView
     private lateinit var pillBackground: GradientDrawable
     private lateinit var wlParams: WindowManager.LayoutParams
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var snapAnim: ValueAnimator? = null
+    private var alphaAnim: ObjectAnimator? = null
+    private var pulseAnim: ValueAnimator? = null
+    private var pulseColor = Color.TRANSPARENT
+    private var dimJob: Job? = null
+
+    /** Ending / overtime: the bubble must stay fully visible, so it never dims. */
+    private var urgent = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -155,6 +177,8 @@ class FloatingBubbleService : Service() {
         val tertiary: Int,
         val error: Int,
         val outline: Int,
+        /** "Ending soon" amber, readable on the container in both themes. */
+        val warning: Int,
     )
 
     private fun palette(): Palette {
@@ -170,6 +194,7 @@ class FloatingBubbleService : Service() {
             tertiary = c.tertiary.toArgb(),
             error = c.error.toArgb(),
             outline = c.outline.toArgb(),
+            warning = Color.parseColor(if (ThemeModeRepository.mode.isDark(systemDark)) "#FDD663" else "#9A5B00"),
         )
     }
 
@@ -183,8 +208,11 @@ class FloatingBubbleService : Service() {
         val p = palette()
         // Same state colours as the meeting page's timer bar and the in-app pill:
         // OVERTIME error · FREE tertiary · TIMING / PAUSED primary · READY outline.
+        // Last two minutes of a part longer than three minutes: a calm heads-up before it runs out.
+        val ending = s.isCountdown && s.running && !s.isOverrun && s.totalSeconds > 180 && s.displaySeconds <= 120
         val accent = when {
             s.isOverrun -> p.error
+            ending -> p.warning
             s.isFree -> p.tertiary
             s.active -> p.primary
             else -> p.outline
@@ -193,6 +221,7 @@ class FloatingBubbleService : Service() {
         if (show) {
             val status = when {
                 s.isOverrun -> "OVERTIME"
+                ending -> "ENDING"
                 s.isFree -> if (s.running) "FREE" else "PAUSED"
                 s.active -> if (s.running) "TIMING" else "PAUSED"
                 else -> "READY"
@@ -215,10 +244,20 @@ class FloatingBubbleService : Service() {
             if (status != lastStatus) {
                 lastStatus = status
                 // Only when the state changes, so a screen reader is not interrupted every second.
-                floatingView.contentDescription = "Meeting timer, ${status.lowercase()}. Tap to switch between Schedy and JW Library."
+                floatingView.contentDescription = "Meeting timer, ${status.lowercase()}. Tap to switch between Schedy and JW Library. Long-press to pause or resume."
+                if (status == "ENDING") floatingView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
-            // A thin outline in the state colour, like the in-app pill.
-            pillBackground.setStroke(dp(1), (accent and 0x00FFFFFF) or 0x59000000)
+            // Stays fully visible while it needs attention.
+            val nowUrgent = ending || s.isOverrun
+            if (nowUrgent != urgent) { urgent = nowUrgent; wake() }
+            // A thin outline in the state colour, like the in-app pill; overtime breathes gently instead.
+            if (s.isOverrun) {
+                if (animationsEnabled()) setPulse(true, accent)
+                else pillBackground.setStroke(dp(2), (accent and 0x00FFFFFF) or (0xCC shl 24))
+            } else {
+                setPulse(false, accent)
+                pillBackground.setStroke(dp(1), (accent and 0x00FFFFFF) or 0x59000000)
+            }
             // Expressive wavy ring around the logo: fills with the part's progress (full for the free timer).
             ring.update(
                 progress = if (s.isFree || s.isOverrun) 1f else s.progress,
@@ -231,13 +270,17 @@ class FloatingBubbleService : Service() {
                 setExpanded(true)
                 applyLayoutOrder()
                 // Gentle pop-in
-                floatingView.scaleX = 0.85f; floatingView.scaleY = 0.85f
-                floatingView.animate().scaleX(1f).scaleY(1f).setDuration(320)
-                    .setInterpolator(OvershootInterpolator(1.6f)).start()
+                if (animationsEnabled()) {
+                    floatingView.scaleX = 0.85f; floatingView.scaleY = 0.85f
+                    floatingView.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                        .setInterpolator(OvershootInterpolator(1.6f)).start()
+                }
             }
         } else if (timerText.visibility != View.GONE) {
             timerText.visibility = View.GONE
             setExpanded(false)
+            setPulse(false, Color.TRANSPARENT)
+            if (urgent) { urgent = false; wake() }
             floatingView.setPadding(0, 0, 0, 0)
             pillBackground.setStroke(0, Color.TRANSPARENT)
             floatingView.contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library."
@@ -342,6 +385,13 @@ class FloatingBubbleService : Service() {
             addView(iconContainer)
         }
         setCircularIcon(iconSize)
+        ViewCompat.addAccessibilityAction(floatingView, "Pause or resume timer") { _, _ ->
+            MeetingTimer.playPause(); true
+        }
+        ViewCompat.addAccessibilityAction(floatingView, "Reset timer") { _, _ ->
+            MeetingTimer.reset(); true
+        }
+        wake()
 
         // The pill's width changes when it expands/collapses, but its x position doesn't, so a
         // collapsed circle would be left floating where the pill's inner edge was. Re-snap to the
@@ -387,32 +437,59 @@ class FloatingBubbleService : Service() {
             private var initialTouchX = 0f
             private var initialTouchY = 0f
             private var isClick = false
+            private var longPressed = false
+
+            /** Long-press on a running or paused timer: pause / resume, with a firm haptic. */
+            private val longPress = Runnable {
+                if (isClick && timerText.visibility == View.VISIBLE && MeetingTimer.state.value.active) {
+                    longPressed = true
+                    floatingView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    MeetingTimer.playPause()
+                }
+            }
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        snapAnim?.cancel()
                         initialX = wlParams.x
                         initialY = wlParams.y
                         initialTouchX = event.rawX
                         initialTouchY = event.rawY
                         isClick = true
+                        longPressed = false
+                        wake()
+                        handler.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                         floatingView.animate().scaleX(0.92f).scaleY(0.92f).setDuration(120).start()
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (event.rawX - initialTouchX).toInt()
                         val dy = (event.rawY - initialTouchY).toInt()
-                        if (abs(dx) > 10 || abs(dy) > 10) isClick = false
-                        wlParams.x = initialX + dx
-                        wlParams.y = initialY + dy
-                        windowManager.updateViewLayout(floatingView, wlParams)
+                        if (abs(dx) > 10 || abs(dy) > 10) {
+                            isClick = false
+                            handler.removeCallbacks(longPress)
+                        }
+                        if (!isClick) {
+                            wlParams.x = initialX + dx
+                            // Keep the bubble reachable: it can't be dragged off the top or bottom.
+                            wlParams.y = (initialY + dy).coerceIn(0, (screenHeight - floatingView.height).coerceAtLeast(0))
+                            windowManager.updateViewLayout(floatingView, wlParams)
+                        }
                     }
-                    MotionEvent.ACTION_CANCEL ->
+                    MotionEvent.ACTION_CANCEL -> {
+                        handler.removeCallbacks(longPress)
                         floatingView.animate().scaleX(1f).scaleY(1f).setDuration(220)
                             .setInterpolator(OvershootInterpolator(2f)).start()
+                        wake()
+                    }
                     MotionEvent.ACTION_UP -> {
+                        handler.removeCallbacks(longPress)
                         floatingView.animate().scaleX(1f).scaleY(1f).setDuration(220)
                             .setInterpolator(OvershootInterpolator(2f)).start()
-                        if (isClick) {
+                        if (longPressed) {
+                            // Already handled by the long-press.
+                        } else if (isClick) {
+                            floatingView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             toggleApps()
                         } else {
                             val newRightSide = wlParams.x + floatingView.width / 2 >= screenWidth / 2
@@ -420,9 +497,9 @@ class FloatingBubbleService : Service() {
                                 isOnRightSide = newRightSide
                                 if (timerText.visibility == View.VISIBLE) applyLayoutOrder()
                             }
-                            wlParams.x = if (isOnRightSide) screenWidth - floatingView.width else 0
-                            windowManager.updateViewLayout(floatingView, wlParams)
+                            animateX(if (isOnRightSide) screenWidth - floatingView.width else 0)
                         }
+                        wake()
                     }
                 }
                 return true
@@ -432,6 +509,7 @@ class FloatingBubbleService : Service() {
 
     private fun snapToEdge() {
         if (!::wlParams.isInitialized || !floatingView.isAttachedToWindow) return
+        snapAnim?.cancel()
         val x = if (isOnRightSide) screenWidth - floatingView.width else 0
         if (wlParams.x != x) {
             wlParams.x = x
@@ -457,6 +535,69 @@ class FloatingBubbleService : Service() {
             bubbleIcon.setImageBitmap(round)
         } catch (e: Exception) {
             bubbleIcon.setImageDrawable(drawable)
+        }
+    }
+
+    // ───────────────────────────── Motion ─────────────────────────────
+
+    /** Respect the system "remove animations" setting. */
+    private fun animationsEnabled(): Boolean =
+        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
+    /** Glides to the screen edge instead of jumping. */
+    private fun animateX(target: Int) {
+        snapAnim?.cancel()
+        if (!animationsEnabled() || wlParams.x == target) {
+            wlParams.x = target
+            try { windowManager.updateViewLayout(floatingView, wlParams) } catch (_: Exception) { }
+            return
+        }
+        snapAnim = ValueAnimator.ofInt(wlParams.x, target).apply {
+            duration = 260
+            interpolator = DecelerateInterpolator(2.2f)
+            addUpdateListener {
+                wlParams.x = it.animatedValue as Int
+                try { windowManager.updateViewLayout(floatingView, wlParams) } catch (_: Exception) { }
+            }
+            start()
+        }
+    }
+
+    private fun fadeTo(alpha: Float, ms: Long) {
+        alphaAnim?.cancel()
+        if (!animationsEnabled()) { floatingView.alpha = alpha; return }
+        alphaAnim = ObjectAnimator.ofFloat(floatingView, View.ALPHA, alpha).setDuration(ms).also { it.start() }
+    }
+
+    /** Full opacity now; quiet again after a few idle seconds, unless the timer needs attention. */
+    private fun wake() {
+        dimJob?.cancel()
+        if (!::floatingView.isInitialized) return
+        fadeTo(1f, 150)
+        if (urgent) return
+        dimJob = scope.launch {
+            delay(IDLE_DIM_MS)
+            fadeTo(IDLE_ALPHA, 400)
+        }
+    }
+
+    /** Overtime: the outline breathes between soft and strong instead of blinking. */
+    private fun setPulse(on: Boolean, color: Int) {
+        if (!on) {
+            pulseAnim?.cancel()
+            pulseAnim = null
+            return
+        }
+        pulseColor = color
+        if (pulseAnim?.isRunning == true) return
+        pulseAnim = ValueAnimator.ofInt(0x40, 0xF0).apply {
+            duration = 900
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener {
+                pillBackground.setStroke(dp(2), (pulseColor and 0x00FFFFFF) or ((it.animatedValue as Int) shl 24))
+            }
+            start()
         }
     }
 
@@ -518,6 +659,8 @@ class FloatingBubbleService : Service() {
 
     override fun onDestroy() {
         running = false
+        handler.removeCallbacksAndMessages(null)
+        snapAnim?.cancel(); alphaAnim?.cancel(); pulseAnim?.cancel()
         scope.cancel()
         if (::floatingView.isInitialized) {
             try { windowManager.removeView(floatingView) } catch (_: Exception) { }
@@ -531,6 +674,8 @@ class FloatingBubbleService : Service() {
         private const val CHANNEL_ID = "meeting_bubble"
         private const val NOTIFICATION_ID = 4107
         private const val JW_LIBRARY = "org.jw.jwlibrary.mobile"
+        private const val IDLE_DIM_MS = 3_000L
+        private const val IDLE_ALPHA = 0.6f
 
 
         /** True while the bubble is on screen. Observable, so the in-app timer pill can step aside for it. */
