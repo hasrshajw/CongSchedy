@@ -512,34 +512,6 @@ fun MainAppScaffold() {
         else -> null
     }
 
-    // The AnimatedContent state of the page that is showing (0 = the tabs). Also tells the back-swipe peek
-    // which page is the one being dragged away.
-    val pageState: Int = when {
-        showBibles -> 1
-        showDailyText -> 2
-        showNoteEditor -> 3
-        showAbout -> 4
-        showProfile -> 6
-        showGenZMode -> 7
-        showCustomizeApp -> 8
-        showTerms -> 9
-        showPrivacy -> 10
-        showMonthlyProgress -> 11
-        showNotifications -> 12
-        showBackup -> 13
-        showSecurity -> 14
-        showPermissions -> 15
-        showMeetingSetup -> 16
-        showWidgets -> 18
-        assemblyEvent != null -> 17
-        showSettings -> SETTINGS_STATE
-        showMidweekMeeting -> 20
-        showFieldServiceMeeting -> 21
-        showSundayMeeting -> 22
-        showMembers -> 23
-        else -> 0
-    }
-
     // Tell Firebase which screen the user is on, so every crash / handled error shows where it happened.
     LaunchedEffect(selectedScreen, subScreen) {
         val tab = when (selectedScreen) { 0 -> "Home"; 1 -> "Notes"; 2 -> "People"; 3 -> "Meetings"; 4 -> "More"; else -> "Tab$selectedScreen" }
@@ -554,8 +526,6 @@ fun MainAppScaffold() {
     val scope = rememberCoroutineScope()
     val backProgress = remember { Animatable(0f) }
     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    // The page being dragged away. Only that page gets the shrink: the page it returns to must stay full size.
-    var peekState by remember { mutableIntStateOf(-1) }
     // True while a back swipe is dragging a sub-screen away: the tab page underneath is shown then.
     var backGestureActive by remember { mutableStateOf(false) }
     // Same, for a tab -> Home back swipe.
@@ -595,21 +565,12 @@ fun MainAppScaffold() {
     // registered later, so they win and this handler never discards unsaved edits.
     PredictiveBackHandler(enabled = subScreen != null) { progressFlow ->
         try {
-            peekState = pageState
-            backProgress.snapTo(0f)
             progressFlow.collect { event ->
                 backGestureActive = true
                 backEdge = event.swipeEdge
                 backProgress.snapTo(event.progress)
             }
-            // Committed. Some phones (realme / Oppo and similar skins) draw their own back indicator and only
-            // report the final back, with no live progress; the back button does the same. Play the shrink
-            // here so the page still shrinks away and reveals the page underneath, like Google Photos.
-            if (backProgress.value < 0.5f) {
-                backGestureActive = true
-                backProgress.animateTo(1f, tween(220, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)))
-            }
-            backGestureActive = false  // the real page underneath takes over now
+            backGestureActive = false  // the real tabs take over now
             closeSubScreen()          // committed
         } catch (e: CancellationException) {
             scope.launch {
@@ -620,10 +581,14 @@ fun MainAppScaffold() {
         }
     }
 
-    // Reset the peek after the exit finished (the leaving page is the only one that uses it).
-    LaunchedEffect(pageState) {
-        delay(600)
-        if (!backProgress.isRunning && !backGestureActive) backProgress.snapTo(0f)
+    // Reset the peek after the exit finished (and as a safety net when a sub-screen opens).
+    LaunchedEffect(subScreen) {
+        if (subScreen == null) {
+            delay(600)
+            backProgress.snapTo(0f)
+        } else if (backProgress.value != 0f && !backProgress.isRunning) {
+            backProgress.snapTo(0f)
+        }
     }
 
     // On a tab other than Home, back returns to Home (animated by the tab fade-through)
@@ -635,11 +600,6 @@ fun MainAppScaffold() {
                 tabBackActive = true
                 tabBackEdge = event.swipeEdge
                 tabBackProgress.snapTo(event.progress)
-            }
-            // No live progress (phone skin / back button): play the shrink ourselves, as for sub-screens.
-            if (tabBackProgress.value < 0.5f) {
-                tabBackActive = true
-                tabBackProgress.animateTo(1f, tween(220, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)))
             }
             tabBackActive = false
             selectedScreen = 0
@@ -847,7 +807,31 @@ fun MainAppScaffold() {
                 //  tabs  ↔ Bibles                   : push / pop (hierarchical, parallax)
                 // On pop the closing screen stays on top (zIndex) so you actually see it leave.
                 AnimatedContent(
-                    targetState = pageState,
+                    targetState = when {
+                        showBibles -> 1
+                        showDailyText -> 2
+                        showNoteEditor -> 3
+                        showAbout -> 4
+                        showProfile -> 6
+                        showGenZMode -> 7
+                        showCustomizeApp -> 8
+                        showTerms -> 9
+                        showPrivacy -> 10
+                        showMonthlyProgress -> 11
+                        showNotifications -> 12
+                        showBackup -> 13
+                        showSecurity -> 14
+                        showPermissions -> 15
+                        showMeetingSetup -> 16
+                        showWidgets -> 18
+                        assemblyEvent != null -> 17
+                        showSettings -> SETTINGS_STATE
+                        showMidweekMeeting -> 20
+                        showFieldServiceMeeting -> 21
+                        showSundayMeeting -> 22
+                        showMembers -> 23
+                        else -> 0
+                    },
                     transitionSpec = {
                         val from = initialState
                         val to = targetState
@@ -925,7 +909,7 @@ fun MainAppScaffold() {
                                         Modifier
                                             .fillMaxSize()
                                             .predictiveBackPeek(
-                                                progress = { if (state == peekState) backProgress.value else 0f },
+                                                progress = { backProgress.value },
                                                 edgeSign = { if (backEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
                                             )
                                     ) {
