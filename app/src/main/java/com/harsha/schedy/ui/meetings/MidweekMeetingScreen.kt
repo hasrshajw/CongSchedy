@@ -521,7 +521,6 @@ fun MidweekMeetingScreen(
     var canOverlay by remember { mutableStateOf(FloatingBubbleService.canShow(context)) }
     var bubbleOn by rememberSaveable { mutableStateOf(false) }
     var bubbleRequested by rememberSaveable { mutableStateOf(false) }
-    var showExitDialog by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<MwPart?>(null) } // part waiting on the "timer running" dialog
 
     // Back from the "Display over other apps" settings page: turn the bubble on if it was just granted.
@@ -546,23 +545,22 @@ fun MidweekMeetingScreen(
         view.keepScreenOn = chairman
         onDispose { view.keepScreenOn = false }
     }
-    // Leaving the page always ends the meeting session.
+    // Leaving the page keeps a running chairman session going: the timer pill at the top of the other
+    // screens brings the chairman back here. Only a page left WITHOUT chairman mode clears its timer.
     DisposableEffect(Unit) {
         onDispose {
-            MeetingTimer.stopAll()
-            FloatingBubbleService.stop(context)
+            if (!MeetingTimer.state.value.chairmanMode) {
+                MeetingTimer.stopAll()
+                FloatingBubbleService.stop(context)
+            }
         }
     }
+    // Remember which meeting this session belongs to, so the pill can reopen it.
+    LaunchedEffect(chairman) {
+        if (chairman) MeetingTimer.bindMeeting("MidweekMeeting", date.toEpochDay())
+    }
 
-    fun exit() {
-        MeetingTimer.stopAll()
-        FloatingBubbleService.stop(context)
-        onBack()
-    }
-    fun requestExit() {
-        if (chairman) showExitDialog = true else exit()
-    }
-    BackHandler(enabled = chairman) { showExitDialog = true }
+    fun requestExit() = onBack()
 
     fun timerLabel(part: MwPart) = part.number?.let { "$it. ${part.title}" } ?: part.title
     fun onTimePart(part: MwPart) {
@@ -672,27 +670,6 @@ fun MidweekMeetingScreen(
 
             }
         }
-    }
-
-    if (showExitDialog) {
-        AlertDialog(
-            onDismissRequest = { showExitDialog = false },
-            icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
-            title = { Text("Exit meeting?", textAlign = TextAlign.Center) },
-            text = {
-                Text(
-                    "Timer mode is on. The timer will stop and the floating bubble will close.",
-                    textAlign = TextAlign.Center,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showExitDialog = false; exit() },
-                    colors = ButtonDefaults.buttonColors(containerColor = c.error, contentColor = c.onError),
-                ) { Text("Exit") }
-            },
-            dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("Stay") } },
-        )
     }
 
     pending?.let { next ->

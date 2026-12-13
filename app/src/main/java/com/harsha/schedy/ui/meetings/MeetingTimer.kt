@@ -43,6 +43,9 @@ object MeetingTimer {
         val durationMinutes: Int? = null,
         val running: Boolean = false,
         val elapsedSeconds: Int = 0,
+        /** The meeting page this chairman session belongs to (a PageActivity page name), so the top pill can reopen it. */
+        val page: String = "",
+        val epochDay: Long = 0L,
     ) {
         /** A part (or the free timer) has been picked. */
         val active: Boolean get() = label.isNotBlank()
@@ -97,6 +100,8 @@ object MeetingTimer {
             ?.putLong("banked", if (st.running) bankedMillis else st.elapsedSeconds * 1000L)
             ?.putLong("wallStart", System.currentTimeMillis())
             ?.putBoolean("alerted", timeUpAlerted)
+            ?.putString("page", st.page)
+            ?.putLong("epochDay", st.epochDay)
             ?.apply()
     }
 
@@ -122,7 +127,8 @@ object MeetingTimer {
             (minutes != null && elapsed >= minutes * 60_000L + 5_000L)
         _state.update {
             it.copy(chairmanMode = chairman, label = label, durationMinutes = minutes,
-                running = running, elapsedSeconds = (elapsed / 1000).toInt())
+                running = running, elapsedSeconds = (elapsed / 1000).toInt(),
+                page = p.getString("page", "") ?: "", epochDay = p.getLong("epochDay", 0L))
         }
         if (running) tick()
     }
@@ -194,6 +200,14 @@ object MeetingTimer {
         persist()
     }
 
+    /** Remembers which meeting page the running chairman session belongs to. */
+    fun bindMeeting(page: String, epochDay: Long) {
+        val st = _state.value
+        if (st.page == page && st.epochDay == epochDay) return
+        _state.update { it.copy(page = page, epochDay = epochDay) }
+        persist()
+    }
+
     /** Starts a fresh timer for a part ([minutes]) or the free timer (null). */
     fun start(label: String, minutes: Int?) {
         tickJob?.cancel()
@@ -248,7 +262,8 @@ object MeetingTimer {
     /** Leaving the meeting screen: timer off and chairman mode off. */
     fun stopAll() {
         reset()
-        _state.update { it.copy(chairmanMode = false) }
+        _state.update { it.copy(chairmanMode = false, page = "", epochDay = 0L) }
+        persist()
     }
 
     private fun tick() {

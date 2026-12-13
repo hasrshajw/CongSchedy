@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,6 +66,7 @@ enum class Page {
 class PageActivity : FragmentActivity() {
     /** True while this screen holds a meeting with a timer (see [hasTimedMeeting]). */
     private var timedMeeting = false
+    private var counted = false
     private var epochDay = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,7 +78,7 @@ class PageActivity : FragmentActivity() {
         }
         epochDay = intent.getLongExtra(EXTRA_DATE, java.time.LocalDate.now().toEpochDay())
         timedMeeting = page == Page.MidweekMeeting || page == Page.SundayMeeting
-        if (timedMeeting) timedMeetings++
+        if (timedMeeting) { timedMeetings++; counted = true }
         // The system can restore this screen first after killing the app, without MainActivity.
         initAppData(applicationContext)
         CrashReporter.setScreen(page.name)
@@ -159,8 +163,19 @@ class PageActivity : FragmentActivity() {
         }
     }
 
+    // Not counted any more as soon as it starts closing, so the chairman timer pill shows on the screen
+    // underneath while the close / predictive-back animation is still running.
+    private fun uncount() {
+        if (counted) { counted = false; timedMeetings-- }
+    }
+
+    override fun finish() {
+        uncount()
+        super.finish()
+    }
+
     override fun onDestroy() {
-        if (timedMeeting) timedMeetings--
+        uncount()
         super.onDestroy()
     }
 
@@ -177,7 +192,8 @@ class PageActivity : FragmentActivity() {
     companion object {
         private const val EXTRA_PAGE = "page"
         private const val EXTRA_DATE = "date"
-        private var timedMeetings = 0
+        // Compose state, so the chairman timer pill reacts when the meeting page opens or closes.
+        private var timedMeetings by mutableIntStateOf(0)
 
         /** A Midweek or Sunday meeting page is open; the chairman bubble must return to it. */
         val hasTimedMeeting: Boolean get() = timedMeetings > 0

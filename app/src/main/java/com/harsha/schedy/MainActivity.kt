@@ -200,6 +200,8 @@ internal fun initAppData(app: android.content.Context) {
     }
     SecurityRepository.init(app)
     BackupRepository.init(app)
+    // Brings back a chairman session that was running (timer pill) if the app process was restarted.
+    com.harsha.schedy.ui.meetings.MeetingTimer.attach(app)
 }
 
 class MainActivity : FragmentActivity() {
@@ -366,7 +368,8 @@ internal fun AdaptiveContentFrame(content: @Composable () -> Unit) {
                 .widthIn(max = 840.dp)
                 .fillMaxWidth(),
         ) {
-            content()
+            // Chairman timer pill: shown at the top of every screen except the meeting page itself.
+            com.harsha.schedy.ui.meetings.ChairmanPillFrame(content)
         }
     }
 }
@@ -593,7 +596,9 @@ fun MainAppScaffold() {
             )
             // Status bar + horizontal system insets. Bottom is handled by the animated value above
             // (0 when the suite is visible, system nav inset when hidden).
-            val statusBarPadding = WindowInsets.statusBars.asPaddingValues()
+            // The chairman timer pill (when shown) already covers the status bar.
+            val statusBarPadding = if (com.harsha.schedy.ui.meetings.LocalChairmanPillShown.current) PaddingValues(0.dp)
+            else WindowInsets.statusBars.asPaddingValues()
             val innerPadding = PaddingValues(
                 start = statusBarPadding.calculateStartPadding(layoutDirection).coerceAtLeast(0.dp),
                 top = statusBarPadding.calculateTopPadding().coerceAtLeast(0.dp),

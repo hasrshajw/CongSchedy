@@ -93,7 +93,8 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarHeight = if (com.harsha.schedy.ui.meetings.LocalChairmanPillShown.current) 0.dp
+    else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerHeight = statusBarHeight + 72.dp
 
     Box(Modifier.fillMaxSize()) {
