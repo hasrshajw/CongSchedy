@@ -85,7 +85,8 @@ import kotlin.math.abs
  *                      the meeting page, which has its own timer bar. It replaces the in-app timer pill.
  *  • Tap             → timer showing: open the running meeting page (not Home or another screen);
  *                      idle bubble: switch between Schedy and JW Library.
- *  • Long-press      → pause / resume the timer (haptic confirmation; also a TalkBack action, as is reset).
+ *  • Long-press      → idle bubble: start the free timer; timer showing: pause / resume (haptic confirmation;
+ *                      also a TalkBack action, as is reset).
  *  • Drag            → move (kept on screen); glides to the nearest screen edge, the time always faces inward.
  *  • Idle            → fades to a quiet 60 % after a few seconds, wakes on touch. Stays fully visible when the
  *                      part is ending (last 2 min) or in overtime, where the outline pulses softly.
@@ -284,7 +285,7 @@ class FloatingBubbleService : Service() {
             if (urgent) { urgent = false; wake() }
             floatingView.setPadding(0, 0, 0, 0)
             pillBackground.setStroke(0, Color.TRANSPARENT)
-            floatingView.contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library."
+            floatingView.contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library. Long-press to start a free timer."
             lastStatus = ""
         }
     }
@@ -380,13 +381,13 @@ class FloatingBubbleService : Service() {
             }
             background = pillBackground
             elevation = dp(6).toFloat()
-            contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library."
+            contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library. Long-press to start a free timer."
             setPadding(0, 0, 0, 0)
             addView(timerText)
             addView(iconContainer)
         }
         setCircularIcon(iconSize)
-        ViewCompat.addAccessibilityAction(floatingView, "Pause or resume timer") { _, _ ->
+        ViewCompat.addAccessibilityAction(floatingView, "Start, pause or resume timer") { _, _ ->
             MeetingTimer.playPause(); true
         }
         ViewCompat.addAccessibilityAction(floatingView, "Reset timer") { _, _ ->
@@ -440,9 +441,12 @@ class FloatingBubbleService : Service() {
             private var isClick = false
             private var longPressed = false
 
-            /** Long-press on a running or paused timer: pause / resume, with a firm haptic. */
+            /**
+             * Long-press: pause / resume a timer, or — when no timer is picked (idle bubble) — start the
+             * free timer, which makes the bubble expand with its time. Firm haptic either way.
+             */
             private val longPress = Runnable {
-                if (isClick && timerText.visibility == View.VISIBLE && MeetingTimer.state.value.active) {
+                if (isClick) {
                     longPressed = true
                     floatingView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     MeetingTimer.playPause()
