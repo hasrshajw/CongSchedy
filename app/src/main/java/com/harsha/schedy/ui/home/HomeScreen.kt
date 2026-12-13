@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.lerp as lerpColor   // alias: ui.util.lerp (Float) is also imported
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -88,6 +89,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.schedy.*
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
 import com.harsha.schedy.ui.theme.AppShapes
+import com.harsha.schedy.ui.theme.ShapeScale
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.StudyDeepGreen
 import com.harsha.schedy.ui.theme.StudyGreenTint
@@ -160,6 +162,9 @@ import kotlin.math.roundToInt
 // ── Design tokens (kept in sync with M3 + brand) ────────────────────────────
 private val ScreenMargin = AppTokens.ScreenMargin
 private val RadiusLarge = AppTokens.GroupOuter          // 28.dp — matches AppShapes.largeIncreased
+// The sheet's top corners: Material 3 Expressive "extra large" (32dp, one step up from the 28dp cards), so
+// the sheet reads as a distinct, larger surface than the cards inside it.
+private val SheetTopRadius = ShapeScale.extraLarge
 private val RadiusSmall = AppTokens.PressedCorner       // 18.dp — was 20; aligned with People/Settings press morph
 private val DailyCardHeight = 168.dp
 private val SheetFirstGap = 4.dp
@@ -525,15 +530,33 @@ fun HomeScreen(
                             label = "sheetMinHeight",
                         )
 
+                        // Separation from the hero behind it, the Material way: a soft elevation shadow (level 4,
+                        // stronger than the default so it is visible along the top edge, which the default light
+                        // angle barely lights) plus a hairline edge that keeps the boundary visible in dark theme,
+                        // where shadows disappear.
+                        val sheetDark = colors.surface.luminance() < 0.5f
+                        val sheetShape = RoundedCornerShape(topStart = SheetTopRadius, topEnd = SheetTopRadius)
+                        val sheetShadow = Color.Black.copy(alpha = if (sheetDark) 0.55f else 0.30f)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = sheetMinHeight)
-                                .revealOnEnter(index = 4, playOnceKey = "home-people-sheet"),
-                            shape = RoundedCornerShape(topStart = RadiusLarge, topEnd = RadiusLarge),
+                                .revealOnEnter(index = 4, playOnceKey = "home-people-sheet")
+                                .shadow(
+                                    elevation = 16.dp,
+                                    shape = sheetShape,
+                                    clip = false,
+                                    ambientColor = sheetShadow,
+                                    spotColor = sheetShadow,
+                                ),
+                            shape = sheetShape,
                             color = colors.surfaceContainerLowest,
                             tonalElevation = 0.dp,
-                            shadowElevation = 8.dp,
+                            shadowElevation = 0.dp,
+                            border = BorderStroke(
+                                1.dp,
+                                colors.outlineVariant.copy(alpha = if (sheetDark) 0.55f else 0.35f),
+                            ),
                         ) {
                             Column(Modifier.fillMaxWidth()) {
                                 // Handle
