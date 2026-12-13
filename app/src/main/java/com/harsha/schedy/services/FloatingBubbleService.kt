@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -24,7 +25,11 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
@@ -41,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -49,6 +55,9 @@ import com.harsha.schedy.MainActivity
 import com.harsha.schedy.PageActivity
 import com.harsha.schedy.R
 import com.harsha.schedy.ui.meetings.MeetingTimer
+import com.harsha.schedy.ui.theme.DarkColorScheme
+import com.harsha.schedy.ui.theme.LightColorScheme
+import com.harsha.schedy.ui.theme.ThemeModeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -136,23 +145,86 @@ class FloatingBubbleService : Service() {
 
     // ───────────────────────────── Visual state ─────────────────────────────
 
+    /** The app's own Material 3 colours (light / dark, as chosen in Settings), as ARGB ints. */
+    private class Palette(
+        val container: Int,
+        val track: Int,
+        val onSurface: Int,
+        val onSurfaceVariant: Int,
+        val primary: Int,
+        val tertiary: Int,
+        val error: Int,
+        val outline: Int,
+    )
+
+    private fun palette(): Palette {
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val c = if (ThemeModeRepository.mode.isDark(systemDark)) DarkColorScheme else LightColorScheme
+        return Palette(
+            container = c.surfaceContainerHigh.toArgb(),
+            track = c.surfaceContainerHighest.toArgb(),
+            onSurface = c.onSurface.toArgb(),
+            onSurfaceVariant = c.onSurfaceVariant.toArgb(),
+            primary = c.primary.toArgb(),
+            tertiary = c.tertiary.toArgb(),
+            error = c.error.toArgb(),
+            outline = c.outline.toArgb(),
+        )
+    }
+
+    private var lastStatus = ""
+
     private fun render(s: MeetingTimer.State) {
         if (!::floatingView.isInitialized) return
         // Shown while a timer is picked (running or paused): over other apps, and inside Schedy except on the
         // meeting page itself (it has its own timer bar there).
         val show = s.chairmanMode && s.active && !(PageActivity.hasTimedMeeting && isSchedyInForeground())
+        val p = palette()
+        // Same state colours as the meeting page's timer bar and the in-app pill:
+        // OVERTIME error · FREE tertiary · TIMING / PAUSED primary · READY outline.
+        val accent = when {
+            s.isOverrun -> p.error
+            s.isFree -> p.tertiary
+            s.active -> p.primary
+            else -> p.outline
+        }
+        pillBackground.setColor(p.container)
         if (show) {
-            timerText.text = (if (s.isOverrun) "+" else "") + s.displayTime
-            timerText.setTextColor(if (s.isOverrun) OVERRUN_TEXT else Color.WHITE)
-            timerText.alpha = if (s.running) 1f else 0.55f   // dimmed while paused
-
-            // Pill turns a deep red in overtime.
-            pillBackground.setColor(if (s.isOverrun) PILL_FILL_OVERRUN else PILL_FILL)
+            val status = when {
+                s.isOverrun -> "OVERTIME"
+                s.isFree -> if (s.running) "FREE" else "PAUSED"
+                s.active -> if (s.running) "TIMING" else "PAUSED"
+                else -> "READY"
+            }
+            // Small coloured status line over a large time (the same hierarchy as the in-app pill).
+            val time = (if (s.isOverrun) "+" else "") + s.displayTime
+            val text = SpannableStringBuilder().apply {
+                append(status)
+                setSpan(RelativeSizeSpan(0.48f), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(accent), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append('\n')
+                val start = length
+                append(time)
+                setSpan(
+                    ForegroundColorSpan(if (s.isOverrun) p.error else if (s.running) p.onSurface else p.onSurfaceVariant),
+                    start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+            timerText.text = text
+            if (status != lastStatus) {
+                lastStatus = status
+                // Only when the state changes, so a screen reader is not interrupted every second.
+                floatingView.contentDescription = "Meeting timer, ${status.lowercase()}. Tap to switch between Schedy and JW Library."
+            }
+            // A thin outline in the state colour, like the in-app pill.
+            pillBackground.setStroke(dp(1), (accent and 0x00FFFFFF) or 0x59000000)
             // Expressive wavy ring around the logo: fills with the part's progress (full for the free timer).
             ring.update(
                 progress = if (s.isFree || s.isOverrun) 1f else s.progress,
-                color = if (s.isOverrun) OVERRUN_RED else RING_GREEN,
+                color = accent,
                 running = s.running,
+                track = p.track,
             )
             if (timerText.visibility != View.VISIBLE) {
                 timerText.visibility = View.VISIBLE
@@ -167,19 +239,20 @@ class FloatingBubbleService : Service() {
             timerText.visibility = View.GONE
             setExpanded(false)
             floatingView.setPadding(0, 0, 0, 0)
-            pillBackground.setColor(PILL_FILL)
             pillBackground.setStroke(0, Color.TRANSPARENT)
+            floatingView.contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library."
+            lastStatus = ""
         }
     }
 
     /** Expanded: logo shrinks inside a wavy progress ring. Idle: logo fills the whole circle. */
     private fun setExpanded(expanded: Boolean) {
-        val container = if (expanded) dp(54) else dp(44)
-        val logo = if (expanded) dp(40) else dp(44)
+        val container = if (expanded) dp(56) else dp(48)
+        val logo = if (expanded) dp(42) else dp(48)
         iconContainer.layoutParams = LinearLayout.LayoutParams(container, container)
         bubbleIcon.layoutParams = FrameLayout.LayoutParams(logo, logo, Gravity.CENTER)
         ring.visibility = if (expanded) View.VISIBLE else View.GONE
-        if (!expanded) ring.update(0f, RING_GREEN, false)
+        if (!expanded) ring.update(0f, Color.TRANSPARENT, false)
         iconContainer.requestLayout()
     }
 
@@ -188,15 +261,15 @@ class FloatingBubbleService : Service() {
         floatingView.removeAllViews()
         val lp = timerText.layoutParams as LinearLayout.LayoutParams
         if (isOnRightSide) {
-            lp.marginEnd = dp(10); lp.marginStart = 0
+            lp.marginEnd = dp(12); lp.marginStart = 0
             floatingView.addView(timerText)
             floatingView.addView(iconContainer)
-            floatingView.setPadding(dp(16), dp(3), dp(3), dp(3))
+            floatingView.setPadding(dp(20), dp(4), dp(4), dp(4))
         } else {
-            lp.marginStart = dp(10); lp.marginEnd = 0
+            lp.marginStart = dp(12); lp.marginEnd = 0
             floatingView.addView(iconContainer)
             floatingView.addView(timerText)
-            floatingView.setPadding(dp(3), dp(3), dp(16), dp(3))
+            floatingView.setPadding(dp(4), dp(4), dp(20), dp(4))
         }
     }
 
@@ -225,22 +298,24 @@ class FloatingBubbleService : Service() {
 
         timerText = TextView(this).apply {
             text = "00:00"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             typeface = font
-            letterSpacing = -0.011f
+            letterSpacing = 0f
             includeFontPadding = false
+            setLineSpacing(0f, 0.92f)
+            minWidth = dp(72)
             fontFeatureSettings = "\"tnum\" on"
             setTextColor(Color.WHITE)
             visibility = View.GONE
-            maxLines = 1
+            maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).also { it.marginEnd = dp(10) }
+            ).also { it.marginEnd = dp(12) }
         }
 
-        val iconSize = dp(44)
+        val iconSize = dp(48)   // 48dp: Material's minimum touch target
         val containerSize = iconSize
 
         bubbleIcon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -256,11 +331,12 @@ class FloatingBubbleService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             pillBackground = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(50).toFloat()
-                setColor(PILL_FILL)
+                cornerRadius = dp(100).toFloat()   // stadium
+                setColor(palette().container)
             }
             background = pillBackground
-            elevation = dp(8).toFloat()
+            elevation = dp(6).toFloat()
+            contentDescription = "Meeting bubble. Tap to switch between Schedy and JW Library."
             setPadding(0, 0, 0, 0)
             addView(timerText)
             addView(iconContainer)
@@ -456,13 +532,6 @@ class FloatingBubbleService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val JW_LIBRARY = "org.jw.jwlibrary.mobile"
 
-        private val PILL_FILL = Color.parseColor("#F0002726")
-        private val PILL_STROKE = Color.parseColor("#163B36")
-        private val RING_GREEN = Color.parseColor("#34C375")
-        private val OVERRUN_RED = Color.parseColor("#EF4444")
-        private val OVERRUN_TEXT = Color.parseColor("#FF8A80")
-        private val PILL_FILL_OVERRUN = Color.parseColor("#F0420F0F")
-        private val RING_TRACK = Color.parseColor("#33FFFFFF")
 
         /** True while the bubble is on screen. Observable, so the in-app timer pill can step aside for it. */
         var running by mutableStateOf(false)
@@ -513,8 +582,9 @@ private class WavyRingView(context: Context) : View(context) {
         addUpdateListener { phase = it.animatedValue as Float; invalidate() }
     }
 
-    fun update(progress: Float, color: Int, running: Boolean) {
+    fun update(progress: Float, color: Int, running: Boolean, track: Int = Color.TRANSPARENT) {
         this.progress = progress.coerceIn(0f, 1f)
+        trackPaint.color = track
         arcPaint.color = color
         arcPaint.alpha = if (running) 255 else 140
         if (running && visibility == VISIBLE) { if (!animator.isStarted) animator.start() }
