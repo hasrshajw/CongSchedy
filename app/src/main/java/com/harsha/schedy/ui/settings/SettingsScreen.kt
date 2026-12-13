@@ -109,6 +109,13 @@ internal fun Modifier.pressScale(source: MutableInteractionSource): Modifier = t
 
 /** Settings page palette: soft lavender-grey page, pure white cards and buttons (light mode only). */
 private val SettingsPageColor = Color(0xFFEEEDF3)
+
+/**
+ * The colour Settings paints its page with (it swaps the app's background for a slightly cooler grey in light
+ * theme). The host Activity uses it behind the status and navigation bars so the page runs edge to edge.
+ */
+fun settingsPageBackground(base: androidx.compose.material3.ColorScheme): Color =
+    if (base.background.luminance() > 0.5f) SettingsPageColor else base.background
 private val SettingsCardColor = Color(0xFFFFFFFF)
 
 @Composable

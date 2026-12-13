@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -47,6 +48,7 @@ import com.harsha.schedy.ui.settings.GenZModeScreen
 import com.harsha.schedy.ui.settings.NotificationSettingsScreen
 import com.harsha.schedy.ui.settings.PermissionsScreen
 import com.harsha.schedy.ui.settings.SettingsScreen
+import com.harsha.schedy.ui.settings.settingsPageBackground
 import com.harsha.schedy.ui.settings.WidgetsSettingsScreen
 import com.harsha.schedy.ui.theme.MyApplicationTheme
 import com.harsha.schedy.ui.theme.ThemeModeRepository
@@ -99,10 +101,20 @@ class PageActivity : FragmentActivity() {
                     BackHandler { moveTaskToBack(true) }
                     LockScreen(Modifier.pointerInput(Unit) {})
                 } else stateHolder.SaveableStateProvider("page") {
+                    // Settings paints its own page colour; it must also fill the status-bar and navigation-bar
+                    // areas, which the inset padding below would otherwise leave to the app background.
+                    val edgeColor = if (page == Page.Settings) {
+                        settingsPageBackground(androidx.compose.material3.MaterialTheme.colorScheme)
+                    } else androidx.compose.ui.graphics.Color.Unspecified
                     AdaptiveContentFrame {
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .then(
+                                    if (edgeColor != androidx.compose.ui.graphics.Color.Unspecified) {
+                                        Modifier.background(edgeColor)
+                                    } else Modifier
+                                )
                                 .windowInsetsPadding(
                                     WindowInsets.statusBars.union(
                                         if (page == Page.MidweekMeeting) {
