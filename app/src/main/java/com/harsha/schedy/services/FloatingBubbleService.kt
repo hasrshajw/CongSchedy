@@ -17,7 +17,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
-import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -75,8 +75,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Floating bubble shown over other apps while chairman mode is on.
@@ -103,7 +101,7 @@ class FloatingBubbleService : Service() {
     private lateinit var timerText: TextView
     private lateinit var bubbleIcon: ImageView
     private lateinit var iconContainer: FrameLayout
-    private lateinit var ring: WavyRingView
+    private lateinit var ring: ProgressRingView
     private lateinit var pillBackground: GradientDrawable
     private lateinit var wlParams: WindowManager.LayoutParams
 
@@ -260,9 +258,10 @@ class FloatingBubbleService : Service() {
                 setPulse(false, accent)
                 pillBackground.setStroke(dp(1), (accent and 0x00FFFFFF) or 0x59000000)
             }
-            // Expressive wavy ring around the logo: fills with the part's progress (full for the free timer).
+            // Smooth ring around the logo: the time left in the part, draining clockwise (full for the free timer
+            // and in overtime).
             ring.update(
-                progress = if (s.isFree || s.isOverrun) 1f else s.progress,
+                progress = if (s.isFree || s.isOverrun) 1f else 1f - s.progress,
                 color = accent,
                 running = s.running,
                 track = p.track,
@@ -290,7 +289,7 @@ class FloatingBubbleService : Service() {
         }
     }
 
-    /** Expanded: logo shrinks inside a wavy progress ring. Idle: logo fills the whole circle. */
+    /** Expanded: logo shrinks inside a progress ring. Idle: logo fills the whole circle. */
     private fun setExpanded(expanded: Boolean) {
         val container = if (expanded) dp(56) else dp(48)
         val logo = if (expanded) dp(42) else dp(48)
@@ -367,7 +366,7 @@ class FloatingBubbleService : Service() {
         iconContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(containerSize, containerSize)
             addView(bubbleIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
-            ring = WavyRingView(this@FloatingBubbleService).apply { visibility = View.GONE }
+            ring = ProgressRingView(this@FloatingBubbleService).apply { visibility = View.GONE }
             addView(ring, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
 
@@ -738,69 +737,39 @@ class FloatingBubbleService : Service() {
 }
 
 /**
- * Material 3 Expressive "wavy" circular progress for the bubble (the View-system twin of
- * CircularWavyProgressIndicator used on the Bible download screen): a muted track plus a wavy,
- * round-capped arc that fills clockwise from the top. The wave drifts while the timer runs.
+ * Calm circular progress for the bubble, in the style of Google Clock / Apple Timer: a faint track plus a
+ * smooth, round-capped arc that starts at 12 o'clock. For a part countdown the arc shows the time LEFT and
+ * drains clockwise as it runs out; the free timer and overtime show a full ring. No continuous animation,
+ * so nothing competes with what the chairman is reading and the ring costs no battery between updates.
  */
-private class WavyRingView(context: Context) : View(context) {
+private class ProgressRingView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val stroke = 3f * density
-    private val amplitude = 1.6f * density
-    private val waves = 8
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = stroke; color = Color.parseColor("#33FFFFFF")
+        style = Paint.Style.STROKE; strokeWidth = stroke; color = Color.TRANSPARENT
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND
     }
-    private val path = Path()
+    private val rect = RectF()
     private var progress = 0f
-    private var phase = 0f
 
-    private val animator = ValueAnimator.ofFloat(0f, (2 * Math.PI).toFloat()).apply {
-        duration = 2200
-        repeatCount = ValueAnimator.INFINITE
-        interpolator = android.view.animation.LinearInterpolator()
-        addUpdateListener { phase = it.animatedValue as Float; invalidate() }
-    }
-
+    /** [progress] is the share of the ring that is drawn (1 = full). */
     fun update(progress: Float, color: Int, running: Boolean, track: Int = Color.TRANSPARENT) {
         this.progress = progress.coerceIn(0f, 1f)
         trackPaint.color = track
         arcPaint.color = color
-        arcPaint.alpha = if (running) 255 else 140
-        if (running && visibility == VISIBLE) { if (!animator.isStarted) animator.start() }
-        else animator.cancel()
+        arcPaint.alpha = if (running) 255 else 140   // paused: softer
         invalidate()
     }
 
-    override fun onDetachedFromWindow() {
-        animator.cancel()
-        super.onDetachedFromWindow()
-    }
-
     override fun onDraw(canvas: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = minOf(width, height) / 2f - stroke / 2f - amplitude
-        canvas.drawCircle(cx, cy, r, trackPaint)
+        val inset = stroke / 2f + density   // 1dp of breathing room from the edge
+        rect.set(inset, inset, width - inset, height - inset)
+        canvas.drawArc(rect, 0f, 360f, false, trackPaint)
         if (progress <= 0f) return
-
-        val sweep = 360f * progress
-        path.reset()
-        val steps = maxOf(2, (sweep / 2f).toInt())
-        for (i in 0..steps) {
-            val deg = -90f + sweep * i / steps
-            val rad = Math.toRadians(deg.toDouble())
-            val wave = amplitude * sin(waves * (rad + Math.PI / 2) + phase)
-            val rr = r + wave.toFloat()
-            val x = cx + rr * cos(rad).toFloat()
-            val y = cy + rr * sin(rad).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        if (progress >= 1f) path.close()
-        canvas.drawPath(path, arcPaint)
+        canvas.drawArc(rect, -90f, 360f * progress, false, arcPaint)
     }
 }
