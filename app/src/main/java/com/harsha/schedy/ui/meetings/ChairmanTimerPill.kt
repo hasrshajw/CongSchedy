@@ -1,7 +1,10 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package com.harsha.schedy.ui.meetings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -18,7 +21,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -29,24 +31,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,17 +99,24 @@ fun ChairmanPillFrame(content: @Composable () -> Unit) {
 }
 
 /**
- * Same timer as the meeting page's bottom bar, as a full-width pill:
- *   ● TIMING   3. Bible reading        ⏸  ✕
- *   04:32
- * The pill fills from the left as the part's time runs out. READY → neutral · TIMING → primary ·
- * FREE → tertiary · OVERTIME → error, like the bottom bar.
+ * Material 3 Expressive version of the meeting page's bottom timer bar, as a full-width pill:
+ *
+ *   ✿  TIMING · 3. Bible reading        ( ⏸ )  ( ✕ )
+ *      04:32
+ *      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     ← wavy progress (part countdowns only)
+ *
+ *  • a slowly turning 9-sided cookie holds the timer icon, in the state colour
+ *  • emphasized type styles for the status line and the time
+ *  • play/pause and end are shape-morphing icon buttons (round → squircle while pressed)
+ *  • state colour (READY neutral · TIMING primary · FREE tertiary · OVERTIME error) tints the cookie,
+ *    the status text, the play button, the progress and a thin outline
  */
 @Composable
 private fun ChairmanTimerPill(state: MeetingTimer.State) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val feedback = rememberAppFeedback()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val accent by animateColorAsState(
         when {
             state.isOverrun -> c.error
@@ -109,15 +124,14 @@ private fun ChairmanTimerPill(state: MeetingTimer.State) {
             state.active -> c.primary
             else -> c.outline
         },
-        label = "pillAccent",
+        effects, label = "pillAccent",
     )
-    val pulse = rememberInfiniteTransition(label = "pillPulse")
-    val dotAlpha by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "pillDot",
-    )
+    val onAccent = when {
+        state.isOverrun -> c.onError
+        state.isFree -> c.onTertiary
+        state.active -> c.onPrimary
+        else -> c.surface
+    }
     val status = when {
         state.isOverrun -> "OVERTIME"
         state.isFree -> if (state.running) "FREE" else "PAUSED"
@@ -125,8 +139,15 @@ private fun ChairmanTimerPill(state: MeetingTimer.State) {
         else -> "READY"
     }
     val title = state.label.ifBlank { "Meeting timer" }
-    val fill = accent.copy(alpha = 0.22f)
-    val progress = if (state.isOverrun) 1f else state.progress
+
+    // The cookie turns slowly (a full turn in 18 s).
+    val spin = rememberInfiniteTransition(label = "pillSpin")
+    val rotation by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "pillRotation",
+    )
 
     // Slides down and fades in when the pill appears (draw-only, so the layout does not jump).
     val appear = remember { Animatable(0f) }
@@ -149,61 +170,83 @@ private fun ChairmanTimerPill(state: MeetingTimer.State) {
             shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
+            Column(
                 Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
                     .clip(CircleShape)
-                    .drawBehind { drawRect(fill, size = Size(size.width * progress, size.height)) }
                     .clickable {
                         feedback.click()
                         Page.entries.firstOrNull { it.name == state.page }
                             ?.let { PageActivity.open(context, it, state.epochDay) }
                     }
-                    .padding(start = 20.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Turning cookie with the timer icon on top (the icon itself does not turn).
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Surface(
-                            shape = CircleShape,
-                            color = accent.copy(alpha = if (state.running) dotAlpha else 0.5f),
-                            modifier = Modifier.size(8.dp),
+                            shape = MaterialShapes.Cookie9Sided.toShape(),
+                            color = accent,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .graphicsLayer { rotationZ = rotation },
                         ) {}
-                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Outlined.Timer,
+                            contentDescription = null,
+                            tint = onAccent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
                             "$status  ·  $title",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMediumEmphasized,
                             color = accent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            (if (state.isOverrun) "+" else "") + state.displayTime,
+                            style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"),
+                            color = if (state.isOverrun) c.error else if (state.active) c.onSurface else c.onSurfaceVariant,
+                            maxLines = 1,
+                        )
                     }
-                    Text(
-                        (if (state.isOverrun) "+" else "") + state.displayTime,
-                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                        color = if (state.isOverrun) c.error else if (state.active) c.onSurface else c.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                    FilledIconButton(
+                        onClick = { feedback.click(); MeetingTimer.playPause() },
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = onAccent),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (state.running) "Pause" else "Resume",
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    FilledTonalIconButton(
+                        onClick = {
+                            feedback.click()
+                            MeetingTimer.stopAll()
+                            FloatingBubbleService.stop(context)
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "End timer")
+                    }
                 }
-                FilledTonalIconButton(
-                    onClick = { feedback.click(); MeetingTimer.playPause() },
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(
-                        if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (state.running) "Pause" else "Resume",
+                if (state.isCountdown) {
+                    LinearWavyProgressIndicator(
+                        progress = { if (state.isOverrun) 1f else state.progress },
+                        color = accent,
+                        trackColor = c.surfaceContainerHighest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp),
                     )
-                }
-                IconButton(
-                    onClick = {
-                        feedback.click()
-                        MeetingTimer.stopAll()
-                        FloatingBubbleService.stop(context)
-                    },
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(Icons.Filled.Close, contentDescription = "End timer")
                 }
             }
         }
