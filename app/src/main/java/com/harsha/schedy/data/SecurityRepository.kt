@@ -95,6 +95,8 @@ object SecurityRepository {
 
     private var initialized = false
     private var backgroundedAt = 0L
+    /** Activities currently started. The app is in the background only when this is 0. */
+    private var startedScreens = 0
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -111,14 +113,18 @@ object SecurityRepository {
         isLocked = isEnabled // cold start always asks
     }
 
-    // ───────────── Lifecycle (call from MainActivity.onStop / onStart) ─────────────
+    // ───────────── Lifecycle (call from every Activity's onStop / onStart) ─────────────
 
     fun onBackgrounded() {
+        startedScreens = (startedScreens - 1).coerceAtLeast(0)
+        if (startedScreens > 0) return   // moved between our own screens
         backgroundedAt = SystemClock.elapsedRealtime()
         if (isEnabled && timeout == LockTimeout.Immediately) isLocked = true
     }
 
     fun onForegrounded() {
+        startedScreens++
+        if (startedScreens > 1) return
         if (!isEnabled || isLocked || backgroundedAt == 0L) return
         if (SystemClock.elapsedRealtime() - backgroundedAt >= timeout.millis) isLocked = true
     }

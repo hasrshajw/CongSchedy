@@ -53,6 +53,15 @@
       android:theme="@style/Theme.MyApplication"
       android:windowSoftInputMode="adjustResize" />
 
+    <!-- Pages opened from Settings. No custom animations: the system draws predictive back. -->
+    <activity
+      android:name=".SettingsPageActivity"
+      android:exported="false"
+      android:resizeableActivity="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection"
+      android:theme="@style/Theme.MyApplication"
+      android:windowSoftInputMode="adjustResize" />
+
     <activity-alias
       android:name=".IconDefault"
       android:targetActivity=".MainActivity"
