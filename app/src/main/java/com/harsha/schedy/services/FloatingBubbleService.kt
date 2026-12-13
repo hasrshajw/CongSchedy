@@ -59,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import com.harsha.schedy.MainActivity
+import com.harsha.schedy.Page
 import com.harsha.schedy.PageActivity
 import com.harsha.schedy.R
 import com.harsha.schedy.ui.meetings.MeetingTimer
@@ -84,7 +85,8 @@ import kotlin.math.sin
  *  • Timer running   → pill with the time next to the icon (red in overtime), shown over other apps
  *                      (e.g. while reading in JW Library) AND inside Schedy on every screen except
  *                      the meeting page, which has its own timer bar. It replaces the in-app timer pill.
- *  • Tap             → switch between Schedy and JW Library.
+ *  • Tap             → timer showing: open the running meeting page (not Home or another screen);
+ *                      idle bubble: switch between Schedy and JW Library.
  *  • Long-press      → pause / resume the timer (haptic confirmation; also a TalkBack action, as is reset).
  *  • Drag            → move (kept on screen); glides to the nearest screen edge, the time always faces inward.
  *  • Idle            → fades to a quiet 60 % after a few seconds, wakes on touch. Stays fully visible when the
@@ -244,7 +246,7 @@ class FloatingBubbleService : Service() {
             if (status != lastStatus) {
                 lastStatus = status
                 // Only when the state changes, so a screen reader is not interrupted every second.
-                floatingView.contentDescription = "Meeting timer, ${status.lowercase()}. Tap to switch between Schedy and JW Library. Long-press to pause or resume."
+                floatingView.contentDescription = "Meeting timer, ${status.lowercase()}. Tap to open the meeting. Long-press to pause or resume."
                 if (status == "ENDING") floatingView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
             // Stays fully visible while it needs attention.
@@ -490,7 +492,7 @@ class FloatingBubbleService : Service() {
                             // Already handled by the long-press.
                         } else if (isClick) {
                             floatingView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            toggleApps()
+                            onBubbleTap()
                         } else {
                             val newRightSide = wlParams.x + floatingView.width / 2 >= screenWidth / 2
                             if (newRightSide != isOnRightSide) {
@@ -613,24 +615,61 @@ class FloatingBubbleService : Service() {
         } ?: false
     }
 
-    /** The screen to bring back: the open meeting page, otherwise the main screen. */
-    private fun appScreen(): Class<*> =
-        if (PageActivity.hasTimedMeeting) PageActivity::class.java else MainActivity::class.java
+    /**
+     * Brings the chairman back to the running meeting:
+     *  • the meeting page is still open (Schedy was only sent to the background) → that same page is
+     *    shown again, nothing is re-created;
+     *  • it was closed (Home, Settings, ...) → the session's own meeting page is opened for the same date;
+     *  • no session page known → the main screen.
+     */
+    private fun openMeeting() {
+        val s = MeetingTimer.state.value
+        val page = Page.entries.firstOrNull { it.name == s.page }
+        val intent = when {
+            PageActivity.hasTimedMeeting ->
+                Intent(this, PageActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            page != null ->
+                PageActivity.intentFor(this, page, s.epochDay).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            else ->
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        try { startActivity(intent) } catch (_: Exception) { }
+    }
 
-    /** Tap: Schedy in front → open JW Library; otherwise bring Schedy back. */
-    private fun toggleApps() {
-        if (isSchedyInForeground()) {
-            val jw = packageManager.getLaunchIntentForPackage(JW_LIBRARY)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            }
-            if (jw != null) startActivity(jw)
-            else Toast.makeText(this, "JW Library not found", Toast.LENGTH_SHORT).show()
-        } else {
-            startActivity(
-                Intent(this, appScreen()).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                },
-            )
+    /** JW Library's launch intent. Needs the <queries> entry in the manifest (package visibility, Android 11+). */
+    private fun jwLibraryIntent(): Intent? {
+        packageManager.getLaunchIntentForPackage(JW_LIBRARY)?.let { return it }
+        val probe = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(JW_LIBRARY)
+        val info = try {
+            packageManager.queryIntentActivities(probe, 0).firstOrNull()?.activityInfo
+        } catch (_: Exception) { null } ?: return null
+        return Intent(probe).setClassName(info.packageName, info.name)
+    }
+
+    private fun openJwLibrary() {
+        val jw = jwLibraryIntent()?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        if (jw == null) {
+            Toast.makeText(this, "JW Library not found", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try { startActivity(jw) } catch (_: Exception) {
+            Toast.makeText(this, "Could not open JW Library", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Tap. Timer showing (expanded) → the running meeting page, wherever the chairman is.
+     * Idle bubble → switch: Schedy in front → JW Library; otherwise back to Schedy's meeting.
+     */
+    private fun onBubbleTap() {
+        when {
+            timerText.visibility == View.VISIBLE -> openMeeting()
+            isSchedyInForeground() -> openJwLibrary()
+            else -> openMeeting()
         }
     }
 
@@ -645,7 +684,7 @@ class FloatingBubbleService : Service() {
     private fun createNotification(): Notification {
         val pi = PendingIntent.getActivity(
             this, 0,
-            Intent(this, appScreen()).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)

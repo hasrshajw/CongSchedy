@@ -198,12 +198,17 @@ class PageActivity : FragmentActivity() {
         /** A Midweek or Sunday meeting page is open; the chairman bubble must return to it. */
         val hasTimedMeeting: Boolean get() = timedMeetings > 0
 
-        fun open(context: Context, page: Page, epochDay: Long? = null) {
+        /** The intent that opens [page]; callers outside an Activity (the bubble service) add NEW_TASK. */
+        fun intentFor(context: Context, page: Page, epochDay: Long? = null): Intent {
             val intent = Intent(context, PageActivity::class.java)
                 .putExtra(EXTRA_PAGE, page.name)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)   // a double tap opens it once
             if (epochDay != null) intent.putExtra(EXTRA_DATE, epochDay)
-            context.startActivity(intent)
+            return intent
+        }
+
+        fun open(context: Context, page: Page, epochDay: Long? = null) {
+            context.startActivity(intentFor(context, page, epochDay))
         }
     }
 }
