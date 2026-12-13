@@ -200,14 +200,23 @@ class PageActivity : FragmentActivity() {
 
         /** The intent that opens [page]; callers outside an Activity (the bubble service) add NEW_TASK. */
         fun intentFor(context: Context, page: Page, epochDay: Long? = null): Intent {
+            // No SINGLE_TOP here: sub-pages (Settings → Notifications, ...) are opened from a PageActivity that
+            // is already on top, and SINGLE_TOP would hand the intent to that screen instead of opening a new one.
             val intent = Intent(context, PageActivity::class.java)
                 .putExtra(EXTRA_PAGE, page.name)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)   // a double tap opens it once
             if (epochDay != null) intent.putExtra(EXTRA_DATE, epochDay)
             return intent
         }
 
+        private var lastOpenPage: Page? = null
+        private var lastOpenAt = 0L
+
+        /** Opens [page]. A double tap on the same entry opens it once (replaces the old SINGLE_TOP flag). */
         fun open(context: Context, page: Page, epochDay: Long? = null) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (page == lastOpenPage && now - lastOpenAt < 700L) return
+            lastOpenPage = page
+            lastOpenAt = now
             context.startActivity(intentFor(context, page, epochDay))
         }
     }
