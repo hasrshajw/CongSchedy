@@ -34,11 +34,6 @@
   <!-- Android 11+ hides other apps unless declared: needed to find and open JW Library from the bubble. -->
   <queries>
     <package android:name="org.jw.jwlibrary.mobile" />
-    <intent>
-      <action android:name="android.intent.action.MAIN" />
-      <category android:name="android.intent.category.LAUNCHER" />
-      <package android:name="org.jw.jwlibrary.mobile" />
-    </intent>
   </queries>
 
   <application
