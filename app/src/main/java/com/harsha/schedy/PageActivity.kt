@@ -1,0 +1,193 @@
+package com.harsha.schedy
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
+import com.harsha.schedy.data.SecurityRepository
+import com.harsha.schedy.telemetry.CrashReporter
+import com.harsha.schedy.ui.about.AboutScreen
+import com.harsha.schedy.ui.bible.ImportBibleScreen
+import com.harsha.schedy.ui.legal.PrivacyScreen
+import com.harsha.schedy.ui.legal.TermsScreen
+import com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen
+import com.harsha.schedy.ui.meetings.MeetingSetupScreen
+import com.harsha.schedy.ui.meetings.MidweekMeetingScreen
+import com.harsha.schedy.ui.meetings.SundayMeetingScreen
+import com.harsha.schedy.ui.more.MembersScreen
+import com.harsha.schedy.ui.profile.ProfileScreen
+import com.harsha.schedy.ui.security.LockScreen
+import com.harsha.schedy.ui.security.SecuritySettingsScreen
+import com.harsha.schedy.ui.settings.BackupScreen
+import com.harsha.schedy.ui.settings.CustomizeAppScreen
+import com.harsha.schedy.ui.settings.GenZModeScreen
+import com.harsha.schedy.ui.settings.NotificationSettingsScreen
+import com.harsha.schedy.ui.settings.PermissionsScreen
+import com.harsha.schedy.ui.settings.SettingsScreen
+import com.harsha.schedy.ui.settings.WidgetsSettingsScreen
+import com.harsha.schedy.ui.theme.MyApplicationTheme
+import com.harsha.schedy.ui.theme.ThemeModeRepository
+
+/** Full pages that open on top of the tabs or of Settings. */
+enum class Page {
+    Settings, ImportBible, Profile, GenZMode, CustomizeApp, Widgets, Terms, Privacy,
+    Notifications, Permissions, Backup, Security, About,
+    Members, MeetingSetup, MidweekMeeting, FieldServiceMeeting, SundayMeeting,
+}
+
+/**
+ * Hosts one full page. Being a separate Activity, Android itself draws the open,
+ * predictive back and close animations (the same ones Google's apps get), so there is no
+ * animation code here.
+ */
+class PageActivity : FragmentActivity() {
+    /** True while this screen holds a meeting with a timer (see [hasTimedMeeting]). */
+    private var timedMeeting = false
+    private var epochDay = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val page = Page.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_PAGE) }
+        if (page == null) {
+            finish()
+            return
+        }
+        epochDay = intent.getLongExtra(EXTRA_DATE, java.time.LocalDate.now().toEpochDay())
+        timedMeeting = page == Page.MidweekMeeting || page == Page.SundayMeeting
+        if (timedMeeting) timedMeetings++
+        // The system can restore this screen first after killing the app, without MainActivity.
+        initAppData(applicationContext)
+        CrashReporter.setScreen(page.name)
+        enableEdgeToEdge()
+        setContent {
+            val darkTheme = ThemeModeRepository.mode.isDark(isSystemInDarkTheme())
+            val view = LocalView.current
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+                if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+            }
+            MyApplicationTheme(darkTheme = darkTheme) {
+                // Keeps the page's saved state while the lock screen replaces it.
+                val stateHolder = rememberSaveableStateHolder()
+                if (SecurityRepository.isLocked) {
+                    BackHandler { moveTaskToBack(true) }
+                    LockScreen(Modifier.pointerInput(Unit) {})
+                } else stateHolder.SaveableStateProvider("page") {
+                    AdaptiveContentFrame {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(
+                                    WindowInsets.statusBars.union(
+                                        if (page == Page.MidweekMeeting) {
+                                            WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                                        } else {
+                                            WindowInsets.navigationBars
+                                        }
+                                    )
+                                )
+                        ) {
+                            PageContent(page)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PageContent(page: Page) {
+        val back: () -> Unit = { finish() }
+        val date = java.time.LocalDate.ofEpochDay(epochDay)
+        val context = LocalContext.current
+        fun go(next: Page) = open(context, next)
+        when (page) {
+            Page.Settings -> SettingsScreen(
+                onOpenBibles = { go(Page.ImportBible) },
+                onOpenProfile = { go(Page.Profile) },
+                onOpenGenZMode = { go(Page.GenZMode) },
+                onOpenCustomizeApp = { go(Page.CustomizeApp) },
+                onOpenWidgets = { go(Page.Widgets) },
+                onOpenTerms = { go(Page.Terms) },
+                onOpenPrivacy = { go(Page.Privacy) },
+                onOpenNotifications = { go(Page.Notifications) },
+                onOpenPermissions = { go(Page.Permissions) },
+                onOpenBackup = { go(Page.Backup) },
+                onOpenSecurity = { go(Page.Security) },
+                onOpenAbout = { go(Page.About) },
+                onClose = back,
+            )
+            Page.Members -> MembersScreen(onBack = back)
+            Page.MeetingSetup -> MeetingSetupScreen(onBack = back)
+            Page.MidweekMeeting -> MidweekMeetingScreen(date = date, onBack = back)
+            Page.FieldServiceMeeting -> FieldServiceMeetingScreen(date = date, onBack = back)
+            Page.SundayMeeting -> SundayMeetingScreen(date = date, onBack = back)
+            Page.ImportBible -> ImportBibleScreen(onBack = back)
+            Page.Profile -> ProfileScreen(onBack = back)
+            Page.GenZMode -> GenZModeScreen(onBack = back)
+            Page.CustomizeApp -> CustomizeAppScreen(onBack = back)
+            Page.Widgets -> WidgetsSettingsScreen(onBack = back)
+            Page.Terms -> TermsScreen(onBack = back)
+            Page.Privacy -> PrivacyScreen(onBack = back)
+            Page.Notifications -> NotificationSettingsScreen(onBack = back)
+            Page.Permissions -> PermissionsScreen(onBack = back)
+            Page.Backup -> BackupScreen(onBack = back)
+            Page.Security -> SecuritySettingsScreen(onBack = back)
+            Page.About -> AboutScreen(onBack = back)
+        }
+    }
+
+    override fun onDestroy() {
+        if (timedMeeting) timedMeetings--
+        super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        SecurityRepository.onForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        SecurityRepository.onBackgrounded()
+    }
+
+    companion object {
+        private const val EXTRA_PAGE = "page"
+        private const val EXTRA_DATE = "date"
+        private var timedMeetings = 0
+
+        /** A Midweek or Sunday meeting page is open; the chairman bubble must return to it. */
+        val hasTimedMeeting: Boolean get() = timedMeetings > 0
+
+        fun open(context: Context, page: Page, epochDay: Long? = null) {
+            val intent = Intent(context, PageActivity::class.java)
+                .putExtra(EXTRA_PAGE, page.name)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)   // a double tap opens it once
+            if (epochDay != null) intent.putExtra(EXTRA_DATE, epochDay)
+            context.startActivity(intent)
+        }
+    }
+}

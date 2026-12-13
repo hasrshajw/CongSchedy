@@ -4,7 +4,6 @@ import com.harsha.schedy.telemetry.CrashReporter
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import com.harsha.schedy.ui.security.SecuritySettingsScreen
 import com.harsha.schedy.ui.security.LockScreen
 import com.harsha.schedy.data.SecurityRepository
 import androidx.compose.animation.scaleOut
@@ -84,27 +83,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harsha.schedy.data.NotesRepository
 import com.harsha.schedy.scripture.BibleData
-import com.harsha.schedy.ui.about.AboutScreen
 import com.harsha.schedy.notifications.AppNotifications
-import com.harsha.schedy.ui.settings.CustomizeAppScreen
 import com.harsha.schedy.ui.home.DailyTextScreen
-import com.harsha.schedy.ui.settings.GenZModeScreen
 import com.harsha.schedy.ui.home.HomeScreen
 import com.harsha.schedy.ui.home.MonthlyProgressScreen
 import com.harsha.schedy.data.HoursRepository
-import com.harsha.schedy.ui.bible.ImportBibleScreen
 import com.harsha.schedy.ui.notes.NoteEditorView
 import com.harsha.schedy.ui.notes.NotesScreen
 import com.harsha.schedy.ui.people.PeopleScreen
 import com.harsha.schedy.ui.meetings.MeetingsScreen
 import com.harsha.schedy.ui.more.MoreScreen
-import com.harsha.schedy.ui.legal.PrivacyScreen
-import com.harsha.schedy.ui.profile.ProfileScreen
-import com.harsha.schedy.ui.settings.SettingsScreen
-import com.harsha.schedy.ui.settings.NotificationSettingsScreen
-import com.harsha.schedy.ui.settings.PermissionsScreen
-import com.harsha.schedy.ui.settings.BackupScreen
-import com.harsha.schedy.ui.settings.WidgetsSettingsScreen
 import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.data.NotificationPrefsRepository
 import com.harsha.schedy.notifications.NotificationNav
@@ -113,7 +101,6 @@ import com.harsha.schedy.data.HomeLayoutRepository
 import com.harsha.schedy.data.FeedbackRepository
 import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.ui.setup.SetupWizardScreen
-import com.harsha.schedy.ui.legal.TermsScreen
 import com.harsha.schedy.ui.components.AppSharedTransitionHost
 import com.harsha.schedy.ui.components.LocalSharedBoundsEnabled
 import com.harsha.schedy.ui.components.ProvideAnimatedVisibilityScope
@@ -396,12 +383,9 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
  */
 val LocalSetBottomInsetHandled = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
-// AnimatedContent state of the Settings page (see the `targetState` mapping in MainAppScaffold).
-private const val SETTINGS_STATE = 19
-
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
-    Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting, Members
+    DailyText, NoteEditor, MonthlyProgress, AssemblyConvention
 }
 
 // ---------- Main Scaffold with Bottom Navigation ----------
@@ -421,7 +405,6 @@ fun MainAppScaffold() {
     LaunchedEffect(com.harsha.schedy.notifications.MeetingNav.requestCount) {
         if (com.harsha.schedy.notifications.MeetingNav.requestCount > 0) selectedScreen = 1
     }
-    var showBibles by rememberSaveable { mutableStateOf(false) }
     var showDailyText by rememberSaveable { mutableStateOf(false) }
     var selectedDayIndex by rememberSaveable { mutableIntStateOf(0) }
 
@@ -458,27 +441,7 @@ fun MainAppScaffold() {
             else -> Unit
         }
     }
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showProfile by rememberSaveable { mutableStateOf(false) }
-    var showGenZMode by rememberSaveable { mutableStateOf(false) }
-    var showCustomizeApp by rememberSaveable { mutableStateOf(false) }
-    var showTerms by rememberSaveable { mutableStateOf(false) }
-    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showMonthlyProgress by rememberSaveable { mutableStateOf(false) }
-    var showNotifications by rememberSaveable { mutableStateOf(false) }
-    var showBackup by rememberSaveable { mutableStateOf(false) }
-    var showSecurity by rememberSaveable { mutableStateOf(false) }
-    var showPermissions by rememberSaveable { mutableStateOf(false) }
-    var showMeetingSetup by rememberSaveable { mutableStateOf(false) }
-    // Pages opened from the Meetings tab rows; [meetingDateDay] is the tapped meeting's date (epoch day).
-    var meetingDateDay by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toEpochDay()) }
-    var showMidweekMeeting by rememberSaveable { mutableStateOf(false) }
-    var showFieldServiceMeeting by rememberSaveable { mutableStateOf(false) }
-    var showSundayMeeting by rememberSaveable { mutableStateOf(false) }
-    var showWidgets by rememberSaveable { mutableStateOf(false) }
-    var showMembers by rememberSaveable { mutableStateOf(false) }
-    // Settings is no longer a tab: it opens from the cloud button on the Home top bar (and from More).
-    var showSettings by rememberSaveable { mutableStateOf(false) }
     // Conventions / Assemblies page opened from the Notes side menu (the NotesEvent name, null = closed).
     var assemblyEvent by rememberSaveable { mutableStateOf<String?>(null) }
     // >= 0: opened from a program card in the Notes list, straight on that program (0 = Branch Representative, 1 = Circuit Overseer).
@@ -496,28 +459,10 @@ fun MainAppScaffold() {
 
     // Which sub-screen (if any) is currently overlaying the tabs?
     val subScreen: SubScreen? = when {
-        showBibles -> SubScreen.Bibles
         showDailyText -> SubScreen.DailyText
         showNoteEditor -> SubScreen.NoteEditor
-        showAbout -> SubScreen.About
-        showProfile -> SubScreen.Profile
-        showGenZMode -> SubScreen.GenZMode
-        showCustomizeApp -> SubScreen.CustomizeApp
-        showTerms -> SubScreen.Terms
-        showPrivacy -> SubScreen.Privacy
         showMonthlyProgress -> SubScreen.MonthlyProgress
-        showNotifications -> SubScreen.Notifications
-        showBackup -> SubScreen.Backup
-        showSecurity -> SubScreen.Security
-        showPermissions -> SubScreen.Permissions
-        showMeetingSetup -> SubScreen.MeetingSetup
-        showWidgets -> SubScreen.Widgets
-        showMidweekMeeting -> SubScreen.MidweekMeeting
-        showFieldServiceMeeting -> SubScreen.FieldServiceMeeting
-        showSundayMeeting -> SubScreen.SundayMeeting
         assemblyEvent != null -> SubScreen.AssemblyConvention
-        showSettings -> SubScreen.Settings
-        showMembers -> SubScreen.Members
         else -> null
     }
 
@@ -537,34 +482,12 @@ fun MainAppScaffold() {
     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     // True while a back swipe is dragging a sub-screen away: the tab page underneath is shown then.
     var backGestureActive by remember { mutableStateOf(false) }
-    // Same, for a tab -> Home back swipe.
-    val tabBackProgress = remember { Animatable(0f) }
-    var tabBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    var tabBackActive by remember { mutableStateOf(false) }
 
     fun closeSubScreen() {
         when (subScreen) {
-            SubScreen.Bibles -> showBibles = false
             SubScreen.DailyText -> showDailyText = false
             SubScreen.NoteEditor -> showNoteEditor = false
-            SubScreen.About -> showAbout = false
-            SubScreen.Profile -> showProfile = false
-            SubScreen.GenZMode -> showGenZMode = false
-            SubScreen.CustomizeApp -> showCustomizeApp = false
-            SubScreen.Terms -> showTerms = false
-            SubScreen.Privacy -> showPrivacy = false
             SubScreen.MonthlyProgress -> showMonthlyProgress = false
-            SubScreen.Notifications -> showNotifications = false
-            SubScreen.Backup -> showBackup = false
-            SubScreen.Security -> showSecurity = false
-            SubScreen.Permissions -> showPermissions = false
-            SubScreen.MeetingSetup -> showMeetingSetup = false
-            SubScreen.Widgets -> showWidgets = false
-            SubScreen.MidweekMeeting -> showMidweekMeeting = false
-            SubScreen.FieldServiceMeeting -> showFieldServiceMeeting = false
-            SubScreen.SundayMeeting -> showSundayMeeting = false
-            SubScreen.Settings -> showSettings = false
-            SubScreen.Members -> showMembers = false
             SubScreen.AssemblyConvention -> { assemblyEvent = null; assemblyDirect = -1 }
             null -> {}
         }
@@ -600,27 +523,9 @@ fun MainAppScaffold() {
         }
     }
 
-    // On a tab other than Home, back returns to Home (animated by the tab fade-through)
-    // instead of closing the app.
-    // (predictive: the tab shrinks while you swipe and Home shows underneath)
-    PredictiveBackHandler(enabled = subScreen == null && selectedScreen != 0) { progressFlow ->
-        try {
-            progressFlow.collect { event ->
-                tabBackActive = true
-                tabBackEdge = event.swipeEdge
-                tabBackProgress.snapTo(event.progress)
-            }
-            tabBackActive = false
-            selectedScreen = 0
-            tabBackProgress.snapTo(0f)
-        } catch (e: CancellationException) {
-            scope.launch {
-                tabBackProgress.animateTo(0f, Motion.spatialDefault)
-                tabBackActive = false
-            }
-            throw e
-        }
-    }
+    // On a tab other than Home, back returns to Home instead of closing the app. Tabs sit side by
+    // side, so there is no card preview, just the normal tab fade.
+    BackHandler(enabled = subScreen == null && selectedScreen != 0) { selectedScreen = 0 }
 
     val haptics = LocalHapticFeedback.current
     val feedback = rememberAppFeedback()
@@ -715,9 +620,6 @@ fun MainAppScaffold() {
                 // The Conventions / Assemblies pages keep the bottom bar, so they follow the animated value.
                 bottom = when (subScreen) {
                     SubScreen.AssemblyConvention -> bottomPadding.coerceAtLeast(0.dp)
-                    // Midweek handles the nav-bar inset itself so its timer bar can paint behind the
-                    // system navigation bar (same colour as the bar, no mismatched strip below it).
-                    SubScreen.MidweekMeeting -> 0.dp
                     else -> navInset
                 },   // the spring can overshoot below 0
             )
@@ -733,10 +635,10 @@ fun MainAppScaffold() {
                                                 0 -> Box(screenInsets) {
                                                     HomeScreen(
                                                         onNotesTabClick = { selectTab(1) },
-                                                        onSettingsClick = { showSettings = true },
+                                                        onSettingsClick = { PageActivity.open(context, Page.Settings) },
                                                         onBibleTabClick = { selectTab(2) },
                                                         onMonthlyProgressClick = { showMonthlyProgress = true },
-                                                        onSetupMeetingsClick = { showMeetingSetup = true },
+                                                        onSetupMeetingsClick = { PageActivity.open(context, Page.MeetingSetup) },
                                                         onMeetingCardClick = {
                                                             // Opens today's meeting note: titled automatically and not editable,
                                                             // like the Daily Text note. Tapping again re-opens the same note.
@@ -794,18 +696,18 @@ fun MainAppScaffold() {
                                                         assemblyEvent = com.harsha.schedy.ui.notes.NotesEvent.Assemblies.name
                                                     },
                                                     onDrawerOpenChange = { notesDrawerOpen = it },
-                                                    onImportClick = { showBackup = true },
+                                                    onImportClick = { PageActivity.open(context, Page.Backup) },
                                                     contentPadding = innerPadding,
                                                 )
                                                 2 -> Box(screenInsets) { PeopleScreen() }
                                                 3 -> Box(screenInsets) {
                                                     MeetingsScreen(
-                                                        onMidweekClick = { meetingDateDay = it.toEpochDay(); showMidweekMeeting = true },
-                                                        onFieldServiceClick = { meetingDateDay = it.toEpochDay(); showFieldServiceMeeting = true },
-                                                        onSundayClick = { meetingDateDay = it.toEpochDay(); showSundayMeeting = true },
+                                                        onMidweekClick = { PageActivity.open(context, Page.MidweekMeeting, it.toEpochDay()) },
+                                                        onFieldServiceClick = { PageActivity.open(context, Page.FieldServiceMeeting, it.toEpochDay()) },
+                                                        onSundayClick = { PageActivity.open(context, Page.SundayMeeting, it.toEpochDay()) },
                                                     )
                                                 }
-                                                4 -> Box(screenInsets) { MoreScreen(onMembersClick = { showMembers = true }) }
+                                                4 -> Box(screenInsets) { MoreScreen(onMembersClick = { PageActivity.open(context, Page.Members) }) }
                                             }
             }
 
@@ -813,32 +715,14 @@ fun MainAppScaffold() {
                 // ---- Navigation transitions ----
                 //  tabs  ↔ Daily text / Note editor : container fade (Daily text also morphs from the
                 //                                     card through appSharedBoundsOrNone)
-                //  tabs  ↔ Bibles                   : push / pop (hierarchical, parallax)
+                //  Settings and other full pages are separate screens: see PageActivity.
                 // On pop the closing screen stays on top (zIndex) so you actually see it leave.
                 AnimatedContent(
                     targetState = when {
-                        showBibles -> 1
                         showDailyText -> 2
                         showNoteEditor -> 3
-                        showAbout -> 4
-                        showProfile -> 6
-                        showGenZMode -> 7
-                        showCustomizeApp -> 8
-                        showTerms -> 9
-                        showPrivacy -> 10
                         showMonthlyProgress -> 11
-                        showNotifications -> 12
-                        showBackup -> 13
-                        showSecurity -> 14
-                        showPermissions -> 15
-                        showMeetingSetup -> 16
-                        showWidgets -> 18
                         assemblyEvent != null -> 17
-                        showSettings -> SETTINGS_STATE
-                        showMidweekMeeting -> 20
-                        showFieldServiceMeeting -> 21
-                        showSundayMeeting -> 22
-                        showMembers -> 23
                         else -> 0
                     },
                     transitionSpec = {
@@ -847,15 +731,8 @@ fun MainAppScaffold() {
                         val forward = to > from
                         // Any page without the bottom nav -> tabs: plain fade, no scale. containerFade scales the
                         // tabs in with an overshooting spring, which made the content jump up and settle back down.
-                        // (Import Bible, from == 1, used to slide back and the Settings page was visible, and
-                        // bouncing, from the first frame; it now returns the same way as every other page.)
                         if (to == 0 && from >= 1) MotionTransitions.returnFade()
-                        // A page opened from Settings (Profile, Genz mode, Import Bible, ...) -> back to Settings:
-                        // the same plain fade, with Settings staying underneath the page that leaves.
-                        else if (to == SETTINGS_STATE && from >= 1 && from != SETTINGS_STATE) MotionTransitions.returnFade()
-                        else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
-                        else if (forward) MotionTransitions.push()
-                        else MotionTransitions.pop()
+                        else MotionTransitions.containerFade(forward)
                     },
                     label = "sub_screens"
                 ) { state ->
@@ -868,20 +745,6 @@ fun MainAppScaffold() {
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides !tabsReturning) {
                                 // ---- Tabs: siblings → Material fade-through (fade + 92% → 100% scale) ----
                                 Box(Modifier.fillMaxSize()) {
-                                    // Going back to Home from another tab: Home is visible underneath while the swipe shrinks this tab.
-                                    if (tabBackActive && selectedScreen != 0) {
-                                        CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
-                                            Box(Modifier.fillMaxSize()) { tabContent(0) }
-                                        }
-                                    }
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .predictiveBackPeek(
-                                                progress = { tabBackProgress.value },
-                                                edgeSign = { if (tabBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
-                                            )
-                                    ) {
                                     AnimatedContent(
                                     targetState = selectedScreen,
                                     transitionSpec = { MotionTransitions.fadeThrough() },
@@ -891,7 +754,6 @@ fun MainAppScaffold() {
                                         tabContent(screen)
                                     }
                                 }
-                                    }
                                 }
                             } // CompositionLocalProvider(LocalSharedBoundsEnabled)
                         } else {
@@ -900,17 +762,9 @@ fun MainAppScaffold() {
                             // shrink back / move up and settle. Opening still morphs.
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides (subScreen != null)) {
                                 // The screen you are going back to, visible while the swipe shrinks this one.
-                                // A page opened from Settings (Profile, Genz mode, Import Bible, ...) goes back to
-                                // Settings, not to the tabs, so Settings is what shows underneath the shrinking page.
                                 if (backGestureActive && subScreen != null) {
                                     CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
-                                        if (showSettings && subScreen != SubScreen.Settings) {
-                                            Box(subScreenInsets) {
-                                                SettingsScreen(onOpenBibles = {})
-                                            }
-                                        } else {
-                                            Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
-                                        }
+                                        Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
                                     }
                                 }
                                 Box(subScreenInsets) {
@@ -923,7 +777,6 @@ fun MainAppScaffold() {
                                             )
                                     ) {
                                         when (state) {
-                                            1 -> ImportBibleScreen(onBack = { showBibles = false })
                                             2 -> DailyTextScreen(
                                                 initialIndex = selectedDayIndex,
                                                 onBack = { showDailyText = false }
@@ -945,38 +798,7 @@ fun MainAppScaffold() {
                                                     showNoteEditor = false
                                                 }
                                             )
-                                            4 -> AboutScreen(onBack = { showAbout = false })
-                                            6 -> ProfileScreen(onBack = { showProfile = false })
-                                            7 -> GenZModeScreen(onBack = { showGenZMode = false })
-                                            8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
-                                            9 -> TermsScreen(onBack = { showTerms = false })
-                                            10 -> PrivacyScreen(onBack = { showPrivacy = false })
                                             11 -> MonthlyProgressScreen(onBack = { showMonthlyProgress = false })
-                                            12 -> NotificationSettingsScreen(onBack = { showNotifications = false })
-                                            13 -> BackupScreen(onBack = { showBackup = false })
-                                            14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
-                                            15 -> PermissionsScreen(onBack = { showPermissions = false })
-                                            16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
-                                            18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
-                                            20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showMidweekMeeting = false })
-                                            21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
-                                            22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
-                                            23 -> com.harsha.schedy.ui.more.MembersScreen(onBack = { showMembers = false })
-                                            SETTINGS_STATE -> SettingsScreen(
-                                                onOpenBibles = { SettingsPageActivity.open(context, SettingsPage.ImportBible) },
-                                                onOpenProfile = { SettingsPageActivity.open(context, SettingsPage.Profile) },
-                                                onOpenGenZMode = { SettingsPageActivity.open(context, SettingsPage.GenZMode) },
-                                                onOpenCustomizeApp = { SettingsPageActivity.open(context, SettingsPage.CustomizeApp) },
-                                                onOpenWidgets = { SettingsPageActivity.open(context, SettingsPage.Widgets) },
-                                                onOpenTerms = { SettingsPageActivity.open(context, SettingsPage.Terms) },
-                                                onOpenPrivacy = { SettingsPageActivity.open(context, SettingsPage.Privacy) },
-                                                onOpenNotifications = { SettingsPageActivity.open(context, SettingsPage.Notifications) },
-                                                onOpenPermissions = { SettingsPageActivity.open(context, SettingsPage.Permissions) },
-                                                onOpenBackup = { SettingsPageActivity.open(context, SettingsPage.Backup) },
-                                                onOpenSecurity = { SettingsPageActivity.open(context, SettingsPage.Security) },
-                                                onOpenAbout = { SettingsPageActivity.open(context, SettingsPage.About) },
-                                                onClose = { showSettings = false },
-                                            )
                                             17 -> assemblyEvent
                                                 ?.let { name -> com.harsha.schedy.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
                                                 ?.let { event ->

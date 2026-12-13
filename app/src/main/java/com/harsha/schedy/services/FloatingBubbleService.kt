@@ -42,6 +42,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.harsha.schedy.MainActivity
+import com.harsha.schedy.PageActivity
 import com.harsha.schedy.R
 import com.harsha.schedy.ui.meetings.MeetingTimer
 import kotlinx.coroutines.CoroutineScope
@@ -375,6 +376,10 @@ class FloatingBubbleService : Service() {
         } ?: false
     }
 
+    /** The screen to bring back: the open meeting page, otherwise the main screen. */
+    private fun appScreen(): Class<*> =
+        if (PageActivity.hasTimedMeeting) PageActivity::class.java else MainActivity::class.java
+
     /** Tap: Schedy in front → open JW Library; otherwise bring Schedy back. */
     private fun toggleApps() {
         if (isSchedyInForeground()) {
@@ -385,7 +390,7 @@ class FloatingBubbleService : Service() {
             else Toast.makeText(this, "JW Library not found", Toast.LENGTH_SHORT).show()
         } else {
             startActivity(
-                Intent(this, MainActivity::class.java).apply {
+                Intent(this, appScreen()).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 },
             )
@@ -403,7 +408,7 @@ class FloatingBubbleService : Service() {
     private fun createNotification(): Notification {
         val pi = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            Intent(this, appScreen()).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)

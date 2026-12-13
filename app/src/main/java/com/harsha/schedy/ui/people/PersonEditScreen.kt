@@ -208,8 +208,29 @@ fun PersonEditScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
+    // Ask before closing if anything was typed or changed since the form opened.
+    val form = listOf(
+        name, kind.key, studyDay, date, time, mobile, address, topic, observations, logNotes,
+        gender, age, interestLevel, language, placeMet, bestTime, studyMaterial, meetingStatus,
+    ).joinToString("\u0001")
+    val openedWith = rememberSaveable { form }
+    var showDiscard by rememberSaveable { mutableStateOf(false) }
+    fun requestClose() {
+        if (form != openedWith) showDiscard = true else onDismiss()
+    }
+
     // Predictive back: the screen peeks (shrinks) while swiping, the screen underneath shows through.
-    val peekBack = rememberPeekBackModifier(onBack = onDismiss)
+    val peekBack = rememberPeekBackModifier(onBack = { requestClose() })
+
+    if (showDiscard) {
+        AlertDialog(
+            onDismissRequest = { showDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("What you entered has not been saved.") },
+            confirmButton = { TextButton(onClick = { showDiscard = false; onDismiss() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("Keep editing") } },
+        )
+    }
 
     // Hide the bottom navigation bar while this screen is shown (from Home or People).
     val setBottomBarHidden = LocalSetBottomBarHidden.current
@@ -314,7 +335,7 @@ fun PersonEditScreen(
                 subtitle = if (isEdit) existing.name else "Record a return visit or Bible study",
                 collapsing = true,
                 navigationIcon = {
-                    ExpressiveBackButton(onClick = onDismiss)
+                    ExpressiveBackButton(onClick = { requestClose() })
                 },
                 scrollBehavior = scrollBehavior,
             )
