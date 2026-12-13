@@ -42,7 +42,8 @@
     android:largeHeap="true"
     android:roundIcon="@mipmap/ic_launcher_round"
     android:supportsRtl="true"
-    android:theme="@style/Theme.MyApplication">
+    android:theme="@style/Theme.MyApplication"
+    android:enableOnBackInvokedCallback="true">
     <activity
       android:name=".MainActivity"
       android:launchMode="singleTop"
