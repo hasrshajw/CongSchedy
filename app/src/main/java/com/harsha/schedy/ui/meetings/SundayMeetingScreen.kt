@@ -175,7 +175,10 @@ fun SundayMeetingScreen(date: LocalDate = LocalDate.now(), onBack: () -> Unit) {
         if (!chairman) bubbleOn = false
     }
     LaunchedEffect(bubbleOn) {
-        if (bubbleOn) FloatingBubbleService.start(context) else FloatingBubbleService.stop(context)
+        // Reopening the page during a chairman session: do not stop the running bubble for the first frame
+        // (it is switched on again right after), so it does not flicker.
+        if (bubbleOn) FloatingBubbleService.start(context)
+        else if (!MeetingTimer.state.value.chairmanMode) FloatingBubbleService.stop(context)
     }
     // Screen stays awake while chairing.
     DisposableEffect(chairman) {

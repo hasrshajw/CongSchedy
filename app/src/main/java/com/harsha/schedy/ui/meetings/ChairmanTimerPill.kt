@@ -1,11 +1,13 @@
 package com.harsha.schedy.ui.meetings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +37,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -43,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,14 +128,24 @@ private fun ChairmanTimerPill(state: MeetingTimer.State) {
     val fill = accent.copy(alpha = 0.22f)
     val progress = if (state.isOverrun) 1f else state.progress
 
+    // Slides down and fades in when the pill appears (draw-only, so the layout does not jump).
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(260)) }
+
     Box(
         Modifier
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = -(1f - appear.value) * 24.dp.toPx()
+            },
     ) {
         Surface(
             shape = CircleShape,
             color = c.surfaceContainerHigh,
+            // A thin accent outline keeps the pill readable on any page colour, light or dark.
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
             shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
