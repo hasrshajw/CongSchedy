@@ -388,6 +388,9 @@ val LocalSetBottomBarHidden = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
  */
 val LocalSetBottomInsetHandled = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
+// AnimatedContent state of the Settings page (see the `targetState` mapping in MainAppScaffold).
+private const val SETTINGS_STATE = 19
+
 // The sub-screens that can appear over the tab content.
 private enum class SubScreen {
     Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting, Members
@@ -822,7 +825,7 @@ fun MainAppScaffold() {
                         showMeetingSetup -> 16
                         showWidgets -> 18
                         assemblyEvent != null -> 17
-                        showSettings -> 19
+                        showSettings -> SETTINGS_STATE
                         showMidweekMeeting -> 20
                         showFieldServiceMeeting -> 21
                         showSundayMeeting -> 22
@@ -838,6 +841,9 @@ fun MainAppScaffold() {
                         // (Import Bible, from == 1, used to slide back and the Settings page was visible, and
                         // bouncing, from the first frame; it now returns the same way as every other page.)
                         if (to == 0 && from >= 1) MotionTransitions.returnFade()
+                        // A page opened from Settings (Profile, Genz mode, Import Bible, ...) -> back to Settings:
+                        // the same plain fade, with Settings staying underneath the page that leaves.
+                        else if (to == SETTINGS_STATE && from >= 1 && from != SETTINGS_STATE) MotionTransitions.returnFade()
                         else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
                         else if (forward) MotionTransitions.push()
                         else MotionTransitions.pop()
@@ -885,9 +891,17 @@ fun MainAppScaffold() {
                             // shrink back / move up and settle. Opening still morphs.
                             CompositionLocalProvider(LocalSharedBoundsEnabled provides (subScreen != null)) {
                                 // The screen you are going back to, visible while the swipe shrinks this one.
+                                // A page opened from Settings (Profile, Genz mode, Import Bible, ...) goes back to
+                                // Settings, not to the tabs, so Settings is what shows underneath the shrinking page.
                                 if (backGestureActive && subScreen != null) {
                                     CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
-                                        Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
+                                        if (showSettings && subScreen != SubScreen.Settings) {
+                                            Box(subScreenInsets) {
+                                                SettingsScreen(onOpenBibles = {})
+                                            }
+                                        } else {
+                                            Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
+                                        }
                                     }
                                 }
                                 Box(subScreenInsets) {
@@ -939,7 +953,7 @@ fun MainAppScaffold() {
                                             21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
                                             22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
                                             23 -> com.harsha.schedy.ui.more.MembersScreen(onBack = { showMembers = false })
-                                            19 -> SettingsScreen(
+                                            SETTINGS_STATE -> SettingsScreen(
                                                 onOpenBibles = { showBibles = true },
                                                 onOpenProfile = { showProfile = true },
                                                 onOpenGenZMode = { showGenZMode = true },
