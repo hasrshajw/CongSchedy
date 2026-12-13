@@ -37,6 +37,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -49,6 +53,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
@@ -58,8 +64,9 @@ import kotlin.math.sin
  * Floating bubble shown over other apps while chairman mode is on.
  *
  *  • Idle            → round app icon only.
- *  • Timer running   → pill with the time next to the icon (red in overtime), shown only while
- *                      Schedy itself is in the background (e.g. while reading in JW Library).
+ *  • Timer running   → pill with the time next to the icon (red in overtime), shown over other apps
+ *                      (e.g. while reading in JW Library) AND inside Schedy on every screen except
+ *                      the meeting page, which has its own timer bar. It replaces the in-app timer pill.
  *  • Tap             → switch between Schedy and JW Library.
  *  • Drag            → move; snaps to the nearest screen edge, the time always faces inward.
  *
@@ -113,14 +120,27 @@ class FloatingBubbleService : Service() {
         scope.launch {
             MeetingTimer.state.collect { render(it) }
         }
+        // The meeting page opening / closing, or Schedy moving to the front / back, changes whether the
+        // time is shown without the timer state changing (e.g. while paused), so look again regularly.
+        scope.launch {
+            snapshotFlow { PageActivity.hasTimedMeeting }.collect { render(MeetingTimer.state.value) }
+        }
+        scope.launch {
+            while (isActive) {
+                delay(500)
+                render(MeetingTimer.state.value)
+            }
+        }
+        running = true
     }
 
     // ───────────────────────────── Visual state ─────────────────────────────
 
     private fun render(s: MeetingTimer.State) {
         if (!::floatingView.isInitialized) return
-        // Shown while a timer is picked (running or paused) and Schedy is in the background.
-        val show = s.chairmanMode && s.active && !isSchedyInForeground()
+        // Shown while a timer is picked (running or paused): over other apps, and inside Schedy except on the
+        // meeting page itself (it has its own timer bar there).
+        val show = s.chairmanMode && s.active && !(PageActivity.hasTimedMeeting && isSchedyInForeground())
         if (show) {
             timerText.text = (if (s.isOverrun) "+" else "") + s.displayTime
             timerText.setTextColor(if (s.isOverrun) OVERRUN_TEXT else Color.WHITE)
@@ -421,6 +441,7 @@ class FloatingBubbleService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
         if (::floatingView.isInitialized) {
             try { windowManager.removeView(floatingView) } catch (_: Exception) { }
@@ -442,6 +463,10 @@ class FloatingBubbleService : Service() {
         private val OVERRUN_TEXT = Color.parseColor("#FF8A80")
         private val PILL_FILL_OVERRUN = Color.parseColor("#F0420F0F")
         private val RING_TRACK = Color.parseColor("#33FFFFFF")
+
+        /** True while the bubble is on screen. Observable, so the in-app timer pill can step aside for it. */
+        var running by mutableStateOf(false)
+            private set
 
         fun canShow(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)

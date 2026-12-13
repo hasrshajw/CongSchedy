@@ -72,8 +72,9 @@ val LocalChairmanPillShown = staticCompositionLocalOf { false }
 
 /**
  * Wraps a whole screen. While chairman mode is on and the meeting page itself is closed (the chairman
- * went back to other screens), a full-width timer pill sits at the top and the screen is pushed down
- * below it. Tapping the pill returns to the meeting page; its buttons pause / resume or end the session.
+ * went back to other screens), the timer shows on every screen. With "Display over other apps" allowed it
+ * is the floating bubble (it also shows the time inside Schedy), so no pill is needed. Without that
+ * permission a full-width timer pill sits at the top instead and the screen is pushed down below it. Tapping the pill returns to the meeting page; its buttons pause / resume or end the session.
  *
  * The content stays at the same place in the tree whether the pill is shown or not, so a screen keeps
  * its state (tab, scroll position, ...) when the pill appears or disappears.
@@ -81,9 +82,18 @@ val LocalChairmanPillShown = staticCompositionLocalOf { false }
 @Composable
 fun ChairmanPillFrame(content: @Composable () -> Unit) {
     val timer by MeetingTimer.state.collectAsState()
-    val shown = timer.chairmanMode &&
+    val context = LocalContext.current
+    val sessionAway = timer.chairmanMode &&
         Page.entries.any { it.name == timer.page } &&
         !PageActivity.hasTimedMeeting
+    // The floating bubble replaces the pill whenever it is on screen.
+    val shown = sessionAway && !FloatingBubbleService.running
+    // After the app was restarted with a chairman session still running, bring the bubble back.
+    LaunchedEffect(sessionAway) {
+        if (sessionAway && !FloatingBubbleService.running && FloatingBubbleService.canShow(context)) {
+            FloatingBubbleService.start(context)
+        }
+    }
     CompositionLocalProvider(LocalChairmanPillShown provides shown) {
         Column(Modifier.fillMaxSize()) {
             if (shown) ChairmanTimerPill(timer)
