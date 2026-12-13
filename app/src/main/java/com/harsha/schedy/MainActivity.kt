@@ -115,6 +115,7 @@ import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.ui.setup.SetupWizardScreen
 import com.harsha.schedy.ui.legal.TermsScreen
 import com.harsha.schedy.ui.components.AppSharedTransitionHost
+import com.harsha.schedy.ui.components.PredictiveBackStack
 import com.harsha.schedy.ui.components.LocalSharedBoundsEnabled
 import com.harsha.schedy.ui.components.ProvideAnimatedVisibilityScope
 import com.harsha.schedy.ui.components.predictiveBackPeek
@@ -396,6 +397,22 @@ private enum class SubScreen {
     Bibles, DailyText, NoteEditor, About, Profile, GenZMode, CustomizeApp, Terms, Privacy, MonthlyProgress, Notifications, Backup, Security, Permissions, MeetingSetup, AssemblyConvention, Widgets, Settings, MidweekMeeting, FieldServiceMeeting, SundayMeeting, Members
 }
 
+// Pages opened from Settings, with their page id. They are stacked on Settings by PredictiveBackStack.
+private val settingsChildIds = mapOf(
+    SubScreen.Bibles to 1,
+    SubScreen.About to 4,
+    SubScreen.Profile to 6,
+    SubScreen.GenZMode to 7,
+    SubScreen.CustomizeApp to 8,
+    SubScreen.Terms to 9,
+    SubScreen.Privacy to 10,
+    SubScreen.Notifications to 12,
+    SubScreen.Backup to 13,
+    SubScreen.Security to 14,
+    SubScreen.Permissions to 15,
+    SubScreen.Widgets to 18,
+)
+
 // ---------- Main Scaffold with Bottom Navigation ----------
 @Composable
 fun MainAppScaffold() {
@@ -561,9 +578,12 @@ fun MainAppScaffold() {
         }
     }
 
+    // The page currently open on top of Settings, if any. Its back gesture belongs to PredictiveBackStack.
+    val settingsChild = subScreen?.takeIf { showSettings && it in settingsChildIds }
+
     // NoteEditor registers its own BackHandlers for the unsaved-changes dialog; those are
     // registered later, so they win and this handler never discards unsaved edits.
-    PredictiveBackHandler(enabled = subScreen != null) { progressFlow ->
+    PredictiveBackHandler(enabled = subScreen != null && settingsChild == null) { progressFlow ->
         try {
             progressFlow.collect { event ->
                 backGestureActive = true
@@ -800,6 +820,75 @@ fun MainAppScaffold() {
                                             }
             }
 
+            // Every full-screen page by id (see `targetState` below).
+            val pageContent: @Composable (Int) -> Unit = { pageId ->
+                            when (pageId) {
+                                1 -> ImportBibleScreen(onBack = { showBibles = false })
+                                2 -> DailyTextScreen(
+                                    initialIndex = selectedDayIndex,
+                                    onBack = { showDailyText = false }
+                                )
+                                3 -> NoteEditorView(
+                                    initialNote = editingNoteId?.let { id ->
+                                        NotesRepository.notes.firstOrNull { it.id == id }
+                                    },
+                                    categories = NotesRepository.categories,
+                                    initialFolder = newNoteFolder,
+                                    lockedTitle = lockedNoteTitle,
+                                    // The editor keeps its own note id after the first save, so saving a
+                                    // new note twice updates the same note. Do NOT close the screen here:
+                                    // after saving, the editor switches to view mode and closes through onBack.
+                                    onSave = { draft, existingId -> NotesRepository.save(draft, existingId) },
+                                    onBack = { showNoteEditor = false },
+                                    onDelete = { id ->
+                                        NotesRepository.delete(id)
+                                        showNoteEditor = false
+                                    }
+                                )
+                                4 -> AboutScreen(onBack = { showAbout = false })
+                                6 -> ProfileScreen(onBack = { showProfile = false })
+                                7 -> GenZModeScreen(onBack = { showGenZMode = false })
+                                8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
+                                9 -> TermsScreen(onBack = { showTerms = false })
+                                10 -> PrivacyScreen(onBack = { showPrivacy = false })
+                                11 -> MonthlyProgressScreen(onBack = { showMonthlyProgress = false })
+                                12 -> NotificationSettingsScreen(onBack = { showNotifications = false })
+                                13 -> BackupScreen(onBack = { showBackup = false })
+                                14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
+                                15 -> PermissionsScreen(onBack = { showPermissions = false })
+                                16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
+                                18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
+                                20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showMidweekMeeting = false })
+                                21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
+                                22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
+                                23 -> com.harsha.schedy.ui.more.MembersScreen(onBack = { showMembers = false })
+                                SETTINGS_STATE -> SettingsScreen(
+                                    onOpenBibles = { showBibles = true },
+                                    onOpenProfile = { showProfile = true },
+                                    onOpenGenZMode = { showGenZMode = true },
+                                    onOpenCustomizeApp = { showCustomizeApp = true },
+                                    onOpenWidgets = { showWidgets = true },
+                                    onOpenTerms = { showTerms = true },
+                                    onOpenPrivacy = { showPrivacy = true },
+                                    onOpenNotifications = { showNotifications = true },
+                                    onOpenPermissions = { showPermissions = true },
+                                    onOpenBackup = { showBackup = true },
+                                    onOpenSecurity = { showSecurity = true },
+                                    onOpenAbout = { showAbout = true },
+                                    onClose = { showSettings = false },
+                                )
+                                17 -> assemblyEvent
+                                    ?.let { name -> com.harsha.schedy.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
+                                    ?.let { event ->
+                                        com.harsha.schedy.ui.notes.AssemblyConventionScreen(
+                                            event = event,
+                                            onBack = { assemblyEvent = null; assemblyDirect = -1 },
+                                            startAtProgram = assemblyDirect,
+                                        )
+                                    }
+                            }
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 // ---- Navigation transitions ----
                 //  tabs  ↔ Daily text / Note editor : container fade (Daily text also morphs from the
@@ -808,6 +897,7 @@ fun MainAppScaffold() {
                 // On pop the closing screen stays on top (zIndex) so you actually see it leave.
                 AnimatedContent(
                     targetState = when {
+                        showSettings && (subScreen == SubScreen.Settings || settingsChild != null) -> SETTINGS_STATE
                         showBibles -> 1
                         showDailyText -> 2
                         showNoteEditor -> 3
@@ -841,8 +931,7 @@ fun MainAppScaffold() {
                         // (Import Bible, from == 1, used to slide back and the Settings page was visible, and
                         // bouncing, from the first frame; it now returns the same way as every other page.)
                         if (to == 0 && from >= 1) MotionTransitions.returnFade()
-                        // A page opened from Settings (Profile, Genz mode, Import Bible, ...) -> back to Settings:
-                        // the same plain fade, with Settings staying underneath the page that leaves.
+                        // A full-screen page opened on top of Settings (e.g. from a notification) -> back to Settings.
                         else if (to == SETTINGS_STATE && from >= 1 && from != SETTINGS_STATE) MotionTransitions.returnFade()
                         else if (to >= 2 || from >= 2) MotionTransitions.containerFade(forward)
                         else if (forward) MotionTransitions.push()
@@ -885,6 +974,33 @@ fun MainAppScaffold() {
                                     }
                                 }
                             } // CompositionLocalProvider(LocalSharedBoundsEnabled)
+                        } else if (state == SETTINGS_STATE) {
+                            // ---- Settings and its pages ----
+                            Box(Modifier.fillMaxSize()) {
+                                // Swiping back from Settings itself shows the tab underneath.
+                                if (backGestureActive && settingsChild == null) {
+                                    CompositionLocalProvider(LocalSharedBoundsEnabled provides false) {
+                                        Box(Modifier.fillMaxSize()) { tabContent(selectedScreen) }
+                                    }
+                                }
+                                val pageColor = MaterialTheme.colorScheme.surface
+                                PredictiveBackStack(
+                                    page = settingsChild,
+                                    onBack = { closeSubScreen() },
+                                    background = pageColor,
+                                    modifier = Modifier.predictiveBackPeek(
+                                        progress = { backProgress.value },
+                                        edgeSign = { if (backEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
+                                    ),
+                                    base = {
+                                        Box(Modifier.fillMaxSize().background(pageColor)) {
+                                            Box(subScreenInsets) { pageContent(SETTINGS_STATE) }
+                                        }
+                                    },
+                                ) { child ->
+                                    Box(subScreenInsets) { pageContent(settingsChildIds.getValue(child)) }
+                                }
+                            }
                         } else {
                             // ---- Sub-screens: carry the live predictive-back peek ----
                             // Closing a sub-screen (subScreen == null): skip the card morph so Home does not
@@ -913,71 +1029,7 @@ fun MainAppScaffold() {
                                                 edgeSign = { if (backEdge == BackEventCompat.EDGE_LEFT) 1f else -1f },
                                             )
                                     ) {
-                                        when (state) {
-                                            1 -> ImportBibleScreen(onBack = { showBibles = false })
-                                            2 -> DailyTextScreen(
-                                                initialIndex = selectedDayIndex,
-                                                onBack = { showDailyText = false }
-                                            )
-                                            3 -> NoteEditorView(
-                                                initialNote = editingNoteId?.let { id ->
-                                                    NotesRepository.notes.firstOrNull { it.id == id }
-                                                },
-                                                categories = NotesRepository.categories,
-                                                initialFolder = newNoteFolder,
-                                                lockedTitle = lockedNoteTitle,
-                                                // The editor keeps its own note id after the first save, so saving a
-                                                // new note twice updates the same note. Do NOT close the screen here:
-                                                // after saving, the editor switches to view mode and closes through onBack.
-                                                onSave = { draft, existingId -> NotesRepository.save(draft, existingId) },
-                                                onBack = { showNoteEditor = false },
-                                                onDelete = { id ->
-                                                    NotesRepository.delete(id)
-                                                    showNoteEditor = false
-                                                }
-                                            )
-                                            4 -> AboutScreen(onBack = { showAbout = false })
-                                            6 -> ProfileScreen(onBack = { showProfile = false })
-                                            7 -> GenZModeScreen(onBack = { showGenZMode = false })
-                                            8 -> CustomizeAppScreen(onBack = { showCustomizeApp = false })
-                                            9 -> TermsScreen(onBack = { showTerms = false })
-                                            10 -> PrivacyScreen(onBack = { showPrivacy = false })
-                                            11 -> MonthlyProgressScreen(onBack = { showMonthlyProgress = false })
-                                            12 -> NotificationSettingsScreen(onBack = { showNotifications = false })
-                                            13 -> BackupScreen(onBack = { showBackup = false })
-                                            14 -> SecuritySettingsScreen(onBack = { showSecurity = false })
-                                            15 -> PermissionsScreen(onBack = { showPermissions = false })
-                                            16 -> com.harsha.schedy.ui.meetings.MeetingSetupScreen(onBack = { showMeetingSetup = false })
-                                            18 -> WidgetsSettingsScreen(onBack = { showWidgets = false })
-                                            20 -> com.harsha.schedy.ui.meetings.MidweekMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showMidweekMeeting = false })
-                                            21 -> com.harsha.schedy.ui.meetings.FieldServiceMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showFieldServiceMeeting = false })
-                                            22 -> com.harsha.schedy.ui.meetings.SundayMeetingScreen(date = java.time.LocalDate.ofEpochDay(meetingDateDay), onBack = { showSundayMeeting = false })
-                                            23 -> com.harsha.schedy.ui.more.MembersScreen(onBack = { showMembers = false })
-                                            SETTINGS_STATE -> SettingsScreen(
-                                                onOpenBibles = { showBibles = true },
-                                                onOpenProfile = { showProfile = true },
-                                                onOpenGenZMode = { showGenZMode = true },
-                                                onOpenCustomizeApp = { showCustomizeApp = true },
-                                                onOpenWidgets = { showWidgets = true },
-                                                onOpenTerms = { showTerms = true },
-                                                onOpenPrivacy = { showPrivacy = true },
-                                                onOpenNotifications = { showNotifications = true },
-                                                onOpenPermissions = { showPermissions = true },
-                                                onOpenBackup = { showBackup = true },
-                                                onOpenSecurity = { showSecurity = true },
-                                                onOpenAbout = { showAbout = true },
-                                                onClose = { showSettings = false },
-                                            )
-                                            17 -> assemblyEvent
-                                                ?.let { name -> com.harsha.schedy.ui.notes.NotesEvent.entries.firstOrNull { it.name == name } }
-                                                ?.let { event ->
-                                                    com.harsha.schedy.ui.notes.AssemblyConventionScreen(
-                                                        event = event,
-                                                        onBack = { assemblyEvent = null; assemblyDirect = -1 },
-                                                        startAtProgram = assemblyDirect,
-                                                    )
-                                                }
-                                        }
+                                        pageContent(state)
                                     }
                                 }
                             }
