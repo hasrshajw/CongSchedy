@@ -399,7 +399,7 @@ fun BackupScreen(onBack: () -> Unit) {
     }
 }
 
-private fun restartApp(context: Context) {
+internal fun restartApp(context: Context) {
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     context.startActivity(Intent.makeRestartActivityTask(intent.component))
     Runtime.getRuntime().exit(0)

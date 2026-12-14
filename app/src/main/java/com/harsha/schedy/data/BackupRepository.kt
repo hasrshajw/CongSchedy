@@ -106,6 +106,15 @@ sealed interface BackupTask {
     data class Failed(val kind: BackupKind, val message: String) : BackupTask
 }
 
+/** Where a backup that already exists was found. */
+enum class BackupSource(val label: String) {
+    Drive("your Google Drive"),
+    Device("this device"),
+}
+
+/** A backup that already exists when the app is set up (e.g. after a reinstall). */
+data class ExistingBackup(val source: BackupSource, val timeMillis: Long, val sizeBytes: Long)
+
 /** What the top-bar backup button shows. Same on every screen. */
 enum class BackupStatus { Synced, Syncing, Success, Failed, Conflict }
 
@@ -912,6 +921,40 @@ object BackupRepository {
                     tmp.delete()
                 }
             }
+        }
+    }
+
+    /**
+     * First-launch check: is there already a backup to restore? Google Drive wins (it survives a
+     * reinstall) and the file on this device is the fallback. Never throws; offline / no backup
+     * simply returns null so setup continues normally.
+     */
+    suspend fun findExistingBackup(ctx: Context): ExistingBackup? {
+        val app = ctx.applicationContext
+        if (prefs.driveConnected) {
+            val meta = withContext(Dispatchers.IO) {
+                try {
+                    DriveBackup.getBackupMetadata(app)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    CrashReporter.record("BackupRepository", e)
+                    null
+                }
+            }
+            if (meta != null && meta.sizeBytes > 0L) {
+                return ExistingBackup(BackupSource.Drive, meta.modifiedTimeMillis, meta.sizeBytes)
+            }
+        }
+        refreshLocalBackup(app)
+        return localBackup?.let { ExistingBackup(BackupSource.Device, it.time, it.bytes) }
+    }
+
+    /** Restores the backup found by [findExistingBackup] (the app must be restarted afterwards). */
+    fun restoreExisting(ctx: Context, backup: ExistingBackup) {
+        when (backup.source) {
+            BackupSource.Drive -> restoreFromDrive(ctx)
+            BackupSource.Device -> restoreLocalBackup(ctx)
         }
     }
 

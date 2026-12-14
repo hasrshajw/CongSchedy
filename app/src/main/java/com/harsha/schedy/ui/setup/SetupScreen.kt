@@ -97,6 +97,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -116,6 +117,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.toShape
@@ -183,7 +185,10 @@ import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.revealOnEnter
 import com.harsha.schedy.notifications.AppNotifications
 import com.harsha.schedy.data.AccountRepository
+import com.harsha.schedy.data.BackupKind
 import com.harsha.schedy.data.BackupRepository
+import com.harsha.schedy.data.ExistingBackup
+import com.harsha.schedy.ui.settings.restartApp
 import com.harsha.schedy.data.BackupTask
 import com.harsha.schedy.data.DriveBackup
 import com.harsha.schedy.data.SetupRepository
@@ -1522,6 +1527,42 @@ private fun LoginStep(
     // An earlier Google session on this device counts as already signed in.
     LaunchedEffect(Unit) { BackupRepository.refreshDriveSession(context) }
 
+    // Once signed in, look for a backup from a previous install / device and offer to restore it.
+    var checkedForBackup by rememberSaveable { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var existing by remember { mutableStateOf<ExistingBackup?>(null) }
+    var showRestorePrompt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(connected) {
+        if (connected && !checkedForBackup) {
+            checking = true
+            existing = BackupRepository.findExistingBackup(context)
+            checkedForBackup = true
+            showRestorePrompt = existing != null
+            checking = false
+        }
+    }
+    val restoreTask = BackupRepository.task.takeIf {
+        (it is BackupTask.Running && it.kind == BackupKind.Restore) ||
+            (it is BackupTask.Done && it.kind == BackupKind.Restore) ||
+            (it is BackupTask.Failed && it.kind == BackupKind.Restore)
+    }
+    // The dialog can outlive a rotation (saved flag) while `existing` is re-found on demand.
+    LaunchedEffect(showRestorePrompt) {
+        if (showRestorePrompt && existing == null) existing = BackupRepository.findExistingBackup(context)
+    }
+    if (showRestorePrompt || restoreTask != null) {
+        RestoreBackupDialog(
+            backup = existing,
+            task = restoreTask,
+            onRestore = { existing?.let { BackupRepository.restoreExisting(context, it) } },
+            onSkip = {
+                showRestorePrompt = false
+                BackupRepository.dismissTask()
+            },
+            onRestart = { restartApp(context) },
+        )
+    }
+
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -1550,7 +1591,7 @@ private fun LoginStep(
         ctaLabel = "Start using the app",
         onCta = onFinish,
         scrollable = false,
-        ctaEnabled = connected && !finishing,
+        ctaEnabled = connected && !finishing && !checking && !showRestorePrompt && restoreTask == null,
         ctaIcon = Icons.Default.Check,
     ) {
         Text(
@@ -1639,5 +1680,80 @@ private fun LoginStep(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * "We found a backup" prompt shown right after Google sign-in during first-time setup.
+ * Restore pulls everything back and then asks for an app restart; Start fresh keeps setup going.
+ */
+@Composable
+private fun RestoreBackupDialog(
+    backup: ExistingBackup?,
+    task: BackupTask?,
+    onRestore: () -> Unit,
+    onSkip: () -> Unit,
+    onRestart: () -> Unit,
+) {
+    val context = LocalContext.current
+    when (task) {
+        is BackupTask.Running -> AlertDialog(
+            onDismissRequest = {}, // can't be dismissed while files are being replaced
+            title = { Text("Restoring your backup…") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    LoadingIndicator(Modifier.size(48.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        task.steps.getOrNull(task.stepIndex) ?: "Restoring",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
+            confirmButton = {},
+        )
+
+        is BackupTask.Done -> AlertDialog(
+            onDismissRequest = {}, // the restart is required to load the restored data
+            title = { Text("Backup restored") },
+            text = { Text("Your data is back. Restart the app to finish.") },
+            confirmButton = { TextButton(onClick = onRestart) { Text("Restart app") } },
+        )
+
+        is BackupTask.Failed -> AlertDialog(
+            onDismissRequest = onSkip,
+            title = { Text("Couldn’t restore") },
+            text = { Text(task.message) },
+            confirmButton = {
+                TextButton(onClick = onRestore, enabled = backup != null) { Text("Try again") }
+            },
+            dismissButton = { TextButton(onClick = onSkip) { Text("Start fresh") } },
+        )
+
+        else -> {
+            val b = backup ?: return
+            val whenText = if (b.timeMillis > 0L) {
+                android.text.format.DateUtils.formatDateTime(
+                    context, b.timeMillis,
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE or
+                        android.text.format.DateUtils.FORMAT_SHOW_YEAR or
+                        android.text.format.DateUtils.FORMAT_SHOW_TIME,
+                )
+            } else "an earlier date"
+            val size = android.text.format.Formatter.formatShortFileSize(context, b.sizeBytes)
+            AlertDialog(
+                onDismissRequest = {}, // make the choice explicit
+                title = { Text("Backup found") },
+                text = {
+                    Text(
+                        "We found a backup in ${b.source.label} from $whenText ($size).\n\n" +
+                            "Restore it to bring back your notes, people, hours and settings? " +
+                            "If you start fresh, your next backup will replace it."
+                    )
+                },
+                confirmButton = { TextButton(onClick = onRestore) { Text("Restore") } },
+                dismissButton = { TextButton(onClick = onSkip) { Text("Start fresh") } },
+            )
+        }
     }
 }
