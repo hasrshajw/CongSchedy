@@ -100,6 +100,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -1552,6 +1555,8 @@ private fun SetupSwitchRow(
  * Google is the only way in. As soon as the account is connected the wizard moves on to the Restore
  * page. It reuses the Drive sign-in used by Backup, so the same account also keeps the user's
  * backups in their own hidden Drive app folder.
+ *
+ * Single bottom CTA: **Sign in** launches Google Sign-In (no separate mid-screen Google button).
  */
 @Composable
 private fun LoginStep(onSignedIn: () -> Unit) {
@@ -1592,98 +1597,172 @@ private fun LoginStep(onSignedIn: () -> Unit) {
         }
     }
 
+    fun startSignIn() {
+        if (connecting || connected) return
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        startDriveSignIn(context, launcher)
+    }
+
     StepScaffold(
-        ctaLabel = "Continue",
-        onCta = onSignedIn,
+        ctaLabel = when {
+            connecting -> "Signing in…"
+            connected -> "Continue"
+            else -> "Sign in"
+        },
+        onCta = {
+            if (connected) onSignedIn() else startSignIn()
+        },
         scrollable = false,
-        ctaEnabled = connected,
+        ctaEnabled = !connecting,
+        ctaIcon = if (connected) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Person,
     ) {
+        Spacer(Modifier.height(8.dp))
         Text(
             buildAnnotatedString {
-                append("Sign in with\n")
-                withStyle(SpanStyle(color = colors.primary)) { append("Google") }
+                append("Welcome back.\n")
+                withStyle(SpanStyle(color = colors.primary)) { append("Sign in with Google") }
             },
             style = MaterialTheme.typography.headlineLargeEmphasized.copy(lineHeight = 40.sp),
             color = colors.onBackground,
             modifier = Modifier.revealOnEnter(0)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
-            "A Google account is required. It keeps your data backed up privately in your own Google Drive.",
+            "One account unlocks private backups and lets you restore everything if you switch phones or reinstall.",
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
             modifier = Modifier.revealOnEnter(1)
         )
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(28.dp))
 
+        // Benefit cards — same grouped style as the notifications step
+        val outer = 28.dp
+        val inner = 6.dp
         Column(
             Modifier.fillMaxWidth().revealOnEnter(2),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (connected) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = colors.primaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
+            SignInBenefitRow(
+                icon = Icons.Outlined.Lock,
+                title = "Private by design",
+                description = "Backups live in your hidden Drive app folder — only this app can open them.",
+                shape = RoundedCornerShape(outer, outer, inner, inner),
+            )
+            SignInBenefitRow(
+                icon = Icons.Outlined.CloudDone,
+                title = "Always backed up",
+                description = "Notes, people, hours and settings stay safe without you thinking about it.",
+                shape = RoundedCornerShape(inner),
+            )
+            SignInBenefitRow(
+                icon = Icons.Outlined.PhoneAndroid,
+                title = "Move between devices",
+                description = "Sign in on a new phone and restore your ministry data in a few taps.",
+                shape = RoundedCornerShape(inner, inner, outer, outer),
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        if (connected) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = colors.primaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .revealOnEnter(3),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(colors.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Check, null, tint = colors.onPrimary)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text("Signed in", style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onPrimaryContainer)
-                            if (!email.isNullOrBlank()) {
-                                Text(email, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.8f))
-                            }
+                        Icon(Icons.Default.Check, null, tint = colors.onPrimary)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            "Signed in",
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = colors.onPrimaryContainer,
+                        )
+                        if (!email.isNullOrBlank()) {
+                            Text(
+                                email,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+                            )
                         }
                     }
-                }
-            } else {
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        startDriveSignIn(context, launcher)
-                    },
-                    enabled = !connecting,
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-                    modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
-                ) {
-                    if (connecting) {
-                        LoadingIndicator(Modifier.size(28.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Connecting…")
-                    } else {
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(Color.White),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text("Continue with Google")
-                    }
-                }
-                if (!error.isNullOrBlank()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.error,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
+            Spacer(Modifier.height(12.dp))
+        } else if (!error.isNullOrBlank()) {
+            Text(
+                error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .revealOnEnter(3),
+            )
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Text(
+                "Tap Sign in below to continue with your Google account.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .revealOnEnter(3),
+            )
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** One benefit line on the sign-in step (matches notifications feature-row look). */
+@Composable
+private fun SignInBenefitRow(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    shape: RoundedCornerShape,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmallEmphasized, color = colors.onSurface)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
     }
 }
 
