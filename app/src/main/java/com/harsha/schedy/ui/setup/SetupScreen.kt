@@ -1,8 +1,9 @@
 /**
  * Ministry Assistant — Setup Wizard (Material 3 Expressive)
  *
- * 5 focused steps:  Welcome  →  Notifications  →  Bible download  →  Monthly goal  →  Google sign-in
- * (+ a 6th "Restore your data" page, only when an earlier backup is found after sign-in)
+ * 6 focused steps:  Welcome  →  Notifications  →  Bible download  →  Monthly goal  →  Google sign-in
+ * →  Restore. Sign-in moves to the Restore page by itself; that page looks for an earlier backup and
+ * offers Restore / Skip, or "Start using app" when there is none.
  *
  * Motion comes from ui/theme/Motion.kt (spatial / effects springs, MotionTransitions,
  * revealOnEnter, pressScale), shapes from MaterialShapes + AppShapes, type from Lexend Typography.
@@ -166,6 +167,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -220,9 +222,7 @@ private const val STEP_BIBLE = 2
 private const val STEP_GOAL = 3
 private const val STEP_LOGIN = 4
 private const val STEP_RESTORE = 5
-private const val STEP_COUNT = 5
-// The restore page only exists when a previous backup was found, so it adds one dot.
-private const val STEP_COUNT_WITH_RESTORE = 6
+private const val STEP_COUNT = 6
 
 private const val GOAL_MIN = 1
 private const val GOAL_MAX = 300
@@ -285,18 +285,15 @@ fun SetupWizardScreen(
 
     LaunchedEffect(Unit) { AppNotifications.ensureChannel(context) }
 
-    // Once Google is connected, look for a backup from a previous install / device. When one exists the
-    // wizard adds a "Restore" page after sign-in.
+    // Once Google is connected, look for a backup from a previous install / device. The Restore page
+    // shows the result.
     val googleConnected = BackupRepository.prefs.driveConnected
     var existingBackup by remember { mutableStateOf<ExistingBackup?>(null) }
-    var checkingBackup by remember { mutableStateOf(false) }
     var checkedBackup by remember { mutableStateOf(false) }
     LaunchedEffect(googleConnected) {
         if (googleConnected && !checkedBackup) {
-            checkingBackup = true
             existingBackup = BackupRepository.findExistingBackup(context)
             checkedBackup = true
-            checkingBackup = false
         }
     }
     val restoreBusy = restoreTaskOrNull(BackupRepository.task) is BackupTask.Running
@@ -333,7 +330,12 @@ fun SetupWizardScreen(
         openAppNotificationSettings(context)
     }
 
-    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing && !restoreBusy) { currentStep-- }
+    // The Restore page skips over sign-in on the way back, otherwise sign-in would forward here again.
+    fun goBack() {
+        currentStep = if (currentStep == STEP_RESTORE) STEP_GOAL else currentStep - 1
+    }
+
+    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing && !restoreBusy) { goBack() }
     // Ignore back while handing over to Home, and while backup files are being replaced.
     BackHandler(enabled = finishing || restoreBusy) { }
 
@@ -358,9 +360,9 @@ fun SetupWizardScreen(
         ) {
             SetupTopBar(
                 step = currentStep,
-                stepCount = if (existingBackup != null) STEP_COUNT_WITH_RESTORE else STEP_COUNT,
+                stepCount = STEP_COUNT,
                 hidden = finishing || restoreBusy,
-                onBack = { if (!restoreBusy) currentStep-- },
+                onBack = { if (!restoreBusy) goBack() },
             )
 
             AnimatedContent(
@@ -411,21 +413,20 @@ fun SetupWizardScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         },
-                        onContinue = { currentStep = STEP_LOGIN },
+                        onContinue = {
+                            currentStep = if (googleConnected) STEP_RESTORE else STEP_LOGIN
+                        },
                     )
 
                     STEP_LOGIN -> LoginStep(
-                        finishing = finishing,
-                        checkingBackup = checkingBackup,
-                        backupFound = existingBackup != null,
-                        onFinish = {
-                            if (existingBackup != null) currentStep = STEP_RESTORE else finishSetup()
-                        },
+                        onSignedIn = { currentStep = STEP_RESTORE },
                     )
 
                     STEP_RESTORE -> RestoreStep(
                         backup = existingBackup,
-                        onStartFresh = {
+                        checking = !checkedBackup,
+                        finishing = finishing,
+                        onFinish = {
                             BackupRepository.dismissTask()
                             finishSetup()
                         },
@@ -1320,6 +1321,7 @@ private fun StepScaffold(
     scrollable: Boolean = true,
     ctaEnabled: Boolean = true,
     ctaIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowForward,
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -1335,6 +1337,7 @@ private fun StepScaffold(
                 .then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier),
             content = content
         )
+        footer()
         Box(Modifier.revealOnEnter(7)) {
             BigCtaButton(ctaLabel, onCta, enabled = ctaEnabled, icon = ctaIcon)
         }
@@ -1546,17 +1549,12 @@ private fun SetupSwitchRow(
 // ── Google sign-in (final step) ─────────────────────────────────────────────
 
 /**
- * Last step. Google is the only way in: "Start using the app" stays disabled until the Google
- * account is connected. It reuses the Drive sign-in used by Backup, so the same account also
- * keeps the user's backups in their own hidden Drive app folder.
+ * Google is the only way in. As soon as the account is connected the wizard moves on to the Restore
+ * page. It reuses the Drive sign-in used by Backup, so the same account also keeps the user's
+ * backups in their own hidden Drive app folder.
  */
 @Composable
-private fun LoginStep(
-    finishing: Boolean,
-    checkingBackup: Boolean,
-    backupFound: Boolean,
-    onFinish: () -> Unit,
-) {
+private fun LoginStep(onSignedIn: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
@@ -1568,6 +1566,7 @@ private fun LoginStep(
 
     // An earlier Google session on this device counts as already signed in.
     LaunchedEffect(Unit) { BackupRepository.refreshDriveSession(context) }
+    LaunchedEffect(connected) { if (connected) onSignedIn() }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -1594,15 +1593,10 @@ private fun LoginStep(
     }
 
     StepScaffold(
-        ctaLabel = when {
-            connected && checkingBackup -> "Checking for backup…"
-            backupFound -> "Continue"
-            else -> "Start using the app"
-        },
-        onCta = onFinish,
+        ctaLabel = "Continue",
+        onCta = onSignedIn,
         scrollable = false,
-        ctaEnabled = connected && !finishing && !checkingBackup,
-        ctaIcon = if (backupFound) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Check,
+        ctaEnabled = connected,
     ) {
         Text(
             buildAnnotatedString {
@@ -1651,24 +1645,6 @@ private fun LoginStep(
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(16.dp))
-                when {
-                    checkingBackup -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(Modifier.size(24.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Looking for an earlier backup…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                    backupFound -> Text(
-                        "We found a backup of your data. Continue to restore it.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.primary,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             } else {
                 Button(
@@ -1724,7 +1700,9 @@ private fun restoreTaskOrNull(t: BackupTask): BackupTask? = when (t) {
 @Composable
 private fun RestoreStep(
     backup: ExistingBackup?,
-    onStartFresh: () -> Unit,
+    checking: Boolean,
+    finishing: Boolean,
+    onFinish: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -1733,131 +1711,124 @@ private fun RestoreStep(
     val running = task is BackupTask.Running
     val done = task is BackupTask.Done
     val failed = task is BackupTask.Failed
+    val looking = checking && task == null
+    val noBackup = !checking && backup == null && task == null
 
     StepScaffold(
         ctaLabel = when {
             running -> "Restoring…"
             done -> "Restart app"
+            looking -> "Checking for backup…"
+            noBackup -> "Start using app"
             failed -> "Try again"
             else -> "Restore my data"
         },
         onCta = {
             when {
                 done -> restartApp(context)
+                noBackup -> onFinish()
                 backup != null -> {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     BackupRepository.restoreExisting(context, backup)
                 }
             }
         },
-        ctaEnabled = !running && (done || backup != null),
-        ctaIcon = if (done) Icons.Default.Refresh else Icons.Default.Restore,
+        scrollable = false,
+        ctaEnabled = !running && !finishing && (done || noBackup || backup != null),
+        ctaIcon = when {
+            done -> Icons.Default.Refresh
+            noBackup -> Icons.Default.Check
+            else -> Icons.Default.Restore
+        },
+        footer = {
+            if (!running && !done && !looking && !noBackup) {
+                TextButton(
+                    onClick = onFinish,
+                    enabled = !finishing,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text("Skip") }
+                Spacer(Modifier.height(4.dp))
+            }
+        },
     ) {
-        Spacer(Modifier.height(8.dp))
-        HeroBadge(
-            icon = if (done) Icons.Default.Check else Icons.Default.Restore,
-            modifier = Modifier.revealOnEnter(0),
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            if (done) "All set," else "Welcome back,",
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Light),
-            color = scheme.onBackground,
-            modifier = Modifier.revealOnEnter(1),
-        )
-        Text(
-            if (done) "data restored" else "restore your data",
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
-            color = scheme.primary,
-            modifier = Modifier.revealOnEnter(2),
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            when {
-                done -> "Everything is back. Restart the app once to finish. Setup won’t ask again."
-                running -> "Hang on, this only takes a moment. Please keep the app open."
-                else -> "We found a backup from your earlier use of the app. Restore it to pick up right where you left off."
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.revealOnEnter(3),
-        )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // The page never scrolls, so the decorative badge is dropped when height is tight.
+            val showBadge = maxHeight >= if (failed) 460.dp else 380.dp
 
-        Spacer(Modifier.height(24.dp))
+            Column(Modifier.fillMaxSize()) {
+                if (showBadge) {
+                    Spacer(Modifier.height(8.dp))
+                    HeroBadge(
+                        icon = if (done || noBackup) Icons.Default.Check else Icons.Default.Restore,
+                        modifier = Modifier.revealOnEnter(0),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+                Text(
+                    when {
+                        done || noBackup -> "All set,"
+                        looking -> "One moment,"
+                        else -> "Welcome back,"
+                    },
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Light),
+                    color = scheme.onBackground,
+                    modifier = Modifier.revealOnEnter(1),
+                )
+                Text(
+                    when {
+                        done -> "data restored"
+                        noBackup -> "let’s begin"
+                        looking -> "checking backup"
+                        else -> "restore data"
+                    },
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = scheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.revealOnEnter(2),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when {
+                        done -> "Restart the app once to finish."
+                        running -> "Please keep the app open."
+                        looking -> "Looking for an earlier backup."
+                        noBackup -> "No earlier backup was found."
+                        else -> "Get back your notes, people and hours."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.revealOnEnter(3),
+                )
 
-        if (task is BackupTask.Running) {
-            RestoreProgressCard(task, Modifier.revealOnEnter(4))
-        } else if (!done) {
-            if (backup != null) {
-                BackupFoundCard(backup, Modifier.revealOnEnter(4))
-                Spacer(Modifier.height(12.dp))
-                val items = listOf("Notes and folders", "People and visit records", "Hours, goals and settings")
-                val outer = 28.dp
-                val inner = 6.dp
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.revealOnEnter(5),
-                ) {
-                    items.forEachIndexed { index, label ->
-                        val shape = when (index) {
-                            0 -> RoundedCornerShape(outer, outer, inner, inner)
-                            items.lastIndex -> RoundedCornerShape(inner, inner, outer, outer)
-                            else -> RoundedCornerShape(inner)
-                        }
-                        Surface(shape = shape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(14.dp))
-                                Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
-                            }
-                        }
+                Spacer(Modifier.height(20.dp))
+
+                if (task is BackupTask.Running) {
+                    RestoreProgressCard(task, Modifier.revealOnEnter(4))
+                } else if (looking) {
+                    LoadingIndicator(Modifier.size(48.dp).align(Alignment.CenterHorizontally))
+                } else if (!done && backup != null) {
+                    BackupFoundCard(backup, Modifier.revealOnEnter(4))
+                }
+
+                if (task is BackupTask.Failed) {
+                    Spacer(Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            task.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onErrorContainer,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(16.dp),
+                        )
                     }
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(28.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Looking for your backup…", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
             }
         }
-
-        if (task is BackupTask.Failed) {
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = scheme.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    task.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onErrorContainer,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-
-        if (!running && !done) {
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                onClick = onStartFresh,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) { Text("Start fresh instead") }
-            Text(
-                "Starting fresh keeps the old backup until your next backup replaces it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
