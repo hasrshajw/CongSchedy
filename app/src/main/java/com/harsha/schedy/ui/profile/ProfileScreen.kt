@@ -15,6 +15,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,9 +29,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Group
@@ -54,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.content.Intent
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.harsha.schedy.data.AccountRepository
@@ -71,7 +76,9 @@ import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.rememberAppFeedback
 import com.harsha.schedy.ui.theme.revealOnEnter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ── Design tokens (same family as About / Notifications / Permissions) ─────
 private val ScreenMargin = AppTokens.ScreenMargin
@@ -109,6 +116,7 @@ fun ProfileScreen(
     val totalMinutes = remember { HoursRepository.entries.sumOf { it.minutes } }
 
     var showSignOutSheet by rememberSaveable { mutableStateOf(false) }
+    var showDeleteAllSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         BackupRepository.refreshDriveSession(context)
@@ -270,11 +278,16 @@ fun ProfileScreen(
                 }
             }
 
-            // ── Sign out ──
-            if (driveConnected) {
-                Spacer(Modifier.height(SectionGap))
-                Box(Modifier.revealOnEnter(index = 3, playOnceKey = "profile-signout")) {
-                    val height = ButtonDefaults.MediumContainerHeight
+            // ── Sign out & delete ──
+            Spacer(Modifier.height(SectionGap))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .revealOnEnter(index = 3, playOnceKey = "profile-signout"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val height = ButtonDefaults.MediumContainerHeight
+                if (driveConnected) {
                     val source = remember { MutableInteractionSource() }
                     FilledTonalButton(
                         onClick = { feedback.click(); showSignOutSheet = true },
@@ -298,17 +311,65 @@ fun ProfileScreen(
                         Text("Sign out", style = ButtonDefaults.textStyleFor(height))
                     }
                 }
+                val deleteSource = remember { MutableInteractionSource() }
+                OutlinedButton(
+                    onClick = { feedback.click(); showDeleteAllSheet = true },
+                    interactionSource = deleteSource,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = colors.error,
+                    ),
+                    border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.contentPaddingFor(height),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height)
+                ) {
+                    Icon(
+                        Icons.Outlined.DeleteForever,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.iconSizeFor(height))
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+                    Text("Delete all data", style = ButtonDefaults.textStyleFor(height))
+                }
             }
         }
     }
 
+    val scope = rememberCoroutineScope()
+
     if (showSignOutSheet) {
         SignOutSheet(
             onDismiss = { showSignOutSheet = false },
-            onConfirm = {
+            onKeepData = {
                 feedback.confirm()
                 BackupRepository.disconnectDrive(context)
-            }
+            },
+            onDeleteLocal = {
+                feedback.confirm()
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        BackupRepository.wipeLocalData(context)
+                    }
+                    restartAppFresh(context)
+                }
+            },
+        )
+    }
+
+    if (showDeleteAllSheet) {
+        DeleteAllDataSheet(
+            onDismiss = { showDeleteAllSheet = false },
+            onConfirm = {
+                feedback.confirm()
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        BackupRepository.wipeLocalAndCloudData(context)
+                    }
+                    restartAppFresh(context)
+                }
+            },
         )
     }
 }
@@ -663,9 +724,116 @@ private fun BackupListRow(row: BackupRow, index: Int, count: Int) {
     }
 }
 
-/** Sign-out confirmation as a bottom sheet (same pattern as the Gen-Z setup sheet). */
+/** Sign-out: keep local data, or wipe this device and return to first-run setup. */
 @Composable
 private fun SignOutSheet(
+    onDismiss: () -> Unit,
+    onKeepData: () -> Unit,
+    onDeleteLocal: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val height = ButtonDefaults.MediumContainerHeight
+
+    fun close(after: () -> Unit = {}) {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss(); after() }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ShapeTile(MaterialShapes.Cookie9Sided.toShape(), colors.errorContainer, size = 56.dp) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.Logout,
+                        contentDescription = null,
+                        tint = colors.onErrorContainer,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Sign out?", style = typography.titleLargeEmphasized)
+                    Text(
+                        "Disconnect Google Drive from this app.",
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                "Choose what happens to data on this device. Cloud backups are not changed when you only sign out.",
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = { close(after = onKeepData) },
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.contentPaddingFor(height),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height)
+                ) {
+                    Text("Keep data & sign out", style = ButtonDefaults.textStyleFor(height), maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = { close(after = onDeleteLocal) },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                    ),
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.contentPaddingFor(height),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height)
+                ) {
+                    Text("Delete local data & sign out", style = ButtonDefaults.textStyleFor(height), maxLines = 2)
+                }
+                TextButton(
+                    onClick = { close() },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height)
+                ) {
+                    Text("Cancel", style = ButtonDefaults.textStyleFor(height))
+                }
+            }
+            Text(
+                "Delete local data removes notes, people, hours and settings on this phone and opens the app like a new install. Drive backups stay until you use Delete all data.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
+/** Permanently erase local data and the Google Drive app backup, then restart to setup. */
+@Composable
+private fun DeleteAllDataSheet(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -692,7 +860,7 @@ private fun SignOutSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -700,23 +868,23 @@ private fun SignOutSheet(
             ) {
                 ShapeTile(MaterialShapes.Cookie9Sided.toShape(), colors.errorContainer, size = 56.dp) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.Logout,
+                        Icons.Filled.DeleteForever,
                         contentDescription = null,
                         tint = colors.onErrorContainer,
                         modifier = Modifier.size(28.dp)
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Sign out?", style = typography.titleLargeEmphasized)
+                    Text("Delete all data?", style = typography.titleLargeEmphasized)
                     Text(
-                        "Disconnect Google Drive from this app.",
+                        "This cannot be undone.",
                         style = typography.bodyMedium,
-                        color = colors.onSurfaceVariant
+                        color = colors.error
                     )
                 }
             }
             Text(
-                "Your data stays on this device. You can reconnect later to restore or upload backups.",
+                "Removes everything on this device and the private backup in Google Drive for this app. You will return to the first-run setup screen.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -741,9 +909,16 @@ private fun SignOutSheet(
                     modifier = Modifier
                         .weight(1.4f)
                         .heightIn(min = height)
-                ) { Text("Sign out", style = ButtonDefaults.textStyleFor(height), maxLines = 1) }
+                ) { Text("Delete everything", style = ButtonDefaults.textStyleFor(height), maxLines = 1) }
             }
         }
     }
+}
+
+/** Full process restart so repositories and setup gate load as a fresh install. */
+private fun restartAppFresh(context: Context) {
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+    context.startActivity(Intent.makeRestartActivityTask(intent.component))
+    Runtime.getRuntime().exit(0)
 }
 

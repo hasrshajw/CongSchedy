@@ -70,6 +70,36 @@ object DriveBackup {
         CrashReporter.attempt("DriveBackup") { signInClient(context).signOut() }
     }
 
+    /**
+     * Permanently deletes the app backup from Google Drive appDataFolder (if present).
+     * Safe to call when signed in; no-ops when there is no backup or no session.
+     * Returns true when a file was deleted, false when there was nothing to delete.
+     */
+    fun deleteRemoteBackup(context: Context): Boolean {
+        val account = lastSignedInAccount(context) ?: return false
+        if (!hasAppDataScope(account)) return false
+        val token = accessToken(context, account)
+        val id = findBackupFileId(token) ?: return false
+        val url = URL("$DRIVE_API/files/$id")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            setRequestProperty("Authorization", "Bearer $token")
+            connectTimeout = 30_000
+            readTimeout = 30_000
+        }
+        try {
+            val code = conn.responseCode
+            // 204 No Content = deleted; 404 = already gone
+            if (code != 204 && code != 200 && code != 404) {
+                val body = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IOException("Drive delete failed ($code): $body")
+            }
+            return code == 204 || code == 200
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun accessToken(context: Context, account: GoogleSignInAccount): String {
         val acct = account.account
             ?: throw IOException("No Google account on the signed-in session")

@@ -865,6 +865,78 @@ object BackupRepository {
         update { it.copy(driveConnected = false, driveAccount = null, drivePhoto = null) }
     }
 
+    /**
+     * Wipes all local app data (prefs, files, databases) so the next launch looks like a
+     * fresh install. Does **not** touch Google Drive. Caller should restart the process
+     * afterwards so in-memory repositories and Compose state reload cleanly.
+     *
+     * Also disconnects Drive account state and marks setup as incomplete.
+     */
+    fun wipeLocalData(ctx: Context) {
+        val app = ctx.applicationContext
+        CrashReporter.attempt("BackupRepository.wipeLocalData") {
+            // Stop any in-flight backup/sync work
+            job?.cancel()
+            syncJob?.cancel()
+            job = null
+            syncJob = null
+            restorePending = false
+            task = BackupTask.Idle
+
+            val root = dataRoot(app)
+            BACKUP_DATA_DIRS.forEach { dirName ->
+                val dir = File(root, dirName)
+                if (dir.isDirectory) {
+                    dir.listFiles()?.forEach { child ->
+                        // Keep the process able to write a clean setup_prefs after wipe
+                        deleteRecursivelyQuiet(child)
+                    }
+                }
+            }
+            // Explicit external backup folder if any
+            clearLocalBackup(app)
+
+            // Reset in-memory backup state
+            store = null
+            prefs = BackupPrefs()
+            localBackup = null
+            driveConnecting = false
+
+            // First-run again
+            SetupRepository.setSetupCompleted(app, false)
+            SetupRepository.setMonthlyGoal(app, SetupRepository.DEFAULT_MONTHLY_GOAL_HOURS)
+
+            // Sign out of Google so the next session starts disconnected
+            DriveBackup.signOut(app)
+        }
+    }
+
+    /**
+     * Deletes the remote Drive backup (if signed in), then wipes all local data.
+     * Caller must restart the app after this returns.
+     */
+    fun wipeLocalAndCloudData(ctx: Context) {
+        val app = ctx.applicationContext
+        CrashReporter.attempt("BackupRepository.wipeLocalAndCloudData") {
+            // Best-effort remote delete while we still have a session
+            if (prefs.driveConnected) {
+                try {
+                    DriveBackup.deleteRemoteBackup(app)
+                } catch (e: Exception) {
+                    CrashReporter.record("BackupRepository.wipeLocalAndCloudData", e, "Drive delete failed")
+                }
+            }
+        }
+        wipeLocalData(app)
+    }
+
+    private fun deleteRecursivelyQuiet(file: File) {
+        if (file.isDirectory) {
+            file.listFiles()?.forEach { deleteRecursivelyQuiet(it) }
+        }
+        file.delete()
+    }
+
     /** Upload a fresh zip into Drive appDataFolder (overwrites previous app backup). */
     fun backupToDrive(ctx: Context) {
         val app = ctx.applicationContext
