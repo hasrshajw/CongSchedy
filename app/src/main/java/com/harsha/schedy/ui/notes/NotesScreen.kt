@@ -484,7 +484,7 @@ fun NotesScreen(
                 endColor = colors.surface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(contentPadding.calculateTopPadding() + 96.dp)
+                    .height(contentPadding.calculateTopPadding() + 128.dp)
                     .align(Alignment.TopCenter),
             )
             Scaffold(

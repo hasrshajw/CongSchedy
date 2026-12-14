@@ -197,7 +197,7 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
             endColor = colors.surface,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(statusBarTop + 96.dp)
+                .height(statusBarTop + 128.dp)
                 .align(Alignment.TopCenter)
                 .offset(y = -statusBarTop),
         )
