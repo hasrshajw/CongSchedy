@@ -28,8 +28,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.harsha.schedy.ui.components.ExpressiveIconWell
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.mutableIntStateOf
@@ -196,51 +194,22 @@ private fun weekCaption(weekStartDay: Long, thisWeekDay: Long): String {
     }
 }
 
-/** The three kinds of meeting. Each gets its own accent so rows and cards read as one family. */
+/** The three kinds of meeting. */
 private enum class MeetingKind(val label: String, val icon: ImageVector) {
     Midweek("Midweek meeting", Icons.Outlined.Event),
     FieldService("Field Service meeting", Icons.AutoMirrored.Outlined.DirectionsWalk),
     Sunday("Sunday meeting", Icons.Outlined.WbSunny),
 }
 
-private data class MeetingColors(val container: Color, val content: Color)
-
-/**
- * Soft accents for the three meeting rows:
- * Midweek = blue, Field Service = teal, Sunday = rose.
- * Light fills + readable icons in both light and dark themes.
- * (Green and yellow/amber accents removed.)
- */
-@Composable
-private fun MeetingKind.colors(): MeetingColors {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return when (this) {
-        // Blue — calm, calendar-like
-        MeetingKind.Midweek -> if (dark) {
-            MeetingColors(Color(0xFF1A3A5C), Color(0xFF8AB4F8))
-        } else {
-            MeetingColors(Color(0xFFE8F0FE), Color(0xFF1967D2))
-        }
-        // Teal — outdoor / field (replaces green)
-        MeetingKind.FieldService -> if (dark) {
-            MeetingColors(Color(0xFF1A3538), Color(0xFF80CBC4))
-        } else {
-            MeetingColors(Color(0xFFE0F2F1), Color(0xFF00695C))
-        }
-        // Rose — warm Sunday (replaces yellow/amber)
-        MeetingKind.Sunday -> if (dark) {
-            MeetingColors(Color(0xFF3D1F2A), Color(0xFFF48FB1))
-        } else {
-            MeetingColors(Color(0xFFFCE4EC), Color(0xFFC2185B))
-        }
-    }
-}
-
-/** Cookie icon well tinted for a [MeetingKind] (Expressive shape, same family as the app's lists). */
+/** Neutral icon well for a [MeetingKind] (same family as the app's lists). */
 @Composable
 private fun MeetingKindWell(kind: MeetingKind, icon: ImageVector = kind.icon) {
-    val colors = kind.colors()
-    ExpressiveIconWell(icon = icon, containerColor = colors.container, contentColor = colors.content)
+    val colors = MaterialTheme.colorScheme
+    ExpressiveIconWell(
+        icon = icon,
+        containerColor = colors.surfaceContainerHighest,
+        contentColor = colors.onSurfaceVariant,
+    )
 }
 
 /**
@@ -256,7 +225,6 @@ private fun MeetingCard(
     off: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val kindColors = kind.colors()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -264,10 +232,6 @@ private fun MeetingCard(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "meetingCardCorner",
     )
-    // Full-card tint when scheduled; muted surface when off.
-    val cardBg = if (off) colors.surfaceContainerLow else kindColors.container
-    val titleColor = if (off) colors.onSurface else kindColors.content
-    val secondaryColor = if (off) colors.onSurfaceVariant else kindColors.content.copy(alpha = 0.72f)
     Card(
         onClick = onClick,
         modifier = modifier
@@ -275,7 +239,7 @@ private fun MeetingCard(
             .then(if (off) Modifier.alpha(0.7f) else Modifier)
             .pressScale(interaction, pressedScale = 0.98f),
         shape = RoundedCornerShape(corner),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
         interactionSource = interaction,
     ) {
         Row(
@@ -292,24 +256,19 @@ private fun MeetingCard(
                     contentColor = colors.onSurfaceVariant,
                 )
             } else {
-                // Stronger well on the tinted card so the icon still pops
-                ExpressiveIconWell(
-                    icon = kind.icon,
-                    containerColor = kindColors.content.copy(alpha = 0.18f),
-                    contentColor = kindColors.content,
-                )
+                MeetingKindWell(kind)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     kind.label,
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = titleColor,
+                    color = colors.onSurface,
                     maxLines = 1,
                 )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = secondaryColor,
+                    color = colors.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
@@ -319,7 +278,7 @@ private fun MeetingCard(
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = secondaryColor,
+                    tint = colors.onSurfaceVariant,
                 )
             }
         }
