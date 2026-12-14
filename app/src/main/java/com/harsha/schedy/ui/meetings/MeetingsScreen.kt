@@ -29,6 +29,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.harsha.schedy.ui.components.ExpressiveIconWell
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.mutableIntStateOf
@@ -204,13 +205,33 @@ private enum class MeetingKind(val label: String, val icon: ImageVector) {
 
 private data class MeetingColors(val container: Color, val content: Color)
 
+/**
+ * Soft Google-style accents for the three meeting rows:
+ * Midweek = blue, Field Service = green, Sunday = amber.
+ * Light fills + readable icons in both light and dark themes.
+ */
 @Composable
 private fun MeetingKind.colors(): MeetingColors {
-    val c = MaterialTheme.colorScheme
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return when (this) {
-        MeetingKind.Midweek -> MeetingColors(c.secondaryContainer, c.onSecondaryContainer)
-        MeetingKind.FieldService -> MeetingColors(c.primaryContainer, c.onPrimaryContainer)
-        MeetingKind.Sunday -> MeetingColors(c.tertiaryContainer, c.onTertiaryContainer)
+        // Google Blue — calm, calendar-like
+        MeetingKind.Midweek -> if (dark) {
+            MeetingColors(Color(0xFF1A3A5C), Color(0xFF8AB4F8))
+        } else {
+            MeetingColors(Color(0xFFE8F0FE), Color(0xFF1967D2))
+        }
+        // Google Green — outdoor / field
+        MeetingKind.FieldService -> if (dark) {
+            MeetingColors(Color(0xFF1E3A2F), Color(0xFF81C995))
+        } else {
+            MeetingColors(Color(0xFFE6F4EA), Color(0xFF137333))
+        }
+        // Google Yellow / amber — sunny Sunday
+        MeetingKind.Sunday -> if (dark) {
+            MeetingColors(Color(0xFF3D3420), Color(0xFFFDD663))
+        } else {
+            MeetingColors(Color(0xFFFEF7E0), Color(0xFFB06000))
+        }
     }
 }
 
