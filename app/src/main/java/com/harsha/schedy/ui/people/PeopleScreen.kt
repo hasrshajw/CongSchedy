@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +56,7 @@ import com.harsha.schedy.ui.components.SortMenuButton
 import com.harsha.schedy.ui.components.AppEmptyState
 import com.harsha.schedy.ui.components.ExpressiveIconWell
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.WavyBackground
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -184,11 +186,27 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
         derivedStateOf { listState.lastScrolledBackward || !listState.canScrollBackward }
     }
 
+    // The host pads this tab for the status bar; the waves reach up behind it so there is no seam.
+    val statusBarTop = if (com.harsha.schedy.ui.meetings.LocalChairmanPillShown.current) 0.dp
+    else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     Box(Modifier.fillMaxSize().background(colors.surface)) {
+        WavyBackground(
+            // Soft theme tone at the top dissolving into the page colour (same as Monthly progress).
+            startColor = lerp(colors.primaryContainer, colors.primary, 0.4f).copy(alpha = 0.7f),
+            endColor = colors.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(statusBarTop + 72.dp)
+                .align(Alignment.TopCenter)
+                .offset(y = -statusBarTop),
+        )
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 StudyTopBar(
+                    // Transparent so the waves show through the bar.
+                    containerColor = Color.Transparent,
                     title = "Directory",
                     // Record count lives under the title; the title itself doesn't move.
                     subtitle = "${records.size} record${if (records.size == 1) "" else "s"}",

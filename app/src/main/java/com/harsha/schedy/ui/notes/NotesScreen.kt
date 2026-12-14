@@ -96,6 +96,7 @@ import com.harsha.schedy.ui.components.AppSearchField
 import com.harsha.schedy.ui.components.SortMenuButton
 import com.harsha.schedy.ui.components.AppEmptyState
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.WavyBackground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -476,6 +477,15 @@ fun NotesScreen(
                 // bar areas show the notes colour on the pushed side and the menu colour on the other.
                 .background(colors.surface)
         ) {
+            // Wave texture behind the status bar + title area (this layer is edge-to-edge).
+            WavyBackground(
+                startColor = androidx.compose.ui.graphics.lerp(colors.primaryContainer, colors.primary, 0.4f).copy(alpha = 0.7f),
+                endColor = colors.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(contentPadding.calculateTopPadding() + 72.dp)
+                    .align(Alignment.TopCenter),
+            )
             Scaffold(
                 modifier = Modifier
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -488,6 +498,8 @@ fun NotesScreen(
                         subtitle = "${visible.size + shownGroups.size} note${if (visible.size + shownGroups.size == 1) "" else "s"}",
                         keepTitleInPlace = true,
                         scrollBehavior = scrollBehavior,
+                        // Transparent so the waves show through the bar.
+                        containerColor = Color.Transparent,
                     )
                 },
                 floatingActionButton = {
@@ -508,7 +520,7 @@ fun NotesScreen(
                         text = { Text("New note", style = typography.labelLargeEmphasized) },
                     )
                 },
-                containerColor = colors.surface
+                containerColor = Color.Transparent
             ) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     Column(
