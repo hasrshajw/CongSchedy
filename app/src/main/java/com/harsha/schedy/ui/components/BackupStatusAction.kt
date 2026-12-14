@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +48,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -86,12 +89,13 @@ private val SheetRadius = AppTokens.GroupOuter
 // It reads the real state from BackupRepository, so it animates for automatic syncs after
 // every change as well as manual backups, and shows the real reason when one fails.
 //
-//  - Synced:  quiet cloud-with-tick. Tap = back up now.
-//  - Syncing: tonal container + Expressive LoadingIndicator.
-//  - Success: primary fill, tick, springy pop + ripple ring + Confirm haptic.
-//  - Failed:  error container, cloud-off, damped shake + Reject haptic. Tap = reason sheet.
+//  - Synced:    quiet cloud-with-tick. Tap = back up now.
+//  - Syncing:   tonal container + Expressive LoadingIndicator.
+//  - Success:   primary fill, tick, springy pop + ripple ring + Confirm haptic.
+//  - Failed:    error container, cloud-off, damped shake + Reject haptic. Tap = reason sheet.
+//  - Conflict:  tertiary container, cloud-sync. Tap = choose keep-local or restore Drive.
 //
-// Hidden while "Back up automatically" is off and nothing is running or failed.
+// Hidden while "Back up automatically" is off and nothing is running, failed, or conflicting.
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -100,6 +104,12 @@ fun BackupStatusAction() {
     val visible = BackupRepository.prefs.autoBackup || status != BackupStatus.Synced
     var showSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // Auto-open the conflict sheet when a conflict is first detected.
+    LaunchedEffect(status) {
+        if (status == BackupStatus.Conflict) showSheet = true
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -109,12 +119,15 @@ fun BackupStatusAction() {
         BackupStatusButton(
             status = status,
             onClick = {
-                if (status == BackupStatus.Failed) showSheet = true else BackupRepository.retry()
+                when (status) {
+                    BackupStatus.Failed, BackupStatus.Conflict -> showSheet = true
+                    else -> BackupRepository.retry()
+                }
             },
         )
     }
 
-    // Close the sheet automatically if the status leaves Failed (e.g. a retry started).
+    // Close the sheet automatically if the status leaves Failed/Conflict (e.g. a retry started).
     if (showSheet && status == BackupStatus.Failed) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         fun dismiss(then: () -> Unit = {}) {
@@ -129,6 +142,24 @@ fun BackupStatusAction() {
             onDismissRequest = { showSheet = false },
             onRetry = { dismiss { BackupRepository.retry() } },
             onClose = { dismiss { BackupRepository.dismissFailure() } },
+        )
+    }
+
+    if (showSheet && status == BackupStatus.Conflict) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        fun dismiss(then: () -> Unit = {}) {
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                showSheet = false
+                then()
+            }
+        }
+        BackupConflictSheet(
+            sheetState = sheetState,
+            message = BackupRepository.conflict?.message
+                ?: "Google Drive has a different backup. Choose which data to keep.",
+            onDismissRequest = { showSheet = false },
+            onKeepLocal = { dismiss { BackupRepository.resolveConflictKeepLocal(context) } },
+            onRestore = { dismiss { BackupRepository.resolveConflictRestore(context) } },
         )
     }
 }
@@ -187,6 +218,7 @@ fun BackupStatusButton(
             BackupStatus.Syncing -> colors.secondaryContainer
             BackupStatus.Success -> colors.primary
             BackupStatus.Failed -> colors.errorContainer
+            BackupStatus.Conflict -> colors.tertiaryContainer
         },
         animationSpec = motion.defaultEffectsSpec(),
         label = "backupContainer",
@@ -197,6 +229,7 @@ fun BackupStatusButton(
             BackupStatus.Syncing -> colors.onSecondaryContainer
             BackupStatus.Success -> colors.onPrimary
             BackupStatus.Failed -> colors.onErrorContainer
+            BackupStatus.Conflict -> colors.onTertiaryContainer
         },
         animationSpec = motion.defaultEffectsSpec(),
         label = "backupContent",
@@ -208,6 +241,7 @@ fun BackupStatusButton(
         BackupStatus.Syncing -> "Backing up"
         BackupStatus.Success -> "Backup complete"
         BackupStatus.Failed -> "Backup failed, tap for details"
+        BackupStatus.Conflict -> "Backup conflict, tap to choose"
     }
 
     // Capture specs here: transitionSpec below is not a @Composable scope.
@@ -216,7 +250,7 @@ fun BackupStatusButton(
 
     FilledTonalIconButton(
         onClick = onClick,
-        enabled = status == BackupStatus.Synced || status == BackupStatus.Failed,
+        enabled = status == BackupStatus.Synced || status == BackupStatus.Failed || status == BackupStatus.Conflict,
         // No extra horizontal padding: the top bar already insets its actions by 4dp, so the
         // button's edge sits 8dp from the screen edge, mirroring the back button on the left.
         modifier = modifier
@@ -266,6 +300,7 @@ fun BackupStatusButton(
                 )
                 BackupStatus.Success -> Icon(Icons.Default.Check, contentDescription = "Backup complete")
                 BackupStatus.Failed -> Icon(Icons.Default.CloudOff, contentDescription = "Backup failed, tap for details")
+                BackupStatus.Conflict -> Icon(Icons.Default.CloudSync, contentDescription = "Backup conflict, tap to choose")
             }
         }
     }
@@ -337,6 +372,85 @@ private fun BackupFailureSheet(
             }
             TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
                 Text("Not now")
+            }
+        }
+    }
+}
+
+// Multi-device conflict: Drive has a newer backup; user must choose keep-local or restore.
+@Composable
+private fun BackupConflictSheet(
+    sheetState: SheetState,
+    message: String,
+    onDismissRequest: () -> Unit,
+    onKeepLocal: () -> Unit,
+    onRestore: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = SheetRadius, topEnd = SheetRadius),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(colors.tertiaryContainer, RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.CloudSync,
+                    contentDescription = null,
+                    tint = colors.onTertiaryContainer,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Different data on another device",
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onRestore,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.MediumContentPadding,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ButtonDefaults.MediumContainerHeight),
+            ) {
+                Text("Restore Drive backup", style = MaterialTheme.typography.titleMedium)
+            }
+            OutlinedButton(
+                onClick = onKeepLocal,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.MediumContentPadding,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ButtonDefaults.MediumContainerHeight),
+            ) {
+                Text("Keep this device’s data", style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = onDismissRequest, modifier = Modifier.fillMaxWidth()) {
+                Text("Decide later")
             }
         }
     }

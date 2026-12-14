@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admins = the same people listed in ADMIN_EMAILS for the admin panel. EDIT THIS LIST.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['REPLACE_WITH_ADMIN_EMAIL@example.com'];
+    }
+
+    // Version + change log of each schedule type: everyone reads, only admins write.
+    match /meta_data/{metaId} {
+      allow read: if metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates', 'members_updates'];
+      allow write: if isAdmin() && metaId in ['midweek_updates', 'sunday_updates', 'field_service_updates', 'members_updates'];
+    }
+
+    // Items carry their own `published` flag so no billed lookup of the parent is needed.
+
+    // Midweek: midweek_schedule/{id}/weeks/{weekId}
+    match /midweek_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+      match /weeks/{weekId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Sunday: sunday_schedule/{id}/meetings/{meetingId}
+    match /sunday_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+      match /meetings/{meetingId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Field service: field_service_schedule/{id}/days/{dayId}
+    match /field_service_schedule/{scheduleId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+      match /days/{dayId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Members: members/{memberId}. Everyone reads, only admins write.
+    // Keep this collection to non-sensitive fields (name, role, group, family): anyone with the app can read it.
+    match /members/{memberId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Signed-in app users: users/{uid} = { email, displayName, createdAt, memberId? }.
+    // The app (signed in with Google through Firebase) creates its own record and may keep email / displayName current.
+    // `memberId` (the link to a member) can only be written by an admin, so nobody can claim someone else's parts.
+    // Only the owner and admins can read a record, so emails are never visible to other app users.
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'createdAt']);
+      allow update: if (request.auth != null && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName'])
+          && request.resource.data.email == request.auth.token.email)
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

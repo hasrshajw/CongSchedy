@@ -62,6 +62,7 @@ fun StudyTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    scrolledContainerColor: Color? = null,   // null → tonal surfaceContainer once content scrolls under it
     // Screens are already padded for the status bar by their host, so no extra inset by default.
     windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
 ) {
@@ -73,7 +74,8 @@ fun StudyTopBar(
     }
     val barColors = TopAppBarDefaults.topAppBarColors(
         containerColor = containerColor,
-        scrolledContainerColor = if (containerColor == Color.Transparent) Color.Transparent else colors.surfaceContainer,
+        scrolledContainerColor = scrolledContainerColor
+            ?: if (containerColor == Color.Transparent) Color.Transparent else colors.surfaceContainer,
         titleContentColor = colors.onSurface,
         subtitleContentColor = colors.onSurfaceVariant,
         navigationIconContentColor = colors.onSurfaceVariant,

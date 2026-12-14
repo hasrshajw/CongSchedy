@@ -83,6 +83,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.harsha.schedy.data.BackupKind
 import com.harsha.schedy.data.BackupPrefs
+import com.harsha.schedy.data.AccountRepository
 import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.data.BackupTask
 import com.harsha.schedy.data.DriveBackup
@@ -177,6 +178,7 @@ fun BackupScreen(onBack: () -> Unit) {
             val account = signIn.getResult(ApiException::class.java)
             if (account != null && DriveBackup.hasAppDataScope(account)) {
                 BackupRepository.onDriveConnected(account.email, account.photoUrl?.toString())
+                AccountRepository.onGoogleSignedIn(context, account)
             } else {
                 BackupRepository.onDriveConnectFailed(
                     "Drive permission was not granted. Try Connect again and allow access."
@@ -397,7 +399,7 @@ fun BackupScreen(onBack: () -> Unit) {
     }
 }
 
-private fun restartApp(context: Context) {
+internal fun restartApp(context: Context) {
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     context.startActivity(Intent.makeRestartActivityTask(intent.component))
     Runtime.getRuntime().exit(0)
@@ -1027,7 +1029,7 @@ private fun BkRow(
 
 /** Loads a remote image (e.g. the Google profile photo) without extra dependencies. */
 @Composable
-private fun rememberRemoteImage(url: String?): ImageBitmap? {
+internal fun rememberRemoteImage(url: String?): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, url) {
         value = if (url.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {

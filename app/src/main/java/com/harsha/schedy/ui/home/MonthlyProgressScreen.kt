@@ -34,6 +34,7 @@ import com.harsha.schedy.data.HoursRepository
 import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.ui.components.ExpressiveBackButton
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.WavyBackground
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
 import com.harsha.schedy.ui.theme.AppTokens
 import com.harsha.schedy.ui.theme.ShapeLargeIncreased
@@ -93,7 +94,8 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
 
     // Header zone height: status bar is handled by the system; we cover
     // top bar + a little extra so the waves sit behind the title area only.
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarHeight = if (com.harsha.schedy.ui.meetings.LocalChairmanPillShown.current) 0.dp
+    else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerHeight = statusBarHeight + 72.dp
 
     Box(Modifier.fillMaxSize()) {
@@ -292,69 +294,6 @@ fun MonthlyProgressScreen(onBack: () -> Unit) {
                 }
             },
         )
-    }
-}
-
-/**
- * Exact Compose port of the Flutter [WavyBackgroundPainter] (same defaults):
- * waveHeight 6, 4.5 waves per line, line spacing 3.3, stroke 0.6, tilt -0.05 rad,
- * colour lerp [startColor] -> [endColor], and an alpha fade from 55% to 100% of the height.
- */
-@Composable
-private fun WavyBackground(
-    startColor: Color,
-    endColor: Color,
-    modifier: Modifier = Modifier,
-    waveHeight: Float = 8f,
-    wavesPerLine: Float = 4f,
-    lineSpacing: Float = 3.5f,
-    strokeWidth: Float = 0.6f,
-    fadeStart: Float = 0.55f,
-    fadeEnd: Float = 1.0f,
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val waveLength = w / wavesPerLine
-        val tilt = -0.05f // radians
-
-        // Flutter logical pixels == dp, so values are converted from dp.
-        val amp = waveHeight.dp.toPx()
-        val spacing = lineSpacing.dp.toPx()
-        val sw = strokeWidth.dp.toPx()
-        val step = 6.dp.toPx()
-
-        withTransform({
-            translate(w / 2f, h / 2f)
-            rotate(tilt * (180f / PI.toFloat()))
-            translate(-w / 2f, -h / 2f)
-        }) {
-            val extra = w * 0.3f
-            var y = -extra
-            while (y < h + extra) {
-                val t = (y / h).coerceIn(0f, 1f)
-                // Alpha mask equivalent (Flutter dstIn gradient), applied per line.
-                val fade = 1f - ((y / h - fadeStart) / (fadeEnd - fadeStart)).coerceIn(0f, 1f)
-
-                if (fade > 0.01f) {
-                    val base = lerp(startColor, endColor, t)
-                    val path = Path()
-                    var x = -extra
-                    path.moveTo(x, y)
-                    while (x <= w + extra) {
-                        val dy = sin((x / waveLength) * 2 * PI).toFloat() * amp
-                        path.lineTo(x, y + dy)
-                        x += step
-                    }
-                    drawPath(
-                        path = path,
-                        color = base.copy(alpha = base.alpha * fade),
-                        style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
-                y += spacing
-            }
-        }
     }
 }
 

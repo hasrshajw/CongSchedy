@@ -29,8 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.WorkspacePremium
+import com.harsha.schedy.ui.components.ExpressiveBackButton
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Security
@@ -46,8 +48,10 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,6 +77,10 @@ import com.harsha.schedy.ui.theme.pressScale as themePressScale
 import com.harsha.schedy.ui.theme.rememberAppFeedback
 import com.harsha.schedy.ui.theme.revealOnEnter
 import com.harsha.schedy.ui.components.StudyBarIconButton
+import com.harsha.schedy.ui.theme.ThemeMode
+import com.harsha.schedy.ui.theme.ThemeModeRepository
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.components.ExpressiveGroupedList
 import com.harsha.schedy.ui.components.ExpressiveIconWell
@@ -90,6 +98,7 @@ private val GroupOuter = AppTokens.GroupOuter
 private val GroupInner = AppTokens.GroupInner
 private val PressedCorner = AppTokens.PressedCorner
 private val ProfileCorner = AppTokens.ProfileCorner
+private val RowTileSize = 40.dp
 
 /**
  * Kept for screens that still call `Modifier.pressScale(source)` from this package; it now shares the
@@ -98,10 +107,72 @@ private val ProfileCorner = AppTokens.ProfileCorner
 @Composable
 internal fun Modifier.pressScale(source: MutableInteractionSource): Modifier = themePressScale(source)
 
+/** Settings page palette: soft lavender-grey page, pure white cards and buttons (light mode only). */
+private val SettingsPageColor = Color(0xFFEEEDF3)
+
+/**
+ * The colour Settings paints its page with (it swaps the app's background for a slightly cooler grey in light
+ * theme). The host Activity uses it behind the status and navigation bars so the page runs edge to edge.
+ */
+fun settingsPageBackground(base: androidx.compose.material3.ColorScheme): Color =
+    if (base.background.luminance() > 0.5f) SettingsPageColor else base.background
+private val SettingsCardColor = Color(0xFFFFFFFF)
+
 @Composable
 fun SettingsScreen(
     onOpenBibles: () -> Unit,
-    onOpenAppearance: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenGenZMode: () -> Unit = {},
+    onOpenCustomizeApp: () -> Unit = {},
+    onOpenWidgets: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenPermissions: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onClose: (() -> Unit)? = null
+) {
+    val base = MaterialTheme.colorScheme
+    val scheme = if (base.background.luminance() > 0.5f) {
+        base.copy(
+            background = SettingsPageColor,
+            surface = SettingsPageColor,
+            surfaceDim = SettingsPageColor,
+            surfaceContainerLowest = SettingsCardColor,
+            surfaceContainerLow = SettingsCardColor,
+            surfaceContainer = SettingsCardColor,
+            surfaceContainerHigh = SettingsCardColor,
+        )
+    } else base
+    MaterialExpressiveTheme(
+        colorScheme = scheme,
+        motionScheme = MaterialTheme.motionScheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+    ) {
+        SettingsScreenBody(
+            onOpenBibles = onOpenBibles,
+            onOpenProfile = onOpenProfile,
+            onOpenGenZMode = onOpenGenZMode,
+            onOpenCustomizeApp = onOpenCustomizeApp,
+            onOpenWidgets = onOpenWidgets,
+            onOpenNotifications = onOpenNotifications,
+            onOpenPermissions = onOpenPermissions,
+            onOpenBackup = onOpenBackup,
+            onOpenSecurity = onOpenSecurity,
+            onOpenTerms = onOpenTerms,
+            onOpenPrivacy = onOpenPrivacy,
+            onOpenAbout = onOpenAbout,
+            onClose = onClose
+        )
+    }
+}
+
+@Composable
+private fun SettingsScreenBody(
+    onOpenBibles: () -> Unit,
     onOpenProfile: () -> Unit = {},
     onOpenGenZMode: () -> Unit = {},
     onOpenCustomizeApp: () -> Unit = {},
@@ -129,21 +200,45 @@ fun SettingsScreen(
         "Last backup ${backupPrefs.lastBackupLabel()}"
     }
 
-    Scaffold(
-        topBar = {
-            StudyTopBar(
-                title = "Settings",
-                navigationIcon = {
-                    if (onClose != null) {
-                        StudyBarIconButton(
-                            onClick = onClose,
-                            icon = Icons.Default.Close,
-                            contentDescription = "Close",
-                        )
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text("Theme") },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { option ->
+                        val selected = ThemeModeRepository.mode == option
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        feedback.click()
+                                        ThemeModeRepository.set(option)
+                                        showThemeDialog = false
+                                    },
+                                )
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Spacer(Modifier.width(16.dp))
+                            Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
-                },
-            )
-        },
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+            shape = MaterialTheme.shapes.extraLargeIncreased,
+        )
+    }
+
+    Scaffold(
         containerColor = colors.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
@@ -155,6 +250,19 @@ fun SettingsScreen(
                 .padding(horizontal = ScreenMargin)
                 .padding(top = 8.dp, bottom = 32.dp)
         ) {
+            if (onClose != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    StudyBarIconButton(
+                        onClick = onClose,
+                        icon = Icons.Default.Close,
+                        contentDescription = "Close",
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             // ── Profile: compact + quiet (neutral surface) ──
             ProfileSignInCard(
                 onClick = go(onOpenProfile),
@@ -198,7 +306,7 @@ fun SettingsScreen(
                 title = "App",
                 modifier = Modifier.revealOnEnter(index = 3, playOnceKey = "settings-app"),
                 items = listOf(
-                    RowItem(Icons.Outlined.Palette, "Appearance", onClick = go(onOpenAppearance)),
+                    RowItem(Icons.Outlined.DarkMode, "Theme", ThemeModeRepository.mode.label, go { showThemeDialog = true }),
                     RowItem(Icons.Outlined.Notifications, "Notifications", onClick = go(onOpenNotifications)),
                     RowItem(Icons.Outlined.Tune, "Customize App", onClick = go(onOpenCustomizeApp)),
                     RowItem(Icons.Outlined.Widgets, "Widgets", "Home screen tiles", go(onOpenWidgets)),
@@ -501,22 +609,31 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = 84.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (signedIn) {
                 Surface(
                     shape = CircleShape,
-                    color = colors.secondaryContainer,
-                    modifier = Modifier.size(48.dp),
+                    color = colors.surfaceContainerHighest,
+                    modifier = Modifier.size(56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             initials,
                             style = typography.titleMediumEmphasized,
-                            color = colors.onSecondaryContainer,
+                            color = colors.onSurfaceVariant,
                         )
+                        // Google account photo covers the initials once loaded (initials stay as fallback).
+                        prefs.drivePhoto?.takeIf { it.isNotBlank() }?.let { photo ->
+                            com.harsha.schedy.ui.components.RemoteImage(
+                                url = photo,
+                                contentDescription = "Profile photo",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            )
+                        }
                     }
                 }
                 Column(
@@ -547,7 +664,9 @@ private fun ProfileSignInCard(onClick: () -> Unit, modifier: Modifier = Modifier
             } else {
                 ExpressiveIconWell(
                     icon = Icons.Outlined.Person,
-                    size = 48.dp,
+                    size = 56.dp,
+                    containerColor = colors.surfaceContainerHighest,
+                    contentColor = colors.onSurfaceVariant,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -616,8 +735,8 @@ private fun SettingsListItem(
     val pressed by interaction.collectIsPressedAsState()
     val shape = rememberGroupShape(pos, pressed)
     // One tile colour for every row: icons read as a family, colour is reserved for Gen-Z.
-    val tileColor = colors.secondaryContainer
-    val tileContent = colors.onSecondaryContainer
+    val tileColor = colors.surfaceContainerHighest   // neutral grey, not the green theme
+    val tileContent = colors.onSurfaceVariant
 
     val container by animateColorAsState(
         targetValue = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
@@ -660,14 +779,17 @@ private fun SettingsListItem(
                     SpinningShapeTile(
                         icon = leadingIcon,
                         shape = MaterialShapes.Sunny.toShape(),
-                        container = colors.tertiaryContainer,
-                        content = colors.onTertiaryContainer,
+                        container = tileColor,
+                        content = tileContent,
                         clockwise = false,
                         periodMillis = 30_000,
+                        size = RowTileSize,
                     )
                 } else {
                     ExpressiveIconWell(
                         icon = leadingIcon,
+                        size = RowTileSize,
+                        iconSize = 22.dp,
                         containerColor = tileColor,
                         contentColor = tileContent,
                     )
@@ -688,7 +810,10 @@ private fun SettingsListItem(
                 supportingColor = secondary,
                 trailingIconColor = secondary,
             ),
-            modifier = Modifier.fillMaxWidth()
+            // Slightly tighter than the Material defaults (56/72dp + 44dp tile): 56dp one-line, 64dp two-line.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (subtitle != null) 64.dp else 56.dp),
         )
     }
 }

@@ -1,7 +1,9 @@
 /**
  * Ministry Assistant — Setup Wizard (Material 3 Expressive)
  *
- * 5 focused steps:  Welcome  →  Notifications  →  Bible download  →  Monthly goal  →  Color palette
+ * 6 focused steps:  Welcome  →  Notifications  →  Bible download  →  Monthly goal  →  Google sign-in
+ * →  Restore. Sign-in moves to the Restore page by itself; that page looks for an earlier backup and
+ * offers Restore / Skip, or "Start using app" when there is none.
  *
  * Motion comes from ui/theme/Motion.kt (spatial / effects springs, MotionTransitions,
  * revealOnEnter, pressScale), shapes from MaterialShapes + AppShapes, type from Lexend Typography.
@@ -94,7 +96,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
@@ -116,6 +120,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.toShape
@@ -162,6 +167,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -173,13 +179,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.harsha.schedy.ui.components.ExpressiveBackButton
-import com.harsha.schedy.ui.theme.AppearanceRepository
-import com.harsha.schedy.ui.theme.isAdaptiveSupported
 import com.harsha.schedy.ui.theme.Motion
 import com.harsha.schedy.ui.theme.MotionTransitions
-import com.harsha.schedy.ui.theme.PaletteColors
-import com.harsha.schedy.ui.theme.ThemePalette
-import com.harsha.schedy.ui.theme.paletteColorScheme
 import com.harsha.schedy.ui.theme.StudyDeepGreen
 import com.harsha.schedy.ui.theme.StudyDeepGreenDarkMode
 import com.harsha.schedy.ui.theme.StudyEmerald
@@ -187,7 +188,18 @@ import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.revealOnEnter
 import com.harsha.schedy.notifications.AppNotifications
+import com.harsha.schedy.data.AccountRepository
+import com.harsha.schedy.data.BackupKind
+import com.harsha.schedy.data.BackupRepository
+import com.harsha.schedy.data.ExistingBackup
+import com.harsha.schedy.ui.settings.restartApp
+import com.harsha.schedy.data.BackupTask
+import com.harsha.schedy.data.DriveBackup
 import com.harsha.schedy.data.SetupRepository
+import com.harsha.schedy.telemetry.CrashReporter
+import com.harsha.schedy.ui.components.startDriveSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.common.api.ApiException
 import com.harsha.schedy.ui.legal.PrivacyScreen
 import com.harsha.schedy.ui.legal.TermsScreen
 import com.harsha.schedy.scripture.BibleData
@@ -208,8 +220,9 @@ private const val STEP_WELCOME = 0
 private const val STEP_NOTIFICATIONS = 1
 private const val STEP_BIBLE = 2
 private const val STEP_GOAL = 3
-private const val STEP_PALETTE = 4
-private const val STEP_COUNT = 5
+private const val STEP_LOGIN = 4
+private const val STEP_RESTORE = 5
+private const val STEP_COUNT = 6
 
 private const val GOAL_MIN = 1
 private const val GOAL_MAX = 300
@@ -272,6 +285,29 @@ fun SetupWizardScreen(
 
     LaunchedEffect(Unit) { AppNotifications.ensureChannel(context) }
 
+    // Once Google is connected, look for a backup from a previous install / device. The Restore page
+    // shows the result.
+    val googleConnected = BackupRepository.prefs.driveConnected
+    var existingBackup by remember { mutableStateOf<ExistingBackup?>(null) }
+    var checkedBackup by remember { mutableStateOf(false) }
+    LaunchedEffect(googleConnected) {
+        if (googleConnected && !checkedBackup) {
+            existingBackup = BackupRepository.findExistingBackup(context)
+            checkedBackup = true
+        }
+    }
+    val restoreBusy = restoreTaskOrNull(BackupRepository.task) is BackupTask.Running
+
+    fun finishSetup() {
+        if (finishing) return
+        finishing = true
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        SetupRepository.setMonthlyGoal(context, monthlyGoal)
+        onGoalChosen(monthlyGoal)
+        // MainActivity cross-fades the wizard into Home (short tween, no spring).
+        onFinished()
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -294,8 +330,14 @@ fun SetupWizardScreen(
         openAppNotificationSettings(context)
     }
 
-    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing) { currentStep-- }
-    BackHandler(enabled = finishing) { /* ignore back while handing over to Home */ }
+    // The Restore page skips over sign-in on the way back, otherwise sign-in would forward here again.
+    fun goBack() {
+        currentStep = if (currentStep == STEP_RESTORE) STEP_GOAL else currentStep - 1
+    }
+
+    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing && !restoreBusy) { goBack() }
+    // Ignore back while handing over to Home, and while backup files are being replaced.
+    BackHandler(enabled = finishing || restoreBusy) { }
 
     Box(
         modifier = modifier
@@ -316,7 +358,12 @@ fun SetupWizardScreen(
                 .fillMaxSize()
                 .navigationBarsPadding()
         ) {
-            SetupTopBar(step = currentStep, hidden = finishing, onBack = { currentStep-- })
+            SetupTopBar(
+                step = currentStep,
+                stepCount = STEP_COUNT,
+                hidden = finishing || restoreBusy,
+                onBack = { if (!restoreBusy) goBack() },
+            )
 
             AnimatedContent(
                 targetState = currentStep,
@@ -366,20 +413,22 @@ fun SetupWizardScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         },
-                        onContinue = { currentStep = STEP_PALETTE },
+                        onContinue = {
+                            currentStep = if (googleConnected) STEP_RESTORE else STEP_LOGIN
+                        },
                     )
 
-                    STEP_PALETTE -> PaletteStep(
+                    STEP_LOGIN -> LoginStep(
+                        onSignedIn = { currentStep = STEP_RESTORE },
+                    )
+
+                    STEP_RESTORE -> RestoreStep(
+                        backup = existingBackup,
+                        checking = !checkedBackup,
                         finishing = finishing,
                         onFinish = {
-                            if (!finishing) {
-                                finishing = true
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                SetupRepository.setMonthlyGoal(context, monthlyGoal)
-                                onGoalChosen(monthlyGoal)
-                                // MainActivity cross-fades the wizard into Home (short tween, no spring).
-                                onFinished()
-                            }
+                            BackupRepository.dismissTask()
+                            finishSetup()
                         },
                     )
                 }
@@ -401,7 +450,7 @@ fun SetupWizardScreen(
 // ── Top bar + step indicator ────────────────────────────────────────────────
 
 @Composable
-private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
+private fun SetupTopBar(step: Int, stepCount: Int, hidden: Boolean, onBack: () -> Unit) {
     val barAlpha by animateFloatAsState(
         if (hidden) 0f else 1f, Motion.effectsDefault, label = "topBarAlpha"
     )
@@ -422,12 +471,12 @@ private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
         ) {
             ExpressiveBackButton(onClick = onBack)
         }
-        StepIndicator(step, Modifier.align(Alignment.Center))
+        StepIndicator(step, stepCount, Modifier.align(Alignment.Center))
     }
 }
 
 @Composable
-private fun StepIndicator(step: Int, modifier: Modifier = Modifier) {
+private fun StepIndicator(step: Int, count: Int, modifier: Modifier = Modifier) {
     val primary = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.outlineVariant
     Row(
@@ -435,7 +484,7 @@ private fun StepIndicator(step: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(STEP_COUNT) { i ->
+        repeat(count) { i ->
             val width by animateDpAsState(
                 if (i == step) 36.dp else 10.dp,
                 Motion.spatialDefaultDp,
@@ -1272,6 +1321,7 @@ private fun StepScaffold(
     scrollable: Boolean = true,
     ctaEnabled: Boolean = true,
     ctaIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowForward,
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -1287,6 +1337,7 @@ private fun StepScaffold(
                 .then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier),
             content = content
         )
+        footer()
         Box(Modifier.revealOnEnter(7)) {
             BigCtaButton(ctaLabel, onCta, enabled = ctaEnabled, icon = ctaIcon)
         }
@@ -1495,483 +1546,362 @@ private fun SetupSwitchRow(
     }
 }
 
-// ── Color palette (final step) ──────────────────────────────────────────────
+// ── Google sign-in (final step) ─────────────────────────────────────────────
 
 /**
- * Last step. Picking a palette calls [AppearanceRepository.setPalette], and because the whole app
- * (this wizard included) is themed from that state, everything recolors live behind the picker.
- * Nothing extra to save: the choice is already persisted, so "Start using the app" just hands over.
- *
- * Layout: live preview, two big "featured" tiles (Default + Dynamic), then a row of color swatches.
+ * Google is the only way in. As soon as the account is connected the wizard moves on to the Restore
+ * page. It reuses the Drive sign-in used by Backup, so the same account also keeps the user's
+ * backups in their own hidden Drive app folder.
  */
 @Composable
-private fun PaletteStep(
-    finishing: Boolean,
-    onFinish: () -> Unit,
-) {
+private fun LoginStep(onSignedIn: () -> Unit) {
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val prefs = AppearanceRepository.prefs
-    val dark = prefs.themeMode.isDark(isSystemInDarkTheme())
-    val selected = prefs.palette
+    val colors = MaterialTheme.colorScheme
 
-    // Featured: the app's own look + the system (wallpaper) look. Dynamic needs Android 12+.
-    val featured = remember {
-        PaletteColors.filter { it.isBrand || (it.isDynamic && isAdaptiveSupported) }
-            .sortedBy { if (it.isBrand) 0 else 1 }
-    }
-    val colors = remember { PaletteColors.filter { !it.isBrand && !it.isDynamic } }
-    // Start at the END of the color row, then sweep back to the start (left → right). It shows the
-    // user at a glance that there are more colors to swipe through. A touch cancels the sweep.
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = colors.lastIndex.coerceAtLeast(0)
-    )
-    LaunchedEffect(Unit) {
-        delay(650)
-        listState.animateScrollToItem(0)
-    }
+    val connected = BackupRepository.prefs.driveConnected
+    val email = BackupRepository.prefs.driveAccount
+    val connecting = BackupRepository.driveConnecting
+    val error = (BackupRepository.task as? BackupTask.Failed)?.message
 
-    fun choose(palette: ThemePalette) {
-        if (palette == selected) return
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        AppearanceRepository.setPalette(palette)
-        if (palette.isDynamic) AppearanceRepository.setDynamicColor(true)
+    // An earlier Google session on this device counts as already signed in.
+    LaunchedEffect(Unit) { BackupRepository.refreshDriveSession(context) }
+    LaunchedEffect(connected) { if (connected) onSignedIn() }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                .getResult(ApiException::class.java)
+            if (account != null && DriveBackup.hasAppDataScope(account)) {
+                BackupRepository.onDriveConnected(account.email, account.photoUrl?.toString())
+                AccountRepository.onGoogleSignedIn(context, account)
+            } else {
+                BackupRepository.onDriveConnectFailed("Google permission was not granted. Try again and allow access.")
+            }
+        } catch (e: ApiException) {
+            // 12501 = the user closed the sign-in sheet: not an error.
+            if (e.statusCode != 12501) CrashReporter.record("SetupLogin", e, "Google Sign-In failed (${e.statusCode})")
+            BackupRepository.onDriveConnectFailed(
+                if (e.statusCode == 12501) null else (e.message ?: "Google Sign-In failed (${e.statusCode})")
+            )
+        } catch (e: Exception) {
+            CrashReporter.record("SetupLogin", e)
+            BackupRepository.onDriveConnectFailed(e.message ?: "Google Sign-In failed")
+        }
     }
 
     StepScaffold(
-        ctaLabel = "Start using the app",
-        onCta = onFinish,
+        ctaLabel = "Continue",
+        onCta = onSignedIn,
         scrollable = false,
-        ctaEnabled = !finishing,
-        ctaIcon = Icons.Default.Check,
+        ctaEnabled = connected,
+    ) {
+        Text(
+            buildAnnotatedString {
+                append("Sign in with\n")
+                withStyle(SpanStyle(color = colors.primary)) { append("Google") }
+            },
+            style = MaterialTheme.typography.headlineLargeEmphasized.copy(lineHeight = 40.sp),
+            color = colors.onBackground,
+            modifier = Modifier.revealOnEnter(0)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A Google account is required. It keeps your data backed up privately in your own Google Drive.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.revealOnEnter(1)
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        Column(
+            Modifier.fillMaxWidth().revealOnEnter(2),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (connected) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = colors.primaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).background(colors.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.Check, null, tint = colors.onPrimary)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("Signed in", style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onPrimaryContainer)
+                            if (!email.isNullOrBlank()) {
+                                Text(email, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.8f))
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        startDriveSignIn(context, launcher)
+                    },
+                    enabled = !connecting,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
+                    modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                ) {
+                    if (connecting) {
+                        LoadingIndicator(Modifier.size(28.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Connecting…")
+                    } else {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(Color.White),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text("Continue with Google")
+                    }
+                }
+                if (!error.isNullOrBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.error,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ── Restore backup (shown after sign-in when an earlier backup exists) ─────
+
+/** The restore task, or null when the current task is something else (or idle). */
+private fun restoreTaskOrNull(t: BackupTask): BackupTask? = when (t) {
+    is BackupTask.Running -> t.takeIf { it.kind == BackupKind.Restore }
+    is BackupTask.Done -> t.takeIf { it.kind == BackupKind.Restore }
+    is BackupTask.Failed -> t.takeIf { it.kind == BackupKind.Restore }
+    else -> null
+}
+
+@Composable
+private fun RestoreStep(
+    backup: ExistingBackup?,
+    checking: Boolean,
+    finishing: Boolean,
+    onFinish: () -> Unit,
+) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+    val task = restoreTaskOrNull(BackupRepository.task)
+    val running = task is BackupTask.Running
+    val done = task is BackupTask.Done
+    val failed = task is BackupTask.Failed
+    val looking = checking && task == null
+    val noBackup = !checking && backup == null && task == null
+
+    StepScaffold(
+        ctaLabel = when {
+            running -> "Restoring…"
+            done -> "Restart app"
+            looking -> "Checking for backup…"
+            noBackup -> "Start using app"
+            failed -> "Try again"
+            else -> "Restore my data"
+        },
+        onCta = {
+            when {
+                done -> restartApp(context)
+                noBackup -> onFinish()
+                backup != null -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    BackupRepository.restoreExisting(context, backup)
+                }
+            }
+        },
+        scrollable = false,
+        ctaEnabled = !running && !finishing && (done || noBackup || backup != null),
+        ctaIcon = when {
+            done -> Icons.Default.Refresh
+            noBackup -> Icons.Default.Check
+            else -> Icons.Default.Restore
+        },
+        footer = {
+            if (!running && !done && !looking && !noBackup) {
+                TextButton(
+                    onClick = onFinish,
+                    enabled = !finishing,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text("Skip") }
+                Spacer(Modifier.height(4.dp))
+            }
+        },
     ) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val h = maxHeight
-            val showHint = h >= 540.dp
-            val swatch = if (h >= 500.dp) 64.dp else 56.dp
+            // The page never scrolls, so the decorative badge is dropped when height is tight.
+            val showBadge = maxHeight >= if (failed) 460.dp else 380.dp
 
             Column(Modifier.fillMaxSize()) {
-                Text(
-                    buildAnnotatedString {
-                        append("Choose your\n")
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("color palette") }
-                    },
-                    style = MaterialTheme.typography.headlineLargeEmphasized.copy(lineHeight = 40.sp),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.revealOnEnter(0)
-                )
-                if (showHint) {
+                if (showBadge) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "The whole app recolors instantly. Change it any time in Appearance.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        modifier = Modifier.revealOnEnter(1)
+                    HeroBadge(
+                        icon = if (done || noBackup) Icons.Default.Check else Icons.Default.Restore,
+                        modifier = Modifier.revealOnEnter(0),
                     )
+                    Spacer(Modifier.height(20.dp))
                 }
-
-                Spacer(Modifier.height(16.dp))
-                // The preview takes whatever height is left, so the step never needs to scroll.
-                PalettePreview(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .heightIn(max = 190.dp)
-                        .revealOnEnter(2)
+                Text(
+                    when {
+                        done || noBackup -> "All set,"
+                        looking -> "One moment,"
+                        else -> "Welcome back,"
+                    },
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Light),
+                    color = scheme.onBackground,
+                    modifier = Modifier.revealOnEnter(1),
+                )
+                Text(
+                    when {
+                        done -> "data restored"
+                        noBackup -> "let’s begin"
+                        looking -> "checking backup"
+                        else -> "restore data"
+                    },
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = scheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.revealOnEnter(2),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when {
+                        done -> "Restart the app once to finish."
+                        running -> "Please keep the app open."
+                        looking -> "Looking for an earlier backup."
+                        noBackup -> "No earlier backup was found."
+                        else -> "Get back your notes, people and hours."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.revealOnEnter(3),
                 )
 
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .revealOnEnter(3),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    featured.forEach { palette ->
-                        FeaturedPaletteTile(
-                            palette = palette,
-                            dark = dark,
-                            selected = palette == selected,
-                            onClick = { choose(palette) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                Spacer(Modifier.height(20.dp))
+
+                if (task is BackupTask.Running) {
+                    RestoreProgressCard(task, Modifier.revealOnEnter(4))
+                } else if (looking) {
+                    LoadingIndicator(Modifier.size(48.dp).align(Alignment.CenterHorizontally))
+                } else if (!done && backup != null) {
+                    BackupFoundCard(backup, Modifier.revealOnEnter(4))
                 }
 
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp)
-                        .revealOnEnter(4),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "More colors",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (selected in colors) {
+                if (task is BackupTask.Failed) {
+                    Spacer(Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            "  ·  ${selected.name}",
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            color = MaterialTheme.colorScheme.primary
+                            task.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onErrorContainer,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(16.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                LazyRow(
-                    state = listState,
-                    modifier = Modifier
-                        .fullBleed(24.dp)
-                        .revealOnEnter(5),
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(colors, key = { it.name }) { palette ->
-                        PaletteSwatch(
-                            palette = palette,
-                            dark = dark,
-                            selected = palette == selected,
-                            size = swatch,
-                            onClick = { choose(palette) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
             }
         }
     }
 }
 
-/** Lets a child draw past the parent's horizontal padding (edge-to-edge scrolling rows). */
-private fun Modifier.fullBleed(padding: Dp): Modifier = layout { measurable, constraints ->
-    val extra = padding.roundToPx() * 2
-    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-}
-
 @Composable
-private fun rememberSwatchScheme(palette: ThemePalette, dark: Boolean): androidx.compose.material3.ColorScheme =
-    com.harsha.schedy.ui.theme.rememberAppColorScheme(palette, dark, pureBlack = false, dynamicColor = true)
-
-/**
- * Big tile for the two "system level" choices.
- *  • Default (Study)  – tri-tone cookie, the hand-tuned green look.
- *  • Dynamic          – sweep-gradient cookie built from the wallpaper colors.
- */
-@Composable
-private fun FeaturedPaletteTile(
-    palette: ThemePalette,
-    dark: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val swatchScheme = rememberSwatchScheme(palette, dark)
+private fun BackupFoundCard(backup: ExistingBackup, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    val radius by animateDpAsState(if (selected) 32.dp else 20.dp, Motion.spatialDefaultDp, label = "tileRadius")
-    val container by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.surfaceContainerLow,
-        Motion.effectsDefault(), label = "tileContainer"
-    )
-    val content by animateColorAsState(
-        if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-        Motion.effectsDefault(), label = "tileContent"
-    )
-    val src = remember { MutableInteractionSource() }
-
-    Surface(
-        onClick = onClick,
-        interactionSource = src,
-        shape = RoundedCornerShape(radius),
-        color = container,
-        contentColor = content,
-        border = if (selected) BorderStroke(2.dp, scheme.primary) else null,
-        modifier = modifier
-            .height(68.dp)
-            .pressScale(src, 0.96f)
-            .semantics { contentDescription = "${palette.name} palette" }
-    ) {
+    val whenText = if (backup.timeMillis > 0L) {
+        android.text.format.DateUtils.formatDateTime(
+            context, backup.timeMillis,
+            android.text.format.DateUtils.FORMAT_SHOW_DATE or
+                android.text.format.DateUtils.FORMAT_SHOW_YEAR or
+                android.text.format.DateUtils.FORMAT_SHOW_TIME,
+        )
+    } else "Earlier backup"
+    val size = android.text.format.Formatter.formatShortFileSize(context, backup.sizeBytes)
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, modifier = modifier.fillMaxWidth()) {
         Row(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Canvas(
-                Modifier
-                    .size(44.dp)
-                    .clip(MaterialShapes.Cookie6Sided.toShape())
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(scheme.primary),
+                contentAlignment = Alignment.Center,
             ) {
-                if (palette.isDynamic) {
-                    drawRect(
-                        Brush.sweepGradient(
-                            listOf(
-                                swatchScheme.primary, swatchScheme.tertiary,
-                                swatchScheme.secondary, swatchScheme.primary
-                            )
-                        )
-                    )
-                } else {
-                    drawRect(swatchScheme.primary, Offset.Zero, Size(this.size.width, this.size.height / 2))
-                    drawRect(
-                        swatchScheme.secondary,
-                        Offset(0f, this.size.height / 2),
-                        Size(this.size.width / 2, this.size.height / 2)
-                    )
-                    drawRect(
-                        swatchScheme.tertiary,
-                        Offset(this.size.width / 2, this.size.height / 2),
-                        Size(this.size.width / 2, this.size.height / 2)
-                    )
-                }
+                Icon(Icons.Default.Restore, null, tint = scheme.onPrimary)
             }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    palette.name,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                    maxLines = 1
+                    if (backup.source == com.harsha.schedy.data.BackupSource.Drive) "Google Drive backup" else "Backup on this device",
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = scheme.onPrimaryContainer,
                 )
                 Text(
-                    if (palette.isDynamic) "Your wallpaper" else "Default",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = content.copy(alpha = 0.7f),
-                    maxLines = 1
+                    whenText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
                 )
             }
-            AnimatedVisibility(
-                visible = selected,
-                enter = scaleIn(Motion.spatialFast) + fadeIn(Motion.effectsFast),
-                exit = scaleOut(Motion.spatialFast) + fadeOut(Motion.effectsFast),
-            ) {
-                Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-            }
+            Text(size, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
         }
     }
 }
 
-/** A plain color: a tri-tone dot (primary / secondary / tertiary) in a card that rounds when selected. */
 @Composable
-private fun PaletteSwatch(
-    palette: ThemePalette,
-    dark: Boolean,
-    selected: Boolean,
-    size: Dp,
-    onClick: () -> Unit,
-) {
-    val swatchScheme = rememberSwatchScheme(palette, dark)
+private fun RestoreProgressCard(task: BackupTask.Running, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val radius by animateDpAsState(if (selected) size / 2 else 22.dp, Motion.spatialDefaultDp, label = "swatchRadius")
-    val scale by animateFloatAsState(if (selected) 1.04f else 1f, Motion.spatialFast, label = "swatchScale")
-    val container by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.surfaceContainerLow,
-        Motion.effectsDefault(), label = "swatchContainer"
-    )
-    val src = remember { MutableInteractionSource() }
-
-    Surface(
-        onClick = onClick,
-        interactionSource = src,
-        shape = RoundedCornerShape(radius),
-        color = container,
-        border = if (selected) BorderStroke(2.5.dp, scheme.primary) else null,
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .pressScale(src, 0.92f)
-            .semantics { contentDescription = "${palette.name} palette" }
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(
-                Modifier
-                    .size(size * 0.58f)
-                    .clip(CircleShape)
-            ) {
-                drawRect(swatchScheme.primary, Offset.Zero, Size(this.size.width, this.size.height / 2))
-                drawRect(
-                    swatchScheme.secondary,
-                    Offset(0f, this.size.height / 2),
-                    Size(this.size.width / 2, this.size.height / 2)
-                )
-                drawRect(
-                    swatchScheme.tertiary,
-                    Offset(this.size.width / 2, this.size.height / 2),
-                    Size(this.size.width / 2, this.size.height / 2)
-                )
-            }
-            AnimatedVisibility(
-                visible = selected,
-                enter = scaleIn(Motion.spatialFast) + fadeIn(Motion.effectsFast),
-                exit = scaleOut(Motion.spatialFast) + fadeOut(Motion.effectsFast),
-            ) {
-                Box(
-                    Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(scheme.surface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun animatedRole(color: Color, label: String): Color =
-    animateColorAsState(color, Motion.effectsDefault(), label = label).value
-
-/**
- * A miniature app screen (top bar, hero card, accent tiles, navigation bar) painted with the live
- * color scheme. Every color eases to its new value when the palette changes.
- */
-@Composable
-private fun PalettePreview(modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    val primary = animatedRole(cs.primary, "pvPrimary")
-    val onPrimary = animatedRole(cs.onPrimary, "pvOnPrimary")
-    val primaryContainer = animatedRole(cs.primaryContainer, "pvPrimaryContainer")
-    val onPrimaryContainer = animatedRole(cs.onPrimaryContainer, "pvOnPrimaryContainer")
-    val secondary = animatedRole(cs.secondary, "pvSecondary")
-    val secondaryContainer = animatedRole(cs.secondaryContainer, "pvSecondaryContainer")
-    val tertiaryContainer = animatedRole(cs.tertiaryContainer, "pvTertiaryContainer")
-    val onSurface = animatedRole(cs.onSurface, "pvOnSurface")
-    val navBar = animatedRole(cs.surfaceContainerHigh, "pvNav")
-    val card = animatedRole(cs.surfaceContainerLow, "pvCard")
-
-    BoxWithConstraints(modifier) {
-        val showNav = maxHeight >= 150.dp
-        Surface(
-            Modifier.fillMaxSize(),
-            shape = AppShapes.extraLarge,
-            color = card,
-            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // top bar
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .width(96.dp)
-                            .height(12.dp)
-                            .clip(CircleShape)
-                            .background(onSurface.copy(alpha = 0.14f))
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            task.steps.forEachIndexed { i, label ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            i < task.stepIndex -> Icon(Icons.Default.Check, null, tint = scheme.primary)
+                            i == task.stepIndex ->
+                                if (task.progress != null) {
+                                    CircularWavyProgressIndicator(
+                                        progress = { task.progress },
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                } else {
+                                    LoadingIndicator(Modifier.size(28.dp))
+                                }
+                            else -> Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.outlineVariant))
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (i <= task.stepIndex) scheme.onSurface else scheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(primary)
-                    )
-                }
-
-                // hero card + accent tiles
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(
-                        Modifier
-                            .weight(1.7f)
-                            .fillMaxHeight()
-                            .clip(AppShapes.large)
-                            .background(primaryContainer)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(0.7f)
-                                    .height(12.dp)
-                                    .clip(CircleShape)
-                                    .background(onPrimaryContainer.copy(alpha = 0.55f))
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(0.45f)
-                                    .height(10.dp)
-                                    .clip(CircleShape)
-                                    .background(onPrimaryContainer.copy(alpha = 0.25f))
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .width(64.dp)
-                                .height(32.dp)
-                                .clip(CircleShape)
-                                .background(primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Check, null, tint = onPrimary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(secondaryContainer)
-                        )
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(tertiaryContainer)
-                        )
-                    }
-                }
-
-                // navigation bar
-                if (showNav) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
-                            .clip(CircleShape)
-                            .background(navBar),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier
-                                .width(48.dp)
-                                .height(24.dp)
-                                .clip(CircleShape)
-                                .background(secondary)
-                        )
-                        repeat(3) {
-                            Box(
-                                Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(onSurface.copy(alpha = 0.3f))
-                            )
-                        }
-                    }
                 }
             }
         }

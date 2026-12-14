@@ -23,3 +23,10 @@ app/release/
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Admin panel (Vercel) - never commit service-account keys
+node_modules/
+.vercel/
+.env*
+*-firebase-adminsdk-*.json
+serviceAccount*.json

@@ -135,6 +135,26 @@ object DriveBackup {
     }
 
     /**
+     * Lightweight metadata for the single appDataFolder backup (no file download).
+     * Used for multi-device conflict detection before upload / on app open.
+     */
+    data class BackupMeta(
+        val id: String,
+        val modifiedTimeMillis: Long,
+        val sizeBytes: Long,
+    )
+
+    /**
+     * Returns metadata of the current Drive backup, or null if none exists yet.
+     */
+    fun getBackupMetadata(context: Context): BackupMeta? {
+        val account = lastSignedInAccount(context) ?: return null
+        if (!hasAppDataScope(account)) return null
+        val token = accessToken(context, account)
+        return findBackupMeta(token)
+    }
+
+    /**
      * Download the app backup from appDataFolder into [dest].
      */
     fun downloadBackup(
@@ -157,11 +177,13 @@ object DriveBackup {
 
     // ── Drive REST helpers ──────────────────────────────────────────────────
 
-    private fun findBackupFileId(token: String): String? {
+    private fun findBackupFileId(token: String): String? = findBackupMeta(token)?.id
+
+    private fun findBackupMeta(token: String): BackupMeta? {
         val q = "name = '$BACKUP_NAME' and 'appDataFolder' in parents and trashed = false"
         val encoded = URLEncoder.encode(q, StandardCharsets.UTF_8.name())
         val url = URL(
-            "$DRIVE_API/files?spaces=appDataFolder&q=$encoded&fields=files(id,name)&pageSize=1"
+            "$DRIVE_API/files?spaces=appDataFolder&q=$encoded&fields=files(id,name,modifiedTime,size)&pageSize=1"
         )
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -178,9 +200,28 @@ object DriveBackup {
             }
             val files = JSONObject(body).optJSONArray("files") ?: return null
             if (files.length() == 0) return null
-            return files.getJSONObject(0).getString("id")
+            val f = files.getJSONObject(0)
+            val modifiedIso = f.optString("modifiedTime", "")
+            val modifiedMillis = parseDriveTime(modifiedIso)
+            val size = f.optString("size", "0").toLongOrNull() ?: 0L
+            return BackupMeta(
+                id = f.getString("id"),
+                modifiedTimeMillis = modifiedMillis,
+                sizeBytes = size,
+            )
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /** Drive returns RFC 3339 (e.g. 2026-12-09T14:30:00.000Z). */
+    private fun parseDriveTime(iso: String): Long {
+        if (iso.isBlank()) return 0L
+        return try {
+            // java.time is available on modern Android; fall back to 0 on parse failure.
+            java.time.Instant.parse(iso).toEpochMilli()
+        } catch (_: Exception) {
+            0L
         }
     }
 

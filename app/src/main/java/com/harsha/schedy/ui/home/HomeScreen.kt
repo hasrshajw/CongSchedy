@@ -2,6 +2,16 @@
 
 package com.harsha.schedy.ui.home
 
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.layout.ContentScale
+import com.harsha.schedy.data.BackupRepository
+import com.harsha.schedy.ui.settings.rememberRemoteImage
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -10,6 +20,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalIndication
@@ -32,7 +43,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import com.harsha.schedy.data.DailyLang
@@ -47,11 +57,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.lerp as lerpColor   // alias: ui.util.lerp (Float) is also imported
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,15 +88,16 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harsha.schedy.*
 import com.harsha.schedy.ui.components.appSharedBoundsOrNone
-import com.harsha.schedy.ui.theme.AppearanceRepository
 import com.harsha.schedy.ui.theme.AppShapes
+import com.harsha.schedy.ui.theme.ShapeScale
 import com.harsha.schedy.ui.theme.AppTokens
+import com.harsha.schedy.ui.theme.StudyDeepGreen
+import com.harsha.schedy.ui.theme.StudyGreenTint
+import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.ThemeShapes
 import com.harsha.schedy.ui.theme.Motion
-import com.harsha.schedy.ui.theme.StudyDeepGreen
 import com.harsha.schedy.ui.theme.StudyDeepGreenDarkMode
 import com.harsha.schedy.ui.theme.StudyEmerald
-import com.harsha.schedy.ui.theme.StudyGreenTrack
 import com.harsha.schedy.ui.theme.pressScale
 import com.harsha.schedy.ui.theme.pressScaleClickable
 import com.harsha.schedy.ui.theme.rememberAppFeedback
@@ -98,6 +111,10 @@ import com.harsha.schedy.data.PeopleRepository
 import com.harsha.schedy.data.SetupRepository
 import com.harsha.schedy.data.PersonRecord
 import com.harsha.schedy.ui.components.StudyTopBar
+import com.harsha.schedy.ui.components.BackupStatusAction
+import com.harsha.schedy.ui.components.StudyBarIconButton
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import com.harsha.schedy.ui.people.PersonCard
 import com.harsha.schedy.ui.people.PersonDetailScreen
 import com.harsha.schedy.ui.people.PersonEditScreen
@@ -145,6 +162,9 @@ import kotlin.math.roundToInt
 // ── Design tokens (kept in sync with M3 + brand) ────────────────────────────
 private val ScreenMargin = AppTokens.ScreenMargin
 private val RadiusLarge = AppTokens.GroupOuter          // 28.dp — matches AppShapes.largeIncreased
+// The sheet's top corners: Material 3 Expressive "extra large" (32dp, one step up from the 28dp cards), so
+// the sheet reads as a distinct, larger surface than the cards inside it.
+private val SheetTopRadius = ShapeScale.extraLarge
 private val RadiusSmall = AppTokens.PressedCorner       // 18.dp — was 20; aligned with People/Settings press morph
 private val DailyCardHeight = 168.dp
 private val SheetFirstGap = 4.dp
@@ -167,38 +187,17 @@ private data class HomeCardColors(
     val track: Color,        // unfilled ring track
 )
 
-/**
- * Colors for the Monthly progress and Daily text cards.
- * - "Study" (brand) palette: the original deep green look.
- * - Every other palette (incl. Dynamic): derived from the active ColorScheme, so the cards
- *   change together with the selected palette and in-app theme mode.
- */
+/** Colors for the Monthly progress and Daily text cards: the deep green look, light or dark. */
 @Composable
 private fun rememberHomeCardColors(): HomeCardColors {
-    val scheme = MaterialTheme.colorScheme
-    val prefs = AppearanceRepository.prefs
-    val dark = prefs.themeMode.isDark(isSystemInDarkTheme())
-
-    return remember(scheme, prefs.palette, dark) {
-        if (prefs.palette.isBrand) {
-            HomeCardColors(
-                container = if (dark) StudyDeepGreenDarkMode else StudyDeepGreen,
-                onContainer = Color.White,
-                accent = StudyEmerald,
-                track = StudyGreenTrack,
-            )
-        } else {
-            // Light: very dark tinted card (same idea as the deep green). Dark: neutral raised surface.
-            val container = if (dark) scheme.surfaceContainerHigh else scheme.onPrimaryContainer
-            // The card is dark in both modes, so the accent must be light enough to read on it.
-            val accent = if (dark) scheme.primary else lerpColor(scheme.primary, Color.White, 0.35f)
-            HomeCardColors(
-                container = container,
-                onContainer = Color.White,
-                accent = accent,
-                track = lerpColor(container, accent, 0.25f),
-            )
-        }
+    val dark = isSystemInDarkTheme()
+    return remember(dark) {
+        HomeCardColors(
+            container = if (dark) StudyDeepGreenDarkMode else StudyDeepGreen,
+            onContainer = Color.White,
+            accent = StudyEmerald,
+            track = StudyGreenTrack,
+        )
     }
 }
 
@@ -209,6 +208,7 @@ fun HomeScreen(
     daily: List<DailyItem> = rememberDailyItems(),
     onPersonalStudyClick: () -> Unit = {},
     onNotesTabClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     onBibleTabClick: () -> Unit = {},
     onAddNotesClick: () -> Unit = {},
     onAddHoursClick: () -> Unit = {},
@@ -369,6 +369,15 @@ fun HomeScreen(
             StudyTopBar(
                 title = "Home",
                 scrollBehavior = scrollBehavior,
+                // Theme surface: pure white in light mode (see MyApplicationTheme), the dark surface in dark mode.
+                containerColor = colors.surface,
+                scrolledContainerColor = colors.surface,   // keeps the same colour when content scrolls under it
+                // Backup cloud first, Google account avatar (opens Settings) to its right.
+                showBackupStatus = false,
+                actions = {
+                    BackupStatusAction()
+                    AccountAvatarButton(onClick = onSettingsClick)
+                },
             )
 
             PullToRefreshBox(
@@ -379,7 +388,7 @@ fun HomeScreen(
                     .weight(1f)
                     .fillMaxWidth(),
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    PullRefreshLoadingIndicator(
                         state = pullRefreshState,
                         isRefreshing = isRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter),
@@ -521,15 +530,33 @@ fun HomeScreen(
                             label = "sheetMinHeight",
                         )
 
+                        // Separation from the hero behind it, the Material way: a soft elevation shadow (level 4,
+                        // stronger than the default so it is visible along the top edge, which the default light
+                        // angle barely lights) plus a hairline edge that keeps the boundary visible in dark theme,
+                        // where shadows disappear.
+                        val sheetDark = colors.surface.luminance() < 0.5f
+                        val sheetShape = RoundedCornerShape(topStart = SheetTopRadius, topEnd = SheetTopRadius)
+                        val sheetShadow = Color.Black.copy(alpha = if (sheetDark) 0.55f else 0.30f)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = sheetMinHeight)
-                                .revealOnEnter(index = 4, playOnceKey = "home-people-sheet"),
-                            shape = RoundedCornerShape(topStart = RadiusLarge, topEnd = RadiusLarge),
+                                .revealOnEnter(index = 4, playOnceKey = "home-people-sheet")
+                                .shadow(
+                                    elevation = 16.dp,
+                                    shape = sheetShape,
+                                    clip = false,
+                                    ambientColor = sheetShadow,
+                                    spotColor = sheetShadow,
+                                ),
+                            shape = sheetShape,
                             color = colors.surfaceContainerLowest,
                             tonalElevation = 0.dp,
-                            shadowElevation = 8.dp,
+                            shadowElevation = 0.dp,
+                            border = BorderStroke(
+                                1.dp,
+                                colors.outlineVariant.copy(alpha = if (sheetDark) 0.55f else 0.35f),
+                            ),
                         ) {
                             Column(Modifier.fillMaxWidth()) {
                                 // Handle
@@ -644,15 +671,16 @@ fun HomeScreen(
                                 ) {
                                     val emptyState = remember(people, todayKey) { homeSheetEmpty(people) }
                                     Column(Modifier.fillMaxWidth()) {
-                                        HomeSheetEmptyState(state = emptyState)
-                                        // Not a dead end: surface the visit that matters next (real card, same as Today/Upcoming).
+                                        // Not a dead end: the visit that matters next goes first (real card, same as
+                                        // Today/Upcoming), then the "All caught up" message under it.
                                         emptyState.spotlight?.let { person ->
-                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = 32.dp)
+                                            SheetSectionTitle(emptyState.spotlightTitle, topGap = SheetFirstGap)
                                             DueCards(
                                                 people = listOf(person),
                                                 onPersonClick = { id: String -> feedback.click(); selectedPersonId = id },
                                             )
                                         }
+                                        HomeSheetEmptyState(state = emptyState)
                                     }
                                 }
 
@@ -742,48 +770,62 @@ private fun SheetSectionTitle(title: String, topGap: Dp) {
     )
 }
 
-// ── Action buttons (M3 tonal / filled) ──────────────────────────────────────
+// ── Action buttons: three equal, fixed-colour tonal buttons, none dominant ──────────────────────────────────────
 @Composable
 private fun ActionButtons(
     onAddNotesClick: () -> Unit,
     onAddHoursClick: () -> Unit,
     onAddPersonClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    // Fixed Google-style tonal colours (yellow / blue / green), independent of the app theme, so the
+    // three buttons stay colourful and equally important however the theme changes.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val notesBg = if (dark) Color(0xFF5B4A00) else Color(0xFFFFDFA0)
+    val notesFg = if (dark) Color(0xFFFFDFA0) else Color(0xFF402D00)
+    val hoursBg = if (dark) Color(0xFF0842A0) else Color(0xFFD8E2FF)
+    val hoursFg = if (dark) Color(0xFFD8E2FF) else Color(0xFF002E69)
+    val personBg = if (dark) StudyGreenTrack else StudyGreenTint
+    val personFg = if (dark) StudyGreenTint else StudyDeepGreen
+    // One connected group: big (24dp) outer corners, small (12dp) joins, 6dp gaps.
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenMargin),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ActionChip(
             label = "Notes",
             icon = Icons.Default.Edit,
-            container = colors.surfaceContainerHigh,
-            content = colors.onSurface,
+            container = notesBg,
+            content = notesFg,
             onClick = onAddNotesClick,
+            position = ChipPosition.Start,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Hours",
             icon = Icons.Default.MoreTime,
-            container = colors.surfaceContainerHigh,
-            content = colors.onSurface,
+            container = hoursBg,
+            content = hoursFg,
             onClick = onAddHoursClick,
+            position = ChipPosition.Middle,
             modifier = Modifier.weight(1f),
         )
         ActionChip(
             label = "Person",
             icon = Icons.Default.PersonAdd,
-            container = colors.primary,
-            content = colors.onPrimary,
+            container = personBg,
+            content = personFg,
             onClick = onAddPersonClick,
+            position = ChipPosition.End,
             modifier = Modifier.weight(1f),
         )
     }
 }
 
-/** Expressive button: full pill at rest, squarer corners while pressed (spring morph). */
+private enum class ChipPosition { Start, Middle, End }
+
+/** Connected-group button: 24dp outer / 12dp inner corners at rest, squarer corners while pressed (spring morph). */
 @Composable
 private fun ActionChip(
     label: String,
@@ -791,21 +833,32 @@ private fun ActionChip(
     container: Color,
     content: Color,
     onClick: () -> Unit,
+    position: ChipPosition,
     modifier: Modifier = Modifier,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (pressed) AppTokens.PressedCorner else AppTokens.GroupOuter,
+    val outer by animateDpAsState(
+        targetValue = if (pressed) AppTokens.PressedCorner else 24.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "actionCorner",
+        label = "actionOuterCorner",
     )
+    val inner by animateDpAsState(
+        targetValue = if (pressed) AppTokens.PressedCorner else 12.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "actionInnerCorner",
+    )
+    val shape = when (position) {
+        ChipPosition.Start -> RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner)
+        ChipPosition.Middle -> RoundedCornerShape(inner)
+        ChipPosition.End -> RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer)
+    }
     Surface(
         onClick = onClick,
         modifier = modifier
-            .height(56.dp)
-            .pressScale(src, pressedScale = 0.96f),
-        shape = RoundedCornerShape(corner),
+            .height(52.dp)
+            .pressScale(src, pressedScale = 0.95f),
+        shape = shape,
         color = container,
         contentColor = content,
         interactionSource = src,
@@ -818,7 +871,7 @@ private fun ActionChip(
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelLargeEmphasized,
@@ -1992,6 +2045,58 @@ private fun DailyDownloadRowActions(
                 contentDescription = "Remove $name",
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+/**
+ * Top-bar account button, like the Google apps: the signed-in Google profile photo in a circle
+ * (first letter of the email while the photo loads, a person icon when signed out). Tapping opens
+ * Settings, which is where the account lives.
+ */
+@Composable
+private fun AccountAvatarButton(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = BackupRepository.prefs
+    val photo = rememberRemoteImage(prefs.drivePhoto)
+    val initial = prefs.driveAccount?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+
+    // 48dp touch target around a 36dp avatar (same footprint as the other top-bar buttons).
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick, role = androidx.compose.ui.semantics.Role.Button),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(if (photo != null) colors.surfaceContainerHighest else colors.primaryContainer)
+                // Thin ring so a white / light photo still reads against the top bar.
+                .border(1.dp, colors.outlineVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                photo != null -> Image(
+                    bitmap = photo,
+                    contentDescription = "Account and settings",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                initial != null -> Text(
+                    initial,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onPrimaryContainer,
+                )
+                else -> Icon(
+                    Icons.Default.Person,
+                    contentDescription = "Account and settings",
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

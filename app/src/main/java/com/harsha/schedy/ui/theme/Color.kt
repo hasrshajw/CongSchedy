@@ -3,15 +3,15 @@ package com.harsha.schedy.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ============================================================================
-//  Brand palette taken from the Home screen ("Daily text" + "Monthly progress"):
+//  Brand palette: deep green #002726 and emerald #34C375 (all other greens below are tuned around them). Originally from the Home screen ("Daily text" + "Monthly progress"):
 //  deep green card, emerald accent, soft grey pills.
 // ============================================================================
-val StudyEmerald = Color(0xFF2FBF71)            // progress ring, "Completed", active dots
-val StudyEmeraldDeep = Color(0xFF1F9D5B)        // emerald for icons / text on light surfaces (better contrast)
-val StudyDeepGreen = Color(0xFF001F1E)          // today's Daily text card, Monthly progress card
+val StudyEmerald = Color(0xFF34C375)            // progress ring, "Completed", active dots
+val StudyEmeraldDeep = Color(0xFF239556)        // emerald for icons / text on light surfaces (better contrast)
+val StudyDeepGreen = Color(0xFF002726)          // today's Daily text card, Monthly progress card
 val StudyDeepGreenDarkMode = Color(0xFF1A1A1A)  // Monthly progress card in dark theme
-val StudyGreenTrack = Color(0xFF1E3F37)         // unfilled ring track, inactive dots (dark)
-val StudyGreenTint = Color(0xFFC5DDD0)          // inactive dots (light), soft green container
+val StudyGreenTrack = Color(0xFF163B36)         // unfilled ring track, inactive dots (dark)
+val StudyGreenTint = Color(0xFFC3DFD1)          // inactive dots (light), soft green container
 
 val StudyNeutralLight = Color(0xFFE2E5E3)       // Daily text side pills / Monthly panel (light)
 val StudyOnNeutralLight = Color(0xFF3A4140)
@@ -59,14 +59,14 @@ val StudyDarkOutlineVariant = StudyOnNeutralLight
 //  Expressive components lean on these (selected states, loaders, button groups),
 //  and any role left unset falls back to the stock purple baseline.
 // ============================================================================
-val StudySecondary = Color(0xFF3F6653)
+val StudySecondary = Color(0xFF396556)
 val StudyTertiary = Color(0xFF2E6B73)
 val StudyTertiaryContainer = Color(0xFFCDE8EC)
 val StudyOnTertiaryContainer = Color(0xFF0B3A41)
 val StudyOutline = Color(0xFF727975)
 
-val StudyDarkSecondary = Color(0xFFA8CDB9)
-val StudyDarkOnSecondary = Color(0xFF123324)
+val StudyDarkSecondary = Color(0xFFA5CFBA)
+val StudyDarkOnSecondary = Color(0xFF0F332D)
 val StudyDarkTertiary = Color(0xFF8CCFD8)
 val StudyDarkOnTertiary = Color(0xFF00363C)
 val StudyDarkTertiaryContainer = Color(0xFF1F4E55)
@@ -100,17 +100,17 @@ val StudyInverseOnSurface = Color(0xFFEFF1EF)
 val StudyInversePrimary = StudyEmerald               // action text on the dark chip
 val StudyDarkInverseSurface = StudyDarkText
 val StudyDarkInverseOnSurface = Color(0xFF2E3130)
-val StudyDarkInversePrimary = Color(0xFF0E7A45)      // action text on the light chip
+val StudyDarkInversePrimary = Color(0xFF117840)      // action text on the light chip
 
 // ---- Fixed roles: identical in light and dark, for content that must not change with the theme ----
 val StudyPrimaryFixed = StudyGreenTint
-val StudyPrimaryFixedDim = Color(0xFFABCBB9)
+val StudyPrimaryFixedDim = Color(0xFFA7CDB9)
 val StudyOnPrimaryFixed = StudyDeepGreen
 val StudyOnPrimaryFixedVariant = StudyGreenTrack
-val StudySecondaryFixed = Color(0xFFC2E9D3)
+val StudySecondaryFixed = Color(0xFFC4E9D5)
 val StudySecondaryFixedDim = StudyDarkSecondary
-val StudyOnSecondaryFixed = Color(0xFF002114)
-val StudyOnSecondaryFixedVariant = Color(0xFF274E3C)
+val StudyOnSecondaryFixed = Color(0xFF00201F)
+val StudyOnSecondaryFixedVariant = Color(0xFF224F43)
 val StudyTertiaryFixed = StudyTertiaryContainer
 val StudyTertiaryFixedDim = StudyDarkTertiary
 val StudyOnTertiaryFixed = Color(0xFF001F23)

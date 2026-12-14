@@ -61,6 +61,7 @@ import android.content.Context
 import android.content.Intent
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
+import com.harsha.schedy.data.AccountRepository
 import com.harsha.schedy.data.BackupRepository
 import com.harsha.schedy.data.DriveBackup
 import com.harsha.schedy.data.HoursRepository
@@ -129,6 +130,7 @@ fun ProfileScreen(
             val account = task.getResult(ApiException::class.java)
             if (account != null && DriveBackup.hasAppDataScope(account)) {
                 BackupRepository.onDriveConnected(account.email)
+                AccountRepository.onGoogleSignedIn(context, account)
             } else {
                 BackupRepository.onDriveConnectFailed(
                     "Drive permission was not granted. Try again and allow access."
