@@ -256,6 +256,7 @@ private fun MeetingCard(
     off: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val kindColors = kind.colors()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -263,6 +264,10 @@ private fun MeetingCard(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "meetingCardCorner",
     )
+    // Full-card tint when scheduled; muted surface when off.
+    val cardBg = if (off) colors.surfaceContainerLow else kindColors.container
+    val titleColor = if (off) colors.onSurface else kindColors.content
+    val secondaryColor = if (off) colors.onSurfaceVariant else kindColors.content.copy(alpha = 0.72f)
     Card(
         onClick = onClick,
         modifier = modifier
@@ -270,7 +275,7 @@ private fun MeetingCard(
             .then(if (off) Modifier.alpha(0.7f) else Modifier)
             .pressScale(interaction, pressedScale = 0.98f),
         shape = RoundedCornerShape(corner),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
         interactionSource = interaction,
     ) {
         Row(
@@ -287,19 +292,24 @@ private fun MeetingCard(
                     contentColor = colors.onSurfaceVariant,
                 )
             } else {
-                MeetingKindWell(kind)
+                // Stronger well on the tinted card so the icon still pops
+                ExpressiveIconWell(
+                    icon = kind.icon,
+                    containerColor = kindColors.content.copy(alpha = 0.18f),
+                    contentColor = kindColors.content,
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     kind.label,
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = colors.onSurface,
+                    color = titleColor,
                     maxLines = 1,
                 )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
+                    color = secondaryColor,
                     maxLines = 1,
                 )
             }
@@ -309,7 +319,7 @@ private fun MeetingCard(
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = colors.onSurfaceVariant,
+                    tint = secondaryColor,
                 )
             }
         }
