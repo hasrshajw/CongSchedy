@@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +28,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.harsha.schedy.data.ScheduleSync
 import com.harsha.schedy.telemetry.CrashReporter
+import com.harsha.schedy.ui.components.PullRefreshLoadingIndicator
 import com.harsha.schedy.ui.theme.AppTokens
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -35,6 +38,8 @@ import kotlinx.coroutines.launch
  *  - syncs [sync] when the page opens (1 read when nothing changed),
  *  - pull down = the same sync as app open,
  *  - [hasData] false = a centred "No data found" (scrollable, so pull-to-refresh also works there).
+ *
+ * Pull indicator matches Home / Meetings: M3 Expressive [PullRefreshLoadingIndicator].
  *
  * [topPadding] is the top bar's height; [content] is the page body (it fills the box and scrolls itself).
  */
@@ -48,6 +53,7 @@ internal fun SyncedBox(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(sync) { sync.syncInBackground() }
 
@@ -55,18 +61,32 @@ internal fun SyncedBox(
         if (refreshing) return
         scope.launch {
             refreshing = true
-            try { sync.sync() }
-            catch (e: Exception) {
+            // Keep the indicator up for a minimum time so it never just flashes (same as Home).
+            val minimumShown = launch { delay(600) }
+            try {
+                sync.sync()
+            } catch (e: Exception) {
                 CrashReporter.record("ScheduleSync/${sync.kind.id}", e, "Refresh failed")
                 Toast.makeText(context, "Couldn't refresh. Check your connection.", Toast.LENGTH_SHORT).show()
-            } finally { refreshing = false }
+            } finally {
+                minimumShown.join()
+                refreshing = false
+            }
         }
     }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = ::refresh,
+        state = pullRefreshState,
         modifier = Modifier.fillMaxSize().padding(top = topPadding),
+        indicator = {
+            PullRefreshLoadingIndicator(
+                state = pullRefreshState,
+                isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
     ) {
         if (hasData) content()
         else Column(
