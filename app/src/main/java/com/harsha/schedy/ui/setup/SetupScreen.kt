@@ -2,6 +2,7 @@
  * Ministry Assistant — Setup Wizard (Material 3 Expressive)
  *
  * 5 focused steps:  Welcome  →  Notifications  →  Bible download  →  Monthly goal  →  Google sign-in
+ * (+ a 6th "Restore your data" page, only when an earlier backup is found after sign-in)
  *
  * Motion comes from ui/theme/Motion.kt (spatial / effects springs, MotionTransitions,
  * revealOnEnter, pressScale), shapes from MaterialShapes + AppShapes, type from Lexend Typography.
@@ -94,10 +95,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -217,7 +219,10 @@ private const val STEP_NOTIFICATIONS = 1
 private const val STEP_BIBLE = 2
 private const val STEP_GOAL = 3
 private const val STEP_LOGIN = 4
+private const val STEP_RESTORE = 5
 private const val STEP_COUNT = 5
+// The restore page only exists when a previous backup was found, so it adds one dot.
+private const val STEP_COUNT_WITH_RESTORE = 6
 
 private const val GOAL_MIN = 1
 private const val GOAL_MAX = 300
@@ -280,6 +285,32 @@ fun SetupWizardScreen(
 
     LaunchedEffect(Unit) { AppNotifications.ensureChannel(context) }
 
+    // Once Google is connected, look for a backup from a previous install / device. When one exists the
+    // wizard adds a "Restore" page after sign-in.
+    val googleConnected = BackupRepository.prefs.driveConnected
+    var existingBackup by remember { mutableStateOf<ExistingBackup?>(null) }
+    var checkingBackup by remember { mutableStateOf(false) }
+    var checkedBackup by remember { mutableStateOf(false) }
+    LaunchedEffect(googleConnected) {
+        if (googleConnected && !checkedBackup) {
+            checkingBackup = true
+            existingBackup = BackupRepository.findExistingBackup(context)
+            checkedBackup = true
+            checkingBackup = false
+        }
+    }
+    val restoreBusy = restoreTaskOrNull(BackupRepository.task) is BackupTask.Running
+
+    fun finishSetup() {
+        if (finishing) return
+        finishing = true
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        SetupRepository.setMonthlyGoal(context, monthlyGoal)
+        onGoalChosen(monthlyGoal)
+        // MainActivity cross-fades the wizard into Home (short tween, no spring).
+        onFinished()
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -302,8 +333,9 @@ fun SetupWizardScreen(
         openAppNotificationSettings(context)
     }
 
-    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing) { currentStep-- }
-    BackHandler(enabled = finishing) { /* ignore back while handing over to Home */ }
+    BackHandler(enabled = currentStep > STEP_WELCOME && !finishing && !restoreBusy) { currentStep-- }
+    // Ignore back while handing over to Home, and while backup files are being replaced.
+    BackHandler(enabled = finishing || restoreBusy) { }
 
     Box(
         modifier = modifier
@@ -324,7 +356,12 @@ fun SetupWizardScreen(
                 .fillMaxSize()
                 .navigationBarsPadding()
         ) {
-            SetupTopBar(step = currentStep, hidden = finishing, onBack = { currentStep-- })
+            SetupTopBar(
+                step = currentStep,
+                stepCount = if (existingBackup != null) STEP_COUNT_WITH_RESTORE else STEP_COUNT,
+                hidden = finishing || restoreBusy,
+                onBack = { if (!restoreBusy) currentStep-- },
+            )
 
             AnimatedContent(
                 targetState = currentStep,
@@ -379,15 +416,18 @@ fun SetupWizardScreen(
 
                     STEP_LOGIN -> LoginStep(
                         finishing = finishing,
+                        checkingBackup = checkingBackup,
+                        backupFound = existingBackup != null,
                         onFinish = {
-                            if (!finishing) {
-                                finishing = true
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                SetupRepository.setMonthlyGoal(context, monthlyGoal)
-                                onGoalChosen(monthlyGoal)
-                                // MainActivity cross-fades the wizard into Home (short tween, no spring).
-                                onFinished()
-                            }
+                            if (existingBackup != null) currentStep = STEP_RESTORE else finishSetup()
+                        },
+                    )
+
+                    STEP_RESTORE -> RestoreStep(
+                        backup = existingBackup,
+                        onStartFresh = {
+                            BackupRepository.dismissTask()
+                            finishSetup()
                         },
                     )
                 }
@@ -409,7 +449,7 @@ fun SetupWizardScreen(
 // ── Top bar + step indicator ────────────────────────────────────────────────
 
 @Composable
-private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
+private fun SetupTopBar(step: Int, stepCount: Int, hidden: Boolean, onBack: () -> Unit) {
     val barAlpha by animateFloatAsState(
         if (hidden) 0f else 1f, Motion.effectsDefault, label = "topBarAlpha"
     )
@@ -430,12 +470,12 @@ private fun SetupTopBar(step: Int, hidden: Boolean, onBack: () -> Unit) {
         ) {
             ExpressiveBackButton(onClick = onBack)
         }
-        StepIndicator(step, Modifier.align(Alignment.Center))
+        StepIndicator(step, stepCount, Modifier.align(Alignment.Center))
     }
 }
 
 @Composable
-private fun StepIndicator(step: Int, modifier: Modifier = Modifier) {
+private fun StepIndicator(step: Int, count: Int, modifier: Modifier = Modifier) {
     val primary = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.outlineVariant
     Row(
@@ -443,7 +483,7 @@ private fun StepIndicator(step: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(STEP_COUNT) { i ->
+        repeat(count) { i ->
             val width by animateDpAsState(
                 if (i == step) 36.dp else 10.dp,
                 Motion.spatialDefaultDp,
@@ -1513,6 +1553,8 @@ private fun SetupSwitchRow(
 @Composable
 private fun LoginStep(
     finishing: Boolean,
+    checkingBackup: Boolean,
+    backupFound: Boolean,
     onFinish: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1526,42 +1568,6 @@ private fun LoginStep(
 
     // An earlier Google session on this device counts as already signed in.
     LaunchedEffect(Unit) { BackupRepository.refreshDriveSession(context) }
-
-    // Once signed in, look for a backup from a previous install / device and offer to restore it.
-    var checkedForBackup by rememberSaveable { mutableStateOf(false) }
-    var checking by remember { mutableStateOf(false) }
-    var existing by remember { mutableStateOf<ExistingBackup?>(null) }
-    var showRestorePrompt by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(connected) {
-        if (connected && !checkedForBackup) {
-            checking = true
-            existing = BackupRepository.findExistingBackup(context)
-            checkedForBackup = true
-            showRestorePrompt = existing != null
-            checking = false
-        }
-    }
-    val restoreTask = BackupRepository.task.takeIf {
-        (it is BackupTask.Running && it.kind == BackupKind.Restore) ||
-            (it is BackupTask.Done && it.kind == BackupKind.Restore) ||
-            (it is BackupTask.Failed && it.kind == BackupKind.Restore)
-    }
-    // The dialog can outlive a rotation (saved flag) while `existing` is re-found on demand.
-    LaunchedEffect(showRestorePrompt) {
-        if (showRestorePrompt && existing == null) existing = BackupRepository.findExistingBackup(context)
-    }
-    if (showRestorePrompt || restoreTask != null) {
-        RestoreBackupDialog(
-            backup = existing,
-            task = restoreTask,
-            onRestore = { existing?.let { BackupRepository.restoreExisting(context, it) } },
-            onSkip = {
-                showRestorePrompt = false
-                BackupRepository.dismissTask()
-            },
-            onRestart = { restartApp(context) },
-        )
-    }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -1588,11 +1594,15 @@ private fun LoginStep(
     }
 
     StepScaffold(
-        ctaLabel = "Start using the app",
+        ctaLabel = when {
+            connected && checkingBackup -> "Checking for backup…"
+            backupFound -> "Continue"
+            else -> "Start using the app"
+        },
         onCta = onFinish,
         scrollable = false,
-        ctaEnabled = connected && !finishing && !checking && !showRestorePrompt && restoreTask == null,
-        ctaIcon = Icons.Default.Check,
+        ctaEnabled = connected && !finishing && !checkingBackup,
+        ctaIcon = if (backupFound) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Check,
     ) {
         Text(
             buildAnnotatedString {
@@ -1642,6 +1652,24 @@ private fun LoginStep(
                         }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                when {
+                    checkingBackup -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        LoadingIndicator(Modifier.size(24.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Looking for an earlier backup…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    backupFound -> Text(
+                        "We found a backup of your data. Continue to restore it.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             } else {
                 Button(
                     onClick = {
@@ -1683,77 +1711,228 @@ private fun LoginStep(
     }
 }
 
-/**
- * "We found a backup" prompt shown right after Google sign-in during first-time setup.
- * Restore pulls everything back and then asks for an app restart; Start fresh keeps setup going.
- */
+// ── Restore backup (shown after sign-in when an earlier backup exists) ─────
+
+/** The restore task, or null when the current task is something else (or idle). */
+private fun restoreTaskOrNull(t: BackupTask): BackupTask? = when (t) {
+    is BackupTask.Running -> t.takeIf { it.kind == BackupKind.Restore }
+    is BackupTask.Done -> t.takeIf { it.kind == BackupKind.Restore }
+    is BackupTask.Failed -> t.takeIf { it.kind == BackupKind.Restore }
+    else -> null
+}
+
 @Composable
-private fun RestoreBackupDialog(
+private fun RestoreStep(
     backup: ExistingBackup?,
-    task: BackupTask?,
-    onRestore: () -> Unit,
-    onSkip: () -> Unit,
-    onRestart: () -> Unit,
+    onStartFresh: () -> Unit,
 ) {
     val context = LocalContext.current
-    when (task) {
-        is BackupTask.Running -> AlertDialog(
-            onDismissRequest = {}, // can't be dismissed while files are being replaced
-            title = { Text("Restoring your backup…") },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    LoadingIndicator(Modifier.size(48.dp))
-                    Spacer(Modifier.height(16.dp))
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+    val task = restoreTaskOrNull(BackupRepository.task)
+    val running = task is BackupTask.Running
+    val done = task is BackupTask.Done
+    val failed = task is BackupTask.Failed
+
+    StepScaffold(
+        ctaLabel = when {
+            running -> "Restoring…"
+            done -> "Restart app"
+            failed -> "Try again"
+            else -> "Restore my data"
+        },
+        onCta = {
+            when {
+                done -> restartApp(context)
+                backup != null -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    BackupRepository.restoreExisting(context, backup)
+                }
+            }
+        },
+        ctaEnabled = !running && (done || backup != null),
+        ctaIcon = if (done) Icons.Default.Refresh else Icons.Default.Restore,
+    ) {
+        Spacer(Modifier.height(8.dp))
+        HeroBadge(
+            icon = if (done) Icons.Default.Check else Icons.Default.Restore,
+            modifier = Modifier.revealOnEnter(0),
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            if (done) "All set," else "Welcome back,",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Light),
+            color = scheme.onBackground,
+            modifier = Modifier.revealOnEnter(1),
+        )
+        Text(
+            if (done) "data restored" else "restore your data",
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = scheme.primary,
+            modifier = Modifier.revealOnEnter(2),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            when {
+                done -> "Everything is back. Restart the app once to finish. Setup won’t ask again."
+                running -> "Hang on, this only takes a moment. Please keep the app open."
+                else -> "We found a backup from your earlier use of the app. Restore it to pick up right where you left off."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.revealOnEnter(3),
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        if (task is BackupTask.Running) {
+            RestoreProgressCard(task, Modifier.revealOnEnter(4))
+        } else if (!done) {
+            if (backup != null) {
+                BackupFoundCard(backup, Modifier.revealOnEnter(4))
+                Spacer(Modifier.height(12.dp))
+                val items = listOf("Notes and folders", "People and visit records", "Hours, goals and settings")
+                val outer = 28.dp
+                val inner = 6.dp
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.revealOnEnter(5),
+                ) {
+                    items.forEachIndexed { index, label ->
+                        val shape = when (index) {
+                            0 -> RoundedCornerShape(outer, outer, inner, inner)
+                            items.lastIndex -> RoundedCornerShape(inner, inner, outer, outer)
+                            else -> RoundedCornerShape(inner)
+                        }
+                        Surface(shape = shape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(14.dp))
+                                Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Looking for your backup…", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        if (task is BackupTask.Failed) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.errorContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    task.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onErrorContainer,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+
+        if (!running && !done) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = onStartFresh,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) { Text("Start fresh instead") }
+            Text(
+                "Starting fresh keeps the old backup until your next backup replaces it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun BackupFoundCard(backup: ExistingBackup, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val whenText = if (backup.timeMillis > 0L) {
+        android.text.format.DateUtils.formatDateTime(
+            context, backup.timeMillis,
+            android.text.format.DateUtils.FORMAT_SHOW_DATE or
+                android.text.format.DateUtils.FORMAT_SHOW_YEAR or
+                android.text.format.DateUtils.FORMAT_SHOW_TIME,
+        )
+    } else "Earlier backup"
+    val size = android.text.format.Formatter.formatShortFileSize(context, backup.sizeBytes)
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(scheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Restore, null, tint = scheme.onPrimary)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (backup.source == com.harsha.schedy.data.BackupSource.Drive) "Google Drive backup" else "Backup on this device",
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = scheme.onPrimaryContainer,
+                )
+                Text(
+                    whenText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
+            }
+            Text(size, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
+        }
+    }
+}
+
+@Composable
+private fun RestoreProgressCard(task: BackupTask.Running, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            task.steps.forEachIndexed { i, label ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            i < task.stepIndex -> Icon(Icons.Default.Check, null, tint = scheme.primary)
+                            i == task.stepIndex ->
+                                if (task.progress != null) {
+                                    CircularWavyProgressIndicator(
+                                        progress = { task.progress },
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                } else {
+                                    LoadingIndicator(Modifier.size(28.dp))
+                                }
+                            else -> Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.outlineVariant))
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
                     Text(
-                        task.steps.getOrNull(task.stepIndex) ?: "Restoring",
-                        style = MaterialTheme.typography.bodyMedium,
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (i <= task.stepIndex) scheme.onSurface else scheme.onSurfaceVariant,
                     )
                 }
-            },
-            confirmButton = {},
-        )
-
-        is BackupTask.Done -> AlertDialog(
-            onDismissRequest = {}, // the restart is required to load the restored data
-            title = { Text("Backup restored") },
-            text = { Text("Your data is back. Restart the app to finish.") },
-            confirmButton = { TextButton(onClick = onRestart) { Text("Restart app") } },
-        )
-
-        is BackupTask.Failed -> AlertDialog(
-            onDismissRequest = onSkip,
-            title = { Text("Couldn’t restore") },
-            text = { Text(task.message) },
-            confirmButton = {
-                TextButton(onClick = onRestore, enabled = backup != null) { Text("Try again") }
-            },
-            dismissButton = { TextButton(onClick = onSkip) { Text("Start fresh") } },
-        )
-
-        else -> {
-            val b = backup ?: return
-            val whenText = if (b.timeMillis > 0L) {
-                android.text.format.DateUtils.formatDateTime(
-                    context, b.timeMillis,
-                    android.text.format.DateUtils.FORMAT_SHOW_DATE or
-                        android.text.format.DateUtils.FORMAT_SHOW_YEAR or
-                        android.text.format.DateUtils.FORMAT_SHOW_TIME,
-                )
-            } else "an earlier date"
-            val size = android.text.format.Formatter.formatShortFileSize(context, b.sizeBytes)
-            AlertDialog(
-                onDismissRequest = {}, // make the choice explicit
-                title = { Text("Backup found") },
-                text = {
-                    Text(
-                        "We found a backup in ${b.source.label} from $whenText ($size).\n\n" +
-                            "Restore it to bring back your notes, people, hours and settings? " +
-                            "If you start fresh, your next backup will replace it."
-                    )
-                },
-                confirmButton = { TextButton(onClick = onRestore) { Text("Restore") } },
-                dismissButton = { TextButton(onClick = onSkip) { Text("Start fresh") } },
-            )
+            }
         }
     }
 }
