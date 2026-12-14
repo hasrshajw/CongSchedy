@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -550,6 +551,18 @@ fun MainAppScaffold() {
         if (navVisible) navSuiteState.show() else navSuiteState.hide()
     }
 
+    // Selected-tab pill in the bottom navigation: mint #D8FDD2 in light mode. Dark mode keeps the theme
+    // default, since a light mint pill would wash out the (light) selected icon there.
+    val navLightMode = MaterialTheme.colorScheme.surface.luminance() >= 0.5f
+    val navItemColors = if (navLightMode) {
+        NavigationSuiteDefaults.itemColors(
+            navigationBarItemColors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFD8FDD2)),
+            navigationRailItemColors = NavigationRailItemDefaults.colors(indicatorColor = Color(0xFFD8FDD2)),
+        )
+    } else {
+        NavigationSuiteDefaults.itemColors()
+    }
+
     CompositionLocalProvider(
         LocalSetBottomBarHidden provides { bottomBarHidden = it },
         LocalSetBottomInsetHandled provides { bottomInsetHandled = it },
@@ -577,6 +590,7 @@ fun MainAppScaffold() {
                             )
                         },
                         label = { Text(text = tab.label, maxLines = 1) },
+                        colors = navItemColors,
                     )
                 }
             },
