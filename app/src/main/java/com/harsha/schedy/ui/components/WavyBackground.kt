@@ -1,6 +1,7 @@
 package com.harsha.schedy.ui.components
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -12,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
@@ -80,4 +82,15 @@ fun WavyBackground(
             }
         },
     )
+}
+
+/**
+ * Start colour of the header waves: deep forest green in dark mode, bright mint green in light mode.
+ * Dark/light comes from the active theme's surface (not the system setting), because the app lets
+ * the user force a mode.
+ */
+@Composable
+fun wavyHeaderStartColor(): Color {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) Color(0xFF194F31) else Color(0xFF83F28F)
 }

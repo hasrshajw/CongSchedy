@@ -97,6 +97,7 @@ import com.harsha.schedy.ui.components.SortMenuButton
 import com.harsha.schedy.ui.components.AppEmptyState
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.components.WavyBackground
+import com.harsha.schedy.ui.components.wavyHeaderStartColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -479,7 +480,7 @@ fun NotesScreen(
         ) {
             // Wave texture behind the status bar + title area (this layer is edge-to-edge).
             WavyBackground(
-                startColor = androidx.compose.ui.graphics.lerp(colors.primaryContainer, colors.primary, 0.4f).copy(alpha = 0.7f),
+                startColor = wavyHeaderStartColor(),
                 endColor = colors.surface,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +56,7 @@ import com.harsha.schedy.ui.components.AppEmptyState
 import com.harsha.schedy.ui.components.ExpressiveIconWell
 import com.harsha.schedy.ui.components.StudyTopBar
 import com.harsha.schedy.ui.components.WavyBackground
+import com.harsha.schedy.ui.components.wavyHeaderStartColor
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -192,8 +192,8 @@ private fun PeopleContent(onPersonClick: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize().background(colors.surface)) {
         WavyBackground(
-            // Soft theme tone at the top dissolving into the page colour (same as Monthly progress).
-            startColor = lerp(colors.primaryContainer, colors.primary, 0.4f).copy(alpha = 0.7f),
+            // Forest green (dark) / mint green (light) at the top, dissolving into the page colour.
+            startColor = wavyHeaderStartColor(),
             endColor = colors.surface,
             modifier = Modifier
                 .fillMaxWidth()
